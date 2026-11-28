@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import __version__
 from .catalog import make_catalog
+from .resources import validate_resource_catalog, write_resource_catalog
 from .treasure import ContentError, compile_directory, decode_binary, load_catalog, load_json, source_digest
 
 
@@ -19,6 +20,7 @@ DEFAULT_SOURCE = ROOT / "content" / "src" / "treasure"
 DEFAULT_REFERENCE = ROOT / "content" / "reference" / "treasure"
 DEFAULT_CATALOG = ROOT / "content" / "catalogs" / "treasure-reference-ids.json"
 DEFAULT_SCHEMA = ROOT / "content" / "schema" / "treasure.schema.json"
+DEFAULT_RESOURCE_CATALOG = ROOT / "content" / "catalogs" / "resource-catalog.json"
 
 
 def write_json(path: Path, value: object) -> None:
@@ -138,6 +140,32 @@ def verify(args: argparse.Namespace) -> int:
     return 0
 
 
+def resource_catalog(args: argparse.Namespace) -> int:
+    output = Path(args.output)
+    client_root = Path(args.client_root) if args.client_root else None
+    catalog = write_resource_catalog(ROOT, output, client_root)
+    validate_resource_catalog(catalog)
+    summary = catalog["summary"]
+    print(f"Wrote unified resource catalog to {output}")
+    print(f"Entities: {summary['entities']}; verified dependencies: {summary['verified_dependencies']}; "
+          f"unresolved references: {summary['unresolved_references']}")
+    if client_root:
+        print(f"Client declarations: {summary['client']['declared_resources']}; "
+              f"client assets present: {summary['client']['assets']}")
+    return 0
+
+
+def verify_resource_catalog_cmd(args: argparse.Namespace) -> int:
+    try:
+        catalog = json.loads(Path(args.catalog).read_text(encoding="utf-8"))
+        validate_resource_catalog(catalog)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ContentError(f"cannot read resource catalog {args.catalog}: {exc}") from exc
+    summary = catalog["summary"]
+    print(f"PASS: catalog structure and {summary['verified_dependencies']} verified dependencies are valid.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python3 -m content_tools", description="Dark Eden build-time content tools")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -163,6 +191,13 @@ def main() -> int:
     p.add_argument("--reference", default=str(DEFAULT_REFERENCE))
     p.add_argument("--catalog", default=str(DEFAULT_CATALOG))
     p.set_defaults(run=verify)
+    p = sub.add_parser("resource-catalog", help="generate the unified server/client development resource catalog")
+    p.add_argument("--output", default=str(DEFAULT_RESOURCE_CATALOG))
+    p.add_argument("--client-root", help="optional path to the OpenDarkEden client checkout")
+    p.set_defaults(run=resource_catalog)
+    p = sub.add_parser("verify-resource-catalog", help="validate catalog entity and dependency references")
+    p.add_argument("--catalog", default=str(DEFAULT_RESOURCE_CATALOG))
+    p.set_defaults(run=verify_resource_catalog_cmd)
     args = parser.parse_args()
     try:
         return args.run(args)

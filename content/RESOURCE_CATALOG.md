@@ -1,0 +1,80 @@
+# Unified resource catalog
+
+`content/catalogs/resource-catalog.json` is a generated, development-time index
+of resource definitions and their dependencies. The server does not load it at
+runtime. It leaves the existing database loading and resource behavior intact.
+Its shared structure is described by `content/schema/resource-catalog.schema.json`.
+
+## Generate and verify
+
+From the server checkout:
+
+```sh
+python3 -m content_tools resource-catalog
+python3 -m content_tools verify-resource-catalog
+```
+
+To include client declarations and any client assets available in that checkout:
+
+```sh
+python3 -m content_tools resource-catalog --client-root /path/to/darkclient
+```
+
+The client argument is optional. The catalog always indexes the server
+definitions. When provided, it reads `VS_UI_filepath.h`, records known visual
+tool locations, and indexes assets present under `English/Data` or
+`DarkEden/`. The current client source checkout contains its resource macros
+and viewers but not the full runtime asset collection; absent assets are
+recorded as unresolved references.
+
+## Current coverage
+
+The generator reuses the SQL row parser and item/option ID map from
+`content_tools.catalog`, and the lossless treasure decoder/compiler from
+`content_tools.treasure`. It indexes static resource definitions from
+`initdb/DARKEDEN.sql`, including item definitions/options, monsters, NPCs and
+dialogue, zones, triggers, skills, quests, and reward/looting data. Item tables
+are discovered from `ItemClass` names and their `ItemType` table shapes. Effect
+class IDs come from the server's `Effect::EffectClass` enum, with links from
+effect items and monster defaults where the IDs/names match.
+It also inventories server `.bin`, `.ssi`, `.smp`, Lua source/bytecode, and XML
+files. Quest XML records include prerequisites, action tags/attributes, and
+dialogue text. Client declarations and available assets are joined into the
+same entity/dependency graph.
+
+Dependencies use `status: "verified"` only when they resolve through an
+explicit ID, exact SQL name match, file declaration, or a runtime parsing rule
+confirmed in the server source. Repeated identical edges are compacted and
+carry an `occurrences` count. Unresolved references are listed separately in
+`unresolved_references`, with the source field and reason. The schema permits
+`status: "inferred"`, but this generator currently makes no inferred edges;
+candidate associations remain unresolved until there is evidence to validate
+them.
+
+## Known gaps
+
+- `TravelWay.xml` uses numeric waypoint IDs, but `WayPointInfo` has no matching
+  ID column. Those references remain unresolved rather than being joined by
+  row order or coordinate guesses.
+- Some quest and event resource IDs refer to dynamic zones or effect classes
+  outside the parsed `Effect::EffectClass` enum.
+- Lua references are linked when scripts explicitly declare item-class and
+  option IDs or when `luaAllCompile` names a source/bytecode pair. Arbitrary
+  computed Lua expressions are not evaluated.
+- Client macro paths may be composed from symbols, and the full client asset
+  pack is not present in the source repository. Macro expressions remain
+  symbolic when they cannot be expanded safely.
+- `MonsterKillQuestInfo.TargetSType` resolves to all matching `MonsterInfo`
+  rows when several monster records share a sprite subtype. The graph preserves
+  the candidate set; consumers should not treat the subtype as a unique
+  monster identity.
+
+These are catalog coverage limits, not runtime validation failures. Expanding
+the parsers for trigger action grammars, dynamic zones, client pack formats,
+and computed Lua references is a follow-on content-tooling task. Existing
+client-side viewers for items, creatures, effects, maps, sprites, and zones
+remain reusable entry points for those editors.
+
+The SQL scan intentionally selects game definitions and excludes account,
+character, IP, and active-effect state tables. The generated catalog is a
+resource development artifact, not a dump of live player data.
