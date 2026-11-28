@@ -1,6 +1,6 @@
 # Unified resource catalog
 
-`content/catalogs/resource-catalog.json` is a generated, development-time index
+`content/catalogs/resource-catalog.json.gz` is a generated, development-time index
 of resource definitions and their dependencies. The server does not load it at
 runtime. It leaves the existing database loading and resource behavior intact.
 Its shared structure is described by `content/schema/resource-catalog.schema.json`.
@@ -13,6 +13,11 @@ From the server checkout:
 python3 -m content_tools resource-catalog
 python3 -m content_tools verify-resource-catalog
 ```
+
+The checked-in snapshot is deterministic gzip-compressed JSON. To generate a
+plain JSON working copy for an editor or inspection, pass an output path ending
+in `.json`, for example `python3 -m content_tools resource-catalog --output
+/tmp/resource-catalog.json`.
 
 To include client declarations and any client assets available in that checkout:
 
@@ -31,9 +36,14 @@ recorded as unresolved references.
 
 The generator reuses the SQL row parser and item/option ID map from
 `content_tools.catalog`, and the lossless treasure decoder/compiler from
-`content_tools.treasure`. It indexes static resource definitions from
-`initdb/DARKEDEN.sql`, including item definitions/options, monsters, NPCs and
-dialogue, zones, triggers, skills, quests, and reward/looting data. Item tables
+`content_tools.treasure`. It catalogs every table structure and every parsed
+seed row in `initdb/DARKEDEN.sql`, alongside item definitions/options,
+monsters, NPCs and dialogue, zones, triggers, skills, quests, and reward/looting
+data. Table entities include their columns, primary key, seed row count, and
+categories. Category evidence is marked verified when derived from explicit
+definitions or an implemented resource parser, and inferred when based on a
+legacy table naming convention. Seed rows remain attributed to the development
+SQL dump, including rows in runtime and persistent-state tables. Item tables
 are discovered from `ItemClass` names and their `ItemType` table shapes. Effect
 class IDs come from the server's `Effect::EffectClass` enum, with links from
 effect items and monster defaults where the IDs/names match.
@@ -69,12 +79,13 @@ them.
   the candidate set; consumers should not treat the subtype as a unique
   monster identity.
 
-These are catalog coverage limits, not runtime validation failures. Expanding
+These are relationship-resolution limits, not runtime validation failures. Expanding
 the parsers for trigger action grammars, dynamic zones, client pack formats,
 and computed Lua references is a follow-on content-tooling task. Existing
 client-side viewers for items, creatures, effects, maps, sprites, and zones
 remain reusable entry points for those editors.
 
-The SQL scan intentionally selects game definitions and excludes account,
-character, IP, and active-effect state tables. The generated catalog is a
-resource development artifact, not a dump of live player data.
+The SQL catalog is generated from the original development schema and seed
+records. It categorizes rather than drops database tables and rows: static game
+definitions, database structures, default seed data, runtime/persistent state,
+configuration resources, and legacy or semantically unresolved resources.

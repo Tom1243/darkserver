@@ -8,6 +8,7 @@ does not read it.
 from __future__ import annotations
 
 import hashlib
+import gzip
 import json
 import re
 import xml.etree.ElementTree as ET
@@ -20,37 +21,25 @@ from .treasure import ContentError, decode_binary, encode_binary, load_json
 
 CATALOG_FORMAT = "darkeden-resource-catalog"
 CATALOG_VERSION = 1
-RESOURCE_TABLES = {
-    "MonsterInfo", "NPC", "ZoneInfo", "ZoneGroupInfo", "ZoneTriggers",
-    "WayPointInfo", "SkillBalance", "SkillTreeInfo", "SkillDomainInfo",
-    "Script", "MonsterKillQuestInfo", "GatherItemQuestInfo", "MeetNPCQuestInfo",
-    "ItemRewardInfo", "EventQuestRewardInfo", "EventQuestLootingInfo", "ItemClass",
-    "OptionInfo", "DefaultOptionSetInfo", "OptionClassInfo",
-}
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _resource_tables(sql: str) -> list[str]:
+    """Return every table declared in the authoritative development SQL dump."""
     names = re.findall(r"CREATE TABLE `([^`]+)`", sql)
-    selected = set(RESOURCE_TABLES)
-    selected.update(TREASURE_ITEM_TABLES.values())
-    # Discover the remaining static item definition tables by matching
-    # authoritative ItemClass names to Info tables that define ItemType.
-    item_class_columns = _table_columns(sql, "ItemClass")
-    name_index = item_class_columns.index("Name")
-    for row in _rows(sql, "ItemClass"):
-        class_name = re.sub(r"[^a-z0-9]", "", str(row[name_index] or "").lower())
-        for name in names:
-            if not name.endswith("Info") or name in selected:
-                continue
-            table_name = re.sub(r"[^a-z0-9]", "", name[:-4].lower())
-            if table_name == class_name and "ItemType" in _table_columns(sql, name):
-                selected.add(name)
-    return [name for name in names if name in selected]
+    return names
+
+
+def _is_runtime_table(table: str) -> bool:
+    return (table.endswith("Object")
+            or table in {"Player", "Slayer", "Vampire", "Ousters", "EffectRestore"}
+            or bool(re.search(r"(Log|History|Save|Status|Record|Couple|Block)", table, re.I)))
 
 
 def _category(table: str, item_tables: dict[str, str], columns: list[str]) -> str:
+    if _is_runtime_table(table):
+        return "runtime_state"
     if table == "ItemClass":
         return "item_class"
     if table in item_tables.values() or "ItemType" in columns or table in {"OptionInfo", "DefaultOptionSetInfo"}:
@@ -68,6 +57,44 @@ def _category(table: str, item_tables: dict[str, str], columns: list[str]) -> st
     if table.startswith("Effect"):
         return "effect"
     return "database_resource"
+
+
+def _database_categories(table: str, resource_kind: str, row_count: int) -> list[dict[str, str]]:
+    """Describe why a seed SQL table belongs in the catalog.
+
+    Exact schema and INSERT provenance are verified. Semantic table-family
+    classifications carry their evidence and are marked inferred when based
+    only on legacy naming conventions.
+    """
+    categories = [{"name": "database_structure", "status": "verified",
+                   "evidence": "CREATE TABLE definition in initdb/DARKEDEN.sql"}]
+    if row_count:
+        categories.append({"name": "default_seed_data", "status": "verified",
+                           "evidence": "rows parsed from INSERT statements in initdb/DARKEDEN.sql"})
+
+    legacy = bool(re.search(r"(_bak|_copy|_old|legacy)$", table, re.I))
+    runtime = resource_kind == "runtime_state" or _is_runtime_table(table)
+    config = bool(re.search(r"(Config|Version|Balance|EXP|Schedule|Ratio|Setting|ServerGroup)", table, re.I))
+    if resource_kind in {"item", "item_class", "monster", "npc", "zone", "quest", "skill", "effect"}:
+        categories.append({"name": "static_game_definition", "status": "verified",
+                           "evidence": f"recognized resource table family: {resource_kind}"})
+    elif table.endswith("Info") and not runtime:
+        categories.append({"name": "static_game_definition", "status": "inferred",
+                           "evidence": "legacy Info table naming convention; semantic role is not fully mapped"})
+    if config:
+        categories.append({"name": "configuration_resource", "status": "inferred",
+                           "evidence": "table name matches a configuration/balance/version family"})
+    if runtime:
+        categories.append({"name": "runtime_persistent_state", "status": "inferred",
+                           "evidence": "table name matches an object, state, log, or history family"})
+    if legacy or (resource_kind == "database_resource" and not table.endswith("Info") and not config):
+        categories.append({"name": "legacy_unresolved_resource", "status": "inferred",
+                           "evidence": "table name has a backup marker or its semantic resource role is not mapped"})
+    return categories
+
+
+def _table_entity_id(table: str) -> str:
+    return f"db-table:{table}"
 
 
 def _table_records(sql: str, table: str) -> tuple[list[str], list[dict[str, str | None]]]:
@@ -141,16 +168,29 @@ def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, 
 
     for table in _resource_tables(sql):
         columns, rows = _table_records(sql, table)
-        keys = _primary_key_columns(sql, table) or id_columns.get(table)
-        if not keys:
-            keys = (columns[0],) if columns else ("row",)
+        primary_key = _primary_key_columns(sql, table)
+        keys = primary_key or id_columns.get(table) or ()
+        table_id = _table_entity_id(table)
+        entities[table_id] = {
+            "kind": "database_table", "source": "server:initdb/DARKEDEN.sql",
+            "table": table, "categories": _database_categories(table, _category(table, item_tables, columns), len(rows)),
+            "columns": columns, "primary_key": list(primary_key),
+            "record_key_fields": list(keys),
+            "record_key_strategy": "primary_key" if primary_key else "resource_identifier" if keys else "seed_row_index",
+            "seed_row_count": len(rows),
+            "record_key_prefix": f"db:{table}:",
+        }
+        used_keys: set[str] = set()
         for row_index, row in enumerate(rows):
             key_parts = [str(row.get(key) or "") for key in keys]
-            key = ":".join(key_parts) or str(row_index)
+            key = ":".join(key_parts) if key_parts else str(row_index)
+            if not key or key in used_keys:
+                key = f"{key or 'row'}:seed-row:{row_index}"
+            used_keys.add(key)
             entity_id = f"db:{table}:{key}"
             entities[entity_id] = {
                 "kind": _category(table, item_tables, columns), "source": "server:initdb/DARKEDEN.sql",
-                "table": table, "key": key, "data": row,
+                "table": table, "table_entity": table_id, "key": key, "data": row,
             }
 
     # Concrete, semantics-backed links. Anything that fails resolution is
@@ -684,11 +724,23 @@ def build_resource_catalog(server_root: Path, client_root: Path | None = None) -
     for node in entities.values():
         kind = node["kind"]
         counts_by_kind[kind] = counts_by_kind.get(kind, 0) + 1
+    database_category_counts: dict[str, int] = {}
+    for node in entities.values():
+        if node.get("kind") != "database_table":
+            continue
+        for category in node.get("categories", []):
+            name = category["name"]
+            database_category_counts[name] = database_category_counts.get(name, 0) + 1
     return {
         "$schema": "../schema/resource-catalog.schema.json",
         "format": CATALOG_FORMAT, "version": CATALOG_VERSION,
         "generated_from": sources,
         "summary": {"entities": len(entities), "entities_by_kind": dict(sorted(counts_by_kind.items())),
+                    "database_tables": counts_by_kind.get("database_table", 0),
+                    "database_seed_rows": sum(node.get("seed_row_count", 0) for node in entities.values()
+                                               if node.get("kind") == "database_table"),
+                    "database_seed_records": sum(1 for node in entities.values() if "table_entity" in node),
+                    "database_tables_by_category": dict(sorted(database_category_counts.items())),
                     "verified_dependencies": sum(e["status"] == "verified" for e in edges),
                     "inferred_dependencies": sum(e["status"] == "inferred" for e in edges),
                     "unresolved_references": len(unresolved), **files},
@@ -714,8 +766,22 @@ def write_resource_catalog(server_root: Path, output: Path, client_root: Path | 
     # The generated graph can contain tens of thousands of relationships. Keep
     # the checked-in artifact deterministic and small enough for GitHub's blob
     # API while leaving the schema and generator source fully readable.
-    output.write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    payload = (json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+    if output.name.endswith(".json.gz"):
+        # A deterministic compressed snapshot keeps the complete seed catalog
+        # practical to store and push; --output path.json remains available to
+        # editors that want an uncompressed working copy.
+        with output.open("wb") as raw:
+            with gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0) as compressed:
+                compressed.write(payload)
+    else:
+        output.write_bytes(payload)
     return catalog
+
+
+def load_resource_catalog(path: Path) -> dict[str, Any]:
+    payload = gzip.decompress(path.read_bytes()) if path.name.endswith(".json.gz") else path.read_bytes()
+    return json.loads(payload.decode("utf-8"))
 
 
 def validate_resource_catalog(catalog: dict[str, Any]) -> None:

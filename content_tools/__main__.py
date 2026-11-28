@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import __version__
 from .catalog import make_catalog
-from .resources import validate_resource_catalog, write_resource_catalog
+from .resources import load_resource_catalog, validate_resource_catalog, write_resource_catalog
 from .treasure import ContentError, compile_directory, decode_binary, load_catalog, load_json, source_digest
 
 
@@ -20,7 +20,7 @@ DEFAULT_SOURCE = ROOT / "content" / "src" / "treasure"
 DEFAULT_REFERENCE = ROOT / "content" / "reference" / "treasure"
 DEFAULT_CATALOG = ROOT / "content" / "catalogs" / "treasure-reference-ids.json"
 DEFAULT_SCHEMA = ROOT / "content" / "schema" / "treasure.schema.json"
-DEFAULT_RESOURCE_CATALOG = ROOT / "content" / "catalogs" / "resource-catalog.json"
+DEFAULT_RESOURCE_CATALOG = ROOT / "content" / "catalogs" / "resource-catalog.json.gz"
 
 
 def write_json(path: Path, value: object) -> None:
@@ -157,7 +157,7 @@ def resource_catalog(args: argparse.Namespace) -> int:
 
 def verify_resource_catalog_cmd(args: argparse.Namespace) -> int:
     try:
-        catalog = json.loads(Path(args.catalog).read_text(encoding="utf-8"))
+        catalog = load_resource_catalog(Path(args.catalog))
         validate_resource_catalog(catalog)
     except (OSError, json.JSONDecodeError) as exc:
         raise ContentError(f"cannot read resource catalog {args.catalog}: {exc}") from exc

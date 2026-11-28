@@ -30,9 +30,23 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         }.issubset(relations))
         self.assertGreater(self.catalog["summary"]["entities_by_kind"]["quest_definition"], 0)
 
-    def test_catalog_excludes_account_and_runtime_state_tables(self) -> None:
-        tables = {entity.get("table") for entity in self.catalog["entities"].values()}
-        self.assertFalse({"Player", "IPBlockInfo", "LogUserInfo", "EffectRestore"} & tables)
+    def test_catalog_includes_every_seed_table_and_classifies_state(self) -> None:
+        entities = self.catalog["entities"]
+        table_nodes = {key: value for key, value in entities.items() if value["kind"] == "database_table"}
+        self.assertEqual(374, len(table_nodes))
+        self.assertEqual(65_397, self.catalog["summary"]["database_seed_rows"])
+        self.assertEqual(65_397, self.catalog["summary"]["database_seed_records"])
+        for table in ("Player", "IPBlockInfo", "LogUserInfo", "EffectRestore", "ARObject"):
+            self.assertIn(f"db-table:{table}", table_nodes)
+        restore_categories = {c["name"] for c in table_nodes["db-table:EffectRestore"]["categories"]}
+        self.assertIn("database_structure", restore_categories)
+        self.assertIn("default_seed_data", restore_categories)
+        self.assertIn("runtime_persistent_state", restore_categories)
+        category_counts = self.catalog["summary"]["database_tables_by_category"]
+        self.assertTrue({
+            "database_structure", "default_seed_data", "static_game_definition",
+            "runtime_persistent_state", "configuration_resource", "legacy_unresolved_resource",
+        }.issubset(category_counts))
 
     def test_unresolved_references_are_separate_from_verified_edges(self) -> None:
         unresolved = self.catalog["unresolved_references"]
