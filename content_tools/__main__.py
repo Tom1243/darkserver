@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from . import __version__
+from .maps import MapFormatError, verify_client_map_roundtrips
 from .catalog import make_catalog
 from .resources import load_resource_catalog, validate_resource_catalog, write_resource_catalog
 from .treasure import ContentError, compile_directory, decode_binary, load_catalog, load_json, source_digest
@@ -167,6 +168,15 @@ def verify_resource_catalog_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def verify_client_maps_cmd(args: argparse.Namespace) -> int:
+    try:
+        count, total_bytes = verify_client_map_roundtrips(Path(args.client_root))
+    except (OSError, MapFormatError) as exc:
+        raise ContentError(f"client MAP round-trip verification failed: {exc}") from exc
+    print(f"PASS: {count} installed client MAP files round-trip byte-for-byte ({total_bytes:,} bytes).")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python3 -m content_tools", description="Dark Eden build-time content tools")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -199,6 +209,9 @@ def main() -> int:
     p = sub.add_parser("verify-resource-catalog", help="validate catalog entity and dependency references")
     p.add_argument("--catalog", default=str(DEFAULT_RESOURCE_CATALOG))
     p.set_defaults(run=verify_resource_catalog_cmd)
+    p = sub.add_parser("verify-client-maps", help="verify installed client MAP files round-trip byte-for-byte")
+    p.add_argument("--client-root", required=True, help="installed client root or its Data directory")
+    p.set_defaults(run=verify_client_maps_cmd)
     args = parser.parse_args()
     try:
         return args.run(args)

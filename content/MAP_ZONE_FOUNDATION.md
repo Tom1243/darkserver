@@ -59,12 +59,17 @@ python3 -m content_tools resource-catalog \
   --client-root /path/to/darkclient \
   --client-root /path/to/installed/DARKEDEN/DARKEDEN
 python3 -m content_tools verify-resource-catalog
+python3 -m content_tools verify-client-maps \
+  --client-root /path/to/installed/DARKEDEN/DARKEDEN
 ```
 
 Installed-client detection looks for a `Data/` tree at the root or beneath the
 common `DARKEDEN/DARKEDEN` nesting. All files under that tree are inventoried
 with relative path, size and SHA-256. This work is development-time only and
-does not change server gameplay or client runtime behavior.
+does not change server gameplay or client runtime behavior. The MAP verification
+command decodes and re-encodes every `.map` file in the installed `Data/` tree,
+then compares the complete byte streams and reports any unsupported or
+non-lossless file with its path.
 
 ## Editor boundary
 

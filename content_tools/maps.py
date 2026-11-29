@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import struct
 from collections import Counter
+from pathlib import Path
 from typing import Any
 
 
@@ -270,6 +271,46 @@ def encode_client_map(doc: dict[str, Any]) -> bytes:
             out.extend(struct.pack("<HH", int(position["x"]), int(position["y"])))
     out.extend(bytes(doc.get("trailing_bytes", b"")))
     return bytes(out)
+
+
+def verify_client_map_roundtrips(root: Path) -> tuple[int, int]:
+    """Losslessly decode/re-encode every client MAP below an install or Data root.
+
+    Returns the number of maps checked and total input bytes. A malformed map,
+    unsupported variant, or byte mismatch fails the verification with its path.
+    """
+    root = Path(root)
+    candidates = [root, root / "Data", root / "DARKEDEN" / "Data",
+                  root / "DARKEDEN" / "DARKEDEN" / "Data"]
+    data_root = next((candidate for candidate in candidates
+                      if candidate.is_dir() and (candidate.name.casefold() == "data"
+                                                  or (candidate / "Map").is_dir())), None)
+    if data_root is None:
+        raise MapFormatError(f"no installed client Data directory found below {root}")
+    map_files = sorted(path for path in data_root.rglob("*")
+                       if path.is_file() and path.suffix.casefold() == ".map")
+    if not map_files:
+        raise MapFormatError(f"no client .map files found below {data_root}")
+    total_bytes = 0
+    failures = []
+    for path in map_files:
+        raw = path.read_bytes()
+        total_bytes += len(raw)
+        try:
+            rebuilt = encode_client_map(decode_client_map(raw))
+        except MapFormatError as exc:
+            failures.append(f"{path.relative_to(data_root).as_posix()}: decode/encode failed: {exc}")
+            continue
+        if rebuilt != raw:
+            mismatch = next((index for index, (a, b) in enumerate(zip(raw, rebuilt)) if a != b), None)
+            failures.append(f"{path.relative_to(data_root).as_posix()}: byte mismatch at offset {mismatch}; "
+                            f"input={len(raw)} bytes rebuilt={len(rebuilt)} bytes")
+    if failures:
+        preview = "; ".join(failures[:10])
+        if len(failures) > 10:
+            preview += f"; and {len(failures) - 10} more failure(s)"
+        raise MapFormatError(f"{len(failures)} of {len(map_files)} client MAP file(s) failed verification: {preview}")
+    return len(map_files), total_bytes
 
 
 def inspect_map_bytes(data: bytes, suffix: str) -> dict[str, Any]:

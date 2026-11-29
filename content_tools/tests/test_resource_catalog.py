@@ -4,7 +4,8 @@ import unittest
 import tempfile
 from pathlib import Path
 
-from content_tools.maps import decode_client_map, decode_smp, decode_ssi, encode_client_map, encode_smp, encode_ssi
+from content_tools.maps import (decode_client_map, decode_smp, decode_ssi, encode_client_map,
+                                encode_smp, encode_ssi, verify_client_map_roundtrips)
 from content_tools.resources import build_resource_catalog, validate_resource_catalog
 
 
@@ -14,11 +15,18 @@ ROOT = Path(__file__).resolve().parents[2]
 class UnifiedResourceCatalogTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        client_root = ROOT.parent / "darkclient"
         cls.install_tmp = tempfile.TemporaryDirectory(prefix="darkeden-client-install-")
         cls.install_root = Path(cls.install_tmp.name)
         (cls.install_root / "Data" / "Map").mkdir(parents=True)
         (cls.install_root / "Data" / "Image").mkdir(parents=True)
+        # Keep source declarations deterministic and self-contained. A Docker
+        # unit-test container commonly mounts only /work, not the sibling
+        # client checkout used by developer integration runs.
+        cls.source_tmp = tempfile.TemporaryDirectory(prefix="darkeden-client-source-")
+        cls.source_root = Path(cls.source_tmp.name)
+        header = cls.source_root / "VS_UI" / "src" / "header" / "VS_UI_filepath.h"
+        header.parent.mkdir(parents=True)
+        header.write_text('#define SPK_TEST "Data/Image/test.spk"\n', encoding="latin1")
         map_doc = {"format": "darkeden-client-map", "version": 1,
                    "header": {"version": b"=MAP_2000_05_10=", "zone_id": 72, "zone_group_id": 1,
                               "zone_name": b"test", "zone_type": 0, "zone_level": 1,
@@ -28,12 +36,12 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
                    "objects": [], "trailing_bytes": b""}
         (cls.install_root / "Data" / "Map" / "test.map").write_bytes(encode_client_map(map_doc))
         (cls.install_root / "Data" / "Image" / "test.spk").write_bytes(b"installed-pack")
-        roots = [client_root, cls.install_root] if client_root.is_dir() else [cls.install_root]
-        cls.catalog = build_resource_catalog(ROOT, roots)
+        cls.catalog = build_resource_catalog(ROOT, [cls.source_root, cls.install_root])
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.install_tmp.cleanup()
+        cls.source_tmp.cleanup()
 
     def test_catalog_references_are_well_formed(self) -> None:
         validate_resource_catalog(self.catalog)
@@ -92,7 +100,7 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         client = self.catalog["summary"]["client"]
         self.assertEqual(1, client["installed_clients"])
         self.assertEqual(2, client["installed_assets"])
-        self.assertGreater(client["declared_resources"], 0)
+        self.assertEqual(1, client["declared_resources"])
         entities = self.catalog["entities"]
         self.assertIn("file:client-install:Data/Map/test.map", entities)
         self.assertIn("file:client-install:Data/Image/test.spk", entities)
@@ -102,6 +110,9 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         self.assertTrue(any(edge["from"] == "file:client-install:Data/Map/test.map"
                             and edge["relation"] == "map_id_matches_zone_definition"
                             and edge["status"] == "inferred" for edge in self.catalog["dependencies"]))
+        count, total_bytes = verify_client_map_roundtrips(self.install_root)
+        self.assertEqual(1, count)
+        self.assertEqual((self.install_root / "Data" / "Map" / "test.map").stat().st_size, total_bytes)
 
     def test_server_map_codecs_round_trip_all_seed_maps(self) -> None:
         for path in (ROOT / "data").glob("*.smp"):
