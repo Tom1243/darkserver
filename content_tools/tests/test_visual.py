@@ -7,6 +7,9 @@ from unittest.mock import patch
 
 from content_tools.visual import (
     VisualFormatError,
+    _cgroup_available_memory_bytes,
+    _finite_cgroup_limit,
+    _parse_mem_available,
     decode_creature_frame_pack,
     decode_effect_frame_pack,
     decode_offset_index,
@@ -25,6 +28,26 @@ from content_tools.resources import _add_visual_dependencies
 
 
 class VisualCodecTests(unittest.TestCase):
+    def test_mem_available_uses_reclaimable_aware_linux_field(self) -> None:
+        text = "MemTotal: 131973588 kB\nMemFree: 7420268 kB\nMemAvailable: 103331312 kB\nCached: 93931768 kB\n"
+        self.assertEqual(103331312 * 1024, _parse_mem_available(text))
+        self.assertIsNone(_parse_mem_available("MemFree: 1024 kB\n"))
+        self.assertIsNone(_finite_cgroup_limit("max"))
+        self.assertIsNone(_finite_cgroup_limit(str(1 << 62)))
+
+    def test_cgroup_memory_headroom_uses_tightest_ancestor_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cgroup = root / "proc-self-cgroup"
+            cgroup.write_text("0::/slice/job\n")
+            cgroup_root = root / "cgroup"
+            for name, usage, limit in (("", 2, 16), ("slice", 1, 10), ("slice/job", 2, None)):
+                directory = cgroup_root / name
+                directory.mkdir(parents=True, exist_ok=True)
+                (directory / "memory.current").write_text(str(usage * 1024))
+                (directory / "memory.max").write_text("max" if limit is None else str(limit * 1024))
+            self.assertEqual(9 * 1024, _cgroup_available_memory_bytes(cgroup, cgroup_root, root / "v1"))
+
     def test_sprite_pack_variants_round_trip_raw_rows_and_unknown_tail(self) -> None:
         fixtures = {
             "darkeden-spk": {

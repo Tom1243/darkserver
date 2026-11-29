@@ -615,34 +615,110 @@ def _verify_path(path: Path) -> tuple[str, dict[str, Any] | None, str | None]:
         return str(path), None, str(exc)
 
 
+def _parse_mem_available(text: str) -> int | None:
+    """Read Linux MemAvailable (which includes reclaimable cache) from meminfo."""
+    for line in text.splitlines():
+        key, separator, value = line.partition(":")
+        if separator and key.strip() == "MemAvailable":
+            fields = value.split()
+            if not fields:
+                return None
+            try:
+                kib = int(fields[0])
+            except ValueError:
+                return None
+            return kib * 1024 if len(fields) > 1 and fields[1].casefold() == "kb" else kib
+    return None
+
+
+def _finite_cgroup_limit(limit_text: str) -> int | None:
+    try:
+        value = int(limit_text.strip())
+    except ValueError:
+        return None
+    # cgroup v1 represents unlimited memory with a very large sentinel value.
+    return value if 0 < value < (1 << 60) else None
+
+
+def _cgroup_available_memory_bytes(proc_cgroup_path: Path = Path("/proc/self/cgroup"),
+                                  v2_root: Path = Path("/sys/fs/cgroup"),
+                                  v1_root: Path = Path("/sys/fs/cgroup/memory")) -> int | None:
+    """Return the tightest remaining limit across the current cgroup hierarchy."""
+    candidates: list[tuple[Path, Path]] = []
+    try:
+        memberships = proc_cgroup_path.read_text().splitlines()
+    except OSError:
+        memberships = []
+    for line in memberships:
+        parts = line.split(":", 2)
+        if len(parts) != 3:
+            continue
+        _hierarchy, controllers, relative = parts
+        relative_path = relative.lstrip("/")
+        if not controllers:  # cgroup v2
+            directory = v2_root / relative_path
+            root = v2_root
+            while True:
+                candidates.append((directory / "memory.current", directory / "memory.max"))
+                if directory == root or root not in directory.parents:
+                    break
+                directory = directory.parent
+        elif "memory" in controllers.split(","):  # common cgroup v1 mount
+            directory = v1_root / relative_path
+            root = v1_root
+            while True:
+                candidates.append((directory / "memory.usage_in_bytes", directory / "memory.limit_in_bytes"))
+                if directory == root or root not in directory.parents:
+                    break
+                directory = directory.parent
+    # Common mount-root fallbacks also cover hosts whose cgroup namespace hides
+    # the original membership path.
+    candidates.extend((
+        (v2_root / "memory.current", v2_root / "memory.max"),
+        (v1_root / "memory.usage_in_bytes", v1_root / "memory.limit_in_bytes"),
+    ))
+    headrooms = []
+    seen = set()
+    for current_path, limit_path in candidates:
+        key = (current_path, limit_path)
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            limit = _finite_cgroup_limit(limit_path.read_text())
+            if limit is not None:
+                current = int(current_path.read_text().strip())
+                headrooms.append(max(0, limit - current))
+        except (OSError, ValueError):
+            continue
+    return min(headrooms) if headrooms else None
+
+
 def _available_memory_bytes() -> int | None:
     available = None
-    try:
-        import psutil
-        available = int(psutil.virtual_memory().available)
-    except ImportError:
+    if os.name == "posix":
+        try:
+            available = _parse_mem_available(Path("/proc/meminfo").read_text())
+        except OSError:
+            pass
+    if available is None:
+        # psutil is optional. Its available estimate is portable and preferable
+        # to a free-page estimate where present.
+        try:
+            import psutil
+            available = int(psutil.virtual_memory().available)
+        except ImportError:
+            pass
+    if available is None:
         try:
             pages = os.sysconf("SC_AVPHYS_PAGES")
             page_size = os.sysconf("SC_PAGE_SIZE")
             available = int(pages * page_size)
         except (AttributeError, OSError, ValueError):
             pass
-    # Containerized hosts often report host RAM through psutil. Respect the
-    # tighter cgroup limit so memory-aware multiprocessing remains meaningful.
-    for current_path, limit_path in (
-        (Path("/sys/fs/cgroup/memory.current"), Path("/sys/fs/cgroup/memory.max")),
-        (Path("/sys/fs/cgroup/memory/memory.usage_in_bytes"), Path("/sys/fs/cgroup/memory/memory.limit_in_bytes")),
-    ):
-        try:
-            current = int(current_path.read_text().strip())
-            limit_text = limit_path.read_text().strip()
-            limit = int(limit_text) if limit_text != "max" else None
-            if limit and limit < (1 << 60):
-                cgroup_available = max(0, limit - current)
-                available = cgroup_available if available is None else min(available, cgroup_available)
-                break
-        except (OSError, ValueError):
-            continue
+    cgroup_available = _cgroup_available_memory_bytes()
+    if cgroup_available is not None:
+        available = cgroup_available if available is None else min(available, cgroup_available)
     return available
 
 
