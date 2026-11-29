@@ -32,6 +32,11 @@ tool locations, and indexes assets present under `English/Data` or
 and viewers but not the full runtime asset collection; absent assets are
 recorded as unresolved references.
 
+`--client-root` also accepts an installed client root containing `Data/`, and
+can be repeated to include both source declarations and installed assets. Map
+formats, lossless codecs, and zone relationships are documented in
+[`MAP_ZONE_FOUNDATION.md`](MAP_ZONE_FOUNDATION.md).
+
 ## Current coverage
 
 The generator reuses the SQL row parser and item/option ID map from

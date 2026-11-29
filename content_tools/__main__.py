@@ -142,16 +142,17 @@ def verify(args: argparse.Namespace) -> int:
 
 def resource_catalog(args: argparse.Namespace) -> int:
     output = Path(args.output)
-    client_root = Path(args.client_root) if args.client_root else None
-    catalog = write_resource_catalog(ROOT, output, client_root)
+    client_roots = [Path(path) for path in args.client_root] if args.client_root else None
+    catalog = write_resource_catalog(ROOT, output, client_roots)
     validate_resource_catalog(catalog)
     summary = catalog["summary"]
     print(f"Wrote unified resource catalog to {output}")
     print(f"Entities: {summary['entities']}; verified dependencies: {summary['verified_dependencies']}; "
           f"unresolved references: {summary['unresolved_references']}")
-    if client_root:
+    if client_roots:
         print(f"Client declarations: {summary['client']['declared_resources']}; "
-              f"client assets present: {summary['client']['assets']}")
+              f"client assets present: {summary['client']['assets']} "
+              f"({summary['client']['installed_assets']} installed)")
     return 0
 
 
@@ -193,7 +194,7 @@ def main() -> int:
     p.set_defaults(run=verify)
     p = sub.add_parser("resource-catalog", help="generate the unified server/client development resource catalog")
     p.add_argument("--output", default=str(DEFAULT_RESOURCE_CATALOG))
-    p.add_argument("--client-root", help="optional path to the OpenDarkEden client checkout")
+    p.add_argument("--client-root", action="append", help="client source checkout or installed client root; repeat to scan both")
     p.set_defaults(run=resource_catalog)
     p = sub.add_parser("verify-resource-catalog", help="validate catalog entity and dependency references")
     p.add_argument("--catalog", default=str(DEFAULT_RESOURCE_CATALOG))

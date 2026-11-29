@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import unittest
+import tempfile
 from pathlib import Path
 
+from content_tools.maps import decode_client_map, decode_smp, decode_ssi, encode_client_map, encode_smp, encode_ssi
 from content_tools.resources import build_resource_catalog, validate_resource_catalog
 
 
@@ -13,7 +15,25 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         client_root = ROOT.parent / "darkclient"
-        cls.catalog = build_resource_catalog(ROOT, client_root if client_root.is_dir() else None)
+        cls.install_tmp = tempfile.TemporaryDirectory(prefix="darkeden-client-install-")
+        cls.install_root = Path(cls.install_tmp.name)
+        (cls.install_root / "Data" / "Map").mkdir(parents=True)
+        (cls.install_root / "Data" / "Image").mkdir(parents=True)
+        map_doc = {"format": "darkeden-client-map", "version": 1,
+                   "header": {"version": b"=MAP_2000_05_10=", "zone_id": 72, "zone_group_id": 1,
+                              "zone_name": b"test", "zone_type": 0, "zone_level": 1,
+                              "description": b"", "type_width": 1},
+                   "tile_file_position": 34, "object_file_position": 40, "width": 1, "height": 1,
+                   "tiles": [{"x": 0, "y": 0, "sprite_id": 7, "properties": 2, "light": 1}],
+                   "objects": [], "trailing_bytes": b""}
+        (cls.install_root / "Data" / "Map" / "test.map").write_bytes(encode_client_map(map_doc))
+        (cls.install_root / "Data" / "Image" / "test.spk").write_bytes(b"installed-pack")
+        roots = [client_root, cls.install_root] if client_root.is_dir() else [cls.install_root]
+        cls.catalog = build_resource_catalog(ROOT, roots)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.install_tmp.cleanup()
 
     def test_catalog_references_are_well_formed(self) -> None:
         validate_resource_catalog(self.catalog)
@@ -27,9 +47,15 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         self.assertTrue({
             "spawns_monster", "uses_treasure_table", "may_drop_item", "may_apply_option",
             "dialogue_for_npc", "uses_map_asset", "requires_quest", "rewards_item",
-            "references_option", "compiled_lua_counterpart", "applies_effect",
+            "references_option", "compiled_lua_counterpart", "applies_effect", "portal_targets_zone",
         }.issubset(relations))
         self.assertGreater(self.catalog["summary"]["entities_by_kind"]["quest_definition"], 0)
+        zone = self.catalog["entities"]["db:ZoneInfo:72"]
+        self.assertIn("PayPlayZone", zone["zone_model"]["restrictions"])
+        self.assertTrue(zone["zone_model"]["monster_spawn_definitions"]["regular"])
+        map_entity = self.catalog["entities"]["file:server:data/adam_new_c.smp"]
+        self.assertEqual("verified", map_entity["map_model"]["decode_status"])
+        self.assertGreater(map_entity["map_model"]["portal_count"], 0)
 
     def test_quest_models_preserve_active_and_dormant_definitions(self) -> None:
         catalog = self.catalog["quest_catalog"]
@@ -61,6 +87,48 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         self.assertIn("quest_xml", self.catalog["quest_catalog"]["dialogue_transport"])
         if self.catalog["quest_catalog"]["client_source_declarations"]:
             self.assertEqual(2, len(self.catalog["quest_catalog"]["client_source_declarations"]))
+
+    def test_installed_client_assets_coexist_with_source_declarations(self) -> None:
+        client = self.catalog["summary"]["client"]
+        self.assertEqual(1, client["installed_clients"])
+        self.assertEqual(2, client["installed_assets"])
+        self.assertGreater(client["declared_resources"], 0)
+        entities = self.catalog["entities"]
+        self.assertIn("file:client-install:Data/Map/test.map", entities)
+        self.assertIn("file:client-install:Data/Image/test.spk", entities)
+        map_model = entities["file:client-install:Data/Map/test.map"]["map_model"]
+        self.assertEqual("verified", map_model["decode_status"])
+        self.assertEqual(72, map_model["zone_id"])
+        self.assertTrue(any(edge["from"] == "file:client-install:Data/Map/test.map"
+                            and edge["relation"] == "map_id_matches_zone_definition"
+                            and edge["status"] == "inferred" for edge in self.catalog["dependencies"]))
+
+    def test_server_map_codecs_round_trip_all_seed_maps(self) -> None:
+        for path in (ROOT / "data").glob("*.smp"):
+            original = path.read_bytes()
+            self.assertEqual(original, encode_smp(decode_smp(original)), path.name)
+        for path in (ROOT / "data").glob("*.ssi"):
+            original = path.read_bytes()
+            self.assertEqual(original, encode_ssi(decode_ssi(original)), path.name)
+
+    def test_client_map_codec_preserves_tile_and_object_fields(self) -> None:
+        doc = {"format": "darkeden-client-map", "version": 1,
+               "header": {"version": b"=MAP_2000_05_10=", "zone_id": 8, "zone_group_id": 3,
+                          "zone_name": b"test", "zone_type": 0, "zone_level": 2,
+                          "description": b"client map", "type_width": 1},
+               "tile_file_position": 41, "object_file_position": 49, "width": 1, "height": 1,
+               "tiles": [{"x": 0, "y": 0, "sprite_id": 0x1234, "properties": 0x82, "light": 7}],
+               "objects": [{"type": 3, "inner_type": 3, "instance_id": 12, "sector_x": 0, "sector_y": 0,
+                            "image_object_id": 99, "sprite_id": 8, "pixel_x": -3, "pixel_y": 18,
+                            "viewpoint": 4, "is_animation": 0, "trans_flags": 1,
+                            "extra": {}, "positions": [{"x": 0, "y": 0}]}],
+               "trailing_bytes": b"future-field"}
+        raw = encode_client_map(doc)
+        decoded = decode_client_map(raw)
+        self.assertEqual(raw, encode_client_map(decoded))
+        self.assertEqual(doc["tiles"], decoded["tiles"])
+        self.assertEqual(doc["objects"], decoded["objects"])
+        self.assertEqual(b"future-field", decoded["trailing_bytes"])
 
     def test_catalog_includes_every_seed_table_and_classifies_state(self) -> None:
         entities = self.catalog["entities"]

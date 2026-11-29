@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:darkeden:content:resource-catalog:1",
   "title": "Dark Eden unified development resource catalog",
-  "description": "Generated, build-time entity and dependency index spanning server definitions and optional client resource declarations.",
+  "description": "Generated, build-time entity and dependency index spanning server definitions, client source declarations, and installed client assets.",
   "type": "object",
   "required": ["$schema", "format", "version", "generated_from", "summary", "entities", "dependencies", "unresolved_references", "quest_catalog"],
   "properties": {

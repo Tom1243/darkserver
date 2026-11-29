@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .catalog import TREASURE_ITEM_TABLES, _rows, _table_columns, make_catalog
+from .maps import MapFormatError, inspect_map_bytes
 from .quests import parse_quest_documents
 from .treasure import ContentError, decode_binary, encode_binary, load_json
 
@@ -147,6 +148,51 @@ def _database_script_dialogue_model(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _zone_development_model(row: dict[str, Any]) -> dict[str, Any]:
+    def spawn_records(field: str, event: bool) -> list[dict[str, Any]]:
+        output = []
+        for match in re.finditer(r"\(([^()]*)\)", str(row.get(field) or "")):
+            raw = match.group(1)
+            parts = [part.strip() for part in raw.split(",")]
+            try:
+                values = [int(part) for part in parts]
+            except ValueError:
+                output.append({"raw": raw, "status": "unresolved", "reason": "spawn tuple contains non-integer fields"})
+                continue
+            if len(values) < (3 if event else 2):
+                output.append({"raw": raw, "status": "unresolved", "reason": "spawn tuple has fewer fields than runtime parser expects"})
+                continue
+            record = {"monster_type": values[0], "maximum_count": values[1],
+                      "source_status": "verified", "evidence": "MonsterManager::parseEventMonsterList" if event else "MonsterManager::parseMonsterList"}
+            if event:
+                record["regen_delay"] = values[2]
+                if len(values) >= 5:
+                    record["fixed_position"] = {"x": values[-2], "y": values[-1]}
+                if len(values) > 5:
+                    record["extra_fields"] = values[3:-2]
+            elif len(values) > 2:
+                record["extra_fields"] = values[2:]
+            output.append(record)
+        return output
+
+    return {
+        "format": "zone_definition",
+        "map_files": {"smp": row.get("SmpFileName"), "ssi": row.get("SsiFileName")},
+        "restrictions": {key: row.get(key) for key in (
+            "Type", "Level", "AccessMode", "PayPlayZone", "PremiumZone", "PKZone",
+            "NoPortalZone", "HolyLand", "Available", "OpenLevel")},
+        "resurrection_points": {
+            race: {"zone_id": row.get(f"{prefix}ResurrectZoneID"), "x": row.get(f"{prefix}ResurrectX"),
+                   "y": row.get(f"{prefix}ResurrectY")}
+            for race, prefix in (("slayer", "S"), ("vampire", "V"), ("ousters", "O"))
+        },
+        "monster_spawn_definitions": {
+            "regular_raw": row.get("MonsterList"), "event_raw": row.get("EventMonsterList"),
+            "regular": spawn_records("MonsterList", False), "event": spawn_records("EventMonsterList", True),
+        },
+    }
+
+
 def _table_records(sql: str, table: str) -> tuple[list[str], list[dict[str, str | None]]]:
     columns = _table_columns(sql, table)
     rows = []
@@ -247,6 +293,8 @@ def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, 
                 entities[entity_id]["quest_model"] = quest_model
             if table == "Script":
                 entities[entity_id]["dialogue_model"] = _database_script_dialogue_model(row)
+            if table == "ZoneInfo":
+                entities[entity_id]["zone_model"] = _zone_development_model(row)
 
     # Concrete, semantics-backed links. Anything that fails resolution is
     # retained as unresolved instead of silently becoming an asserted edge.
@@ -758,7 +806,20 @@ def _add_monster_treasure_dependencies(server_root: Path, records: dict[str, lis
                 unresolved.append({"source": source, "reference": filename, "field": "MonsterClass/HasTreasure", "reason": "runtime-required treasure file missing"})
 
 
-def _add_files(server_root: Path, client_root: Path | None, item_tables: dict[str, str], item_catalog: dict[str, Any],
+def _client_layout(root: Path) -> dict[str, Any]:
+    """Recognize a source checkout or common installed-client directory roots."""
+    header = root / "VS_UI" / "src" / "header" / "VS_UI_filepath.h"
+    if header.is_file():
+        return {"root": root, "layout": "source_checkout", "header": header, "data_root": None}
+    candidates = [root / "Data", root / "DARKEDEN" / "Data",
+                  root / "DARKEDEN" / "DARKEDEN" / "Data"]
+    data_root = next((candidate for candidate in candidates if candidate.is_dir()), None)
+    if data_root:
+        return {"root": root, "layout": "installed_client", "header": None, "data_root": data_root}
+    return {"root": root, "layout": "unrecognized", "header": None, "data_root": None}
+
+
+def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[str, str], item_catalog: dict[str, Any],
                entities: dict[str, dict[str, Any]],
                edges: list[dict[str, str]], unresolved: list[dict[str, str]]) -> dict[str, Any]:
     server_data = server_root / "data"
@@ -771,6 +832,15 @@ def _add_files(server_root: Path, client_root: Path | None, item_tables: dict[st
         kind = {".bin": "treasure", ".smp": "map_surface", ".ssi": "map_index", ".lua": "lua_script", ".luc": "lua_bytecode", ".xml": "xml_resource"}.get(suffix, "server_resource")
         entity_id = f"file:server:{rel}"
         entities[entity_id] = {"kind": kind, "source": rel, "sha256": _sha256(path), "size": path.stat().st_size}
+        if suffix in {".smp", ".ssi"}:
+            try:
+                map_model = inspect_map_bytes(path.read_bytes(), suffix)
+            except MapFormatError as exc:
+                map_model = {"format": f"darkeden-server-{suffix[1:]}", "decode_status": "unresolved",
+                             "reason": str(exc)}
+                unresolved.append({"source": entity_id, "reference": rel, "field": "map_binary",
+                                   "reason": f"map decoder could not establish a lossless parse: {exc}"})
+            entities[entity_id]["map_model"] = map_model
         file_counts[kind] = file_counts.get(kind, 0) + 1
 
     # Treasure BINs are decoded with the existing lossless codec. Link only
@@ -828,11 +898,25 @@ def _add_files(server_root: Path, client_root: Path | None, item_tables: dict[st
                 if wid:
                     unresolved.append({"source": source_id, "reference": wid, "field": "Way/@id", "reason": "no stable WayID in current WayPointInfo schema"})
 
-    client_summary: dict[str, Any] = {"provided": client_root is not None, "assets": 0, "declared_resources": 0, "tools": []}
-    if client_root is None:
+    layouts = [_client_layout(root) for root in client_roots]
+    source_layouts = [layout for layout in layouts if layout["layout"] == "source_checkout"]
+    installed_layouts = [layout for layout in layouts if layout["layout"] == "installed_client"]
+    client_summary: dict[str, Any] = {"provided": bool(client_roots), "assets": 0, "declared_resources": 0,
+                                      "installed_assets": 0, "source_repositories": 0,
+                                      "installed_clients": 0, "tools": [],
+                                      "roots": [{"input_index": index + 1, "layout": x["layout"]}
+                                                for index, x in enumerate(layouts)]}
+    if not client_roots:
         return {"server_file_counts": file_counts, "client": client_summary}
-    header = client_root / "VS_UI" / "src" / "header" / "VS_UI_filepath.h"
-    if header.is_file():
+    client_summary["source_repositories"] = len(source_layouts)
+    client_summary["installed_clients"] = len(installed_layouts)
+    for index, layout in enumerate(layouts, 1):
+        if layout["layout"] == "unrecognized":
+            unresolved.append({"source": f"client:root:{index}", "reference": f"client_root_{index}", "field": "client_root",
+                               "reason": "client root is neither a source checkout nor a recognized installed Data tree"})
+    for layout in source_layouts:
+        client_root = layout["root"]
+        header = layout["header"]
         raw = header.read_bytes()
         header_text = raw.decode("latin1")
         # Macro spellings and literal asset paths come from the maintained
@@ -854,32 +938,178 @@ def _add_files(server_root: Path, client_root: Path | None, item_tables: dict[st
             client_summary["declared_resources"] += 1
             if refs:
                 for literal in refs:
-                    possible = [client_root / "DarkEden" / literal, client_root / "English" / literal]
+                    normalized = Path(literal.replace("\\", "/"))
+                    possible = [client_root / "DarkEden" / normalized, client_root / "English" / normalized]
+                    possible.extend(base / normalized for installed in installed_layouts
+                                    for base in (installed["root"], installed["data_root"]))
                     existing = next((p for p in possible if p.is_file()), None)
+                    asset_status, evidence = "verified", "macro literal path resolves exactly"
+                    if existing is None:
+                        basename_matches = [path for installed in installed_layouts
+                                            for path in installed["data_root"].rglob(normalized.name) if path.is_file()]
+                        if len(basename_matches) == 1:
+                            existing = basename_matches[0]
+                            asset_status, evidence = "inferred", "only installed asset with this basename; directory path was not declared"
+                        elif basename_matches:
+                            unresolved.append({"source": entity_id, "reference": literal, "field": "macro_path",
+                                               "reason": "basename matches multiple installed assets; exact path is unresolved"})
+                            continue
                     if existing:
-                        rel = existing.relative_to(client_root).as_posix()
-                        target = f"file:client:{rel}"
-                        entities[target] = {"kind": "client_asset", "source": rel, "sha256": _sha256(existing), "size": existing.stat().st_size}
-                        client_summary["assets"] += 1
-                        _add_edge(edges, entity_id, target, "declares_asset_path")
+                        owner = next((candidate for candidate in layouts if candidate["root"] in existing.parents or candidate["root"] == existing), layout)
+                        rel = existing.relative_to(owner["root"]).as_posix()
+                        target = f"file:client-install:{rel}" if owner["layout"] == "installed_client" else f"file:client:{rel}"
+                        asset_entity = {"kind": "client_asset", "source": rel, "sha256": _sha256(existing),
+                                        "size": existing.stat().st_size, "layout": owner["layout"]}
+                        if existing.suffix.lower() in {".map", ".smp", ".ssi"}:
+                            try:
+                                asset_entity["map_model"] = inspect_map_bytes(existing.read_bytes(), existing.suffix)
+                            except MapFormatError as exc:
+                                asset_entity["map_model"] = {"format": "darkeden-client-map" if existing.suffix.lower() == ".map" else f"darkeden-server-{existing.suffix[1:].lower()}",
+                                                             "decode_status": "unresolved", "reason": str(exc)}
+                                unresolved.append({"source": target, "reference": rel, "field": "map_binary",
+                                                   "reason": f"map decoder could not establish a lossless parse: {exc}"})
+                        is_new_asset = target not in entities
+                        entities.setdefault(target, asset_entity)
+                        if is_new_asset:
+                            client_summary["assets"] += 1
+                            if owner["layout"] == "installed_client":
+                                client_summary["installed_assets"] += 1
+                        _add_edge(edges, entity_id, target, "declares_asset_path", status=asset_status, evidence=evidence)
                     else:
                         unresolved.append({"source": entity_id, "reference": literal, "field": "macro_path", "reason": "declared by client source but asset is not in checkout"})
             else:
                 unresolved.append({"source": entity_id, "reference": expression.strip(), "field": "macro_expression", "reason": "macro concatenation or symbolic path was not expanded"})
-    for rel in ("tools/viewers/item_viewer", "tools/viewers/creature_viewer", "tools/viewers/effect_viewer", "tools/viewers/map_viewer", "tools/viewers/sprite_viewer", "tools/viewers/zone_parser", "tools/resource_management"):
-        if (client_root / rel).is_dir():
-            client_summary["tools"].append(rel)
-    for path in sorted((client_root / "English" / "Data").rglob("*")) if (client_root / "English" / "Data").is_dir() else []:
-        if path.is_file():
+    for layout in source_layouts:
+        client_root = layout["root"]
+        for rel in ("tools/viewers/item_viewer", "tools/viewers/creature_viewer", "tools/viewers/effect_viewer", "tools/viewers/map_viewer", "tools/viewers/sprite_viewer", "tools/viewers/zone_parser", "tools/resource_management"):
+            if (client_root / rel).is_dir() and rel not in client_summary["tools"]:
+                client_summary["tools"].append(rel)
+        source_asset_roots = [client_root / "English" / "Data", client_root / "DarkEden" / "Data"]
+        for asset_root in source_asset_roots:
+            for path in sorted(asset_root.rglob("*")) if asset_root.is_dir() else []:
+                if path.is_file():
+                    rel = path.relative_to(client_root).as_posix()
+                    target = f"file:client:{rel}"
+                    if target not in entities:
+                        asset_entity = {"kind": "client_asset", "source": rel, "sha256": _sha256(path),
+                                        "size": path.stat().st_size, "layout": "source_checkout"}
+                        if path.suffix.lower() in {".map", ".smp", ".ssi"}:
+                            try:
+                                asset_entity["map_model"] = inspect_map_bytes(path.read_bytes(), path.suffix)
+                            except MapFormatError as exc:
+                                asset_entity["map_model"] = {"format": "darkeden-client-map" if path.suffix.lower() == ".map" else f"darkeden-server-{path.suffix[1:].lower()}",
+                                                              "decode_status": "unresolved", "reason": str(exc)}
+                                unresolved.append({"source": target, "reference": rel, "field": "map_binary",
+                                                   "reason": f"map decoder could not establish a lossless parse: {exc}"})
+                        entities[target] = asset_entity
+                        client_summary["assets"] += 1
+    for layout in installed_layouts:
+        client_root, data_root = layout["root"], layout["data_root"]
+        for path in sorted(data_root.rglob("*")):
+            if not path.is_file():
+                continue
             rel = path.relative_to(client_root).as_posix()
-            target = f"file:client:{rel}"
-            if target not in entities:
-                entities[target] = {"kind": "client_asset", "source": rel, "sha256": _sha256(path), "size": path.stat().st_size}
+            target = f"file:client-install:{rel}"
+            entity = {"kind": "client_asset", "source": rel, "sha256": _sha256(path), "size": path.stat().st_size,
+                      "layout": "installed_client"}
+            suffix = path.suffix.lower()
+            if suffix in {".map", ".smp", ".ssi"}:
+                try:
+                    entity["map_model"] = inspect_map_bytes(path.read_bytes(), suffix)
+                except MapFormatError as exc:
+                    entity["map_model"] = {"format": "darkeden-client-map" if suffix == ".map" else f"darkeden-server-{suffix[1:]}",
+                                            "decode_status": "unresolved", "reason": str(exc),
+                                            "parser_source": "client/tools/engine/sprite/src/zone.c" if suffix == ".map" else "server/src/server/gameserver/Zone.cpp"}
+                    unresolved.append({"source": target, "reference": rel, "field": "map_binary",
+                                       "reason": f"map decoder could not establish a lossless parse: {exc}"})
+            is_new_asset = target not in entities
+            if is_new_asset:
+                entities[target] = entity
                 client_summary["assets"] += 1
+                client_summary["installed_assets"] += 1
+            elif "map_model" in entity:
+                entities[target].setdefault("map_model", entity["map_model"])
     return {"server_file_counts": file_counts, "client": client_summary}
 
 
-def build_resource_catalog(server_root: Path, client_root: Path | None = None) -> dict[str, Any]:
+def _add_map_dependencies(records: dict[str, list[dict[str, Any]]], entities: dict[str, dict[str, Any]],
+                          edges: list[dict[str, str]], unresolved: list[dict[str, str]]) -> dict[str, int]:
+    """Join map binaries to ZoneInfo and resolve portal target zone references."""
+    zones = {str(row.get("ZoneID")): row for row in records.get("ZoneInfo", [])}
+    smp_by_zone: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for row in records.get("ZoneInfo", []):
+        zid = str(row.get("ZoneID"))
+        for field, suffix in (("SmpFileName", ".smp"), ("SsiFileName", ".ssi")):
+            value = str(row.get(field) or "").strip()
+            if not value:
+                continue
+            filename = value if Path(value).suffix else value + suffix
+            expected_kind = "map_surface" if suffix == ".smp" else "map_index"
+            matches = [(entity_id, entity) for entity_id, entity in entities.items()
+                       if entity.get("kind") == expected_kind and Path(entity.get("source", "")).name.casefold() == Path(filename).name.casefold()]
+            if len(matches) == 1:
+                file_id, file_entity = matches[0]
+                model = file_entity.get("map_model", {})
+                if suffix == ".smp":
+                    smp_by_zone.setdefault(zid, []).append((file_id, model))
+                    if model.get("decode_status") == "verified" and str(model.get("zone_id")) != zid:
+                        unresolved.append({"source": file_id, "reference": zid, "field": "SmpFileName/embedded zone_id",
+                                           "reason": f"ZoneInfo points to this filename but SMP header contains zone {model.get('zone_id')}"})
+                if suffix == ".ssi" and model.get("decode_status") == "verified":
+                    dimensions = smp_by_zone.get(zid, [])
+                    if dimensions:
+                        width, height = dimensions[0][1].get("width"), dimensions[0][1].get("height")
+                        for index, region in enumerate(model.get("regions", [])):
+                            if region["right"] >= width or region["bottom"] >= height:
+                                unresolved.append({"source": file_id, "reference": str(index), "field": "SSI rectangle bounds",
+                                                   "reason": f"region exceeds linked SMP dimensions {width}x{height}"})
+            elif value:
+                unresolved.append({"source": f"db:ZoneInfo:{zid}", "reference": filename, "field": field,
+                                   "reason": "map filename did not resolve uniquely to a server map resource"})
+
+    portal_count = 0
+    for source_id, entity in entities.items():
+        model = entity.get("map_model", {})
+        if model.get("format") != "darkeden-server-smp" or model.get("decode_status") != "verified":
+            continue
+        for portal in model.get("portals", []):
+            for target in portal.get("targets", []):
+                portal_count += 1
+                target_zone = str(target.get("zone_id"))
+                if target_zone in zones:
+                    _add_edge(edges, source_id, f"db:ZoneInfo:{target_zone}", "portal_targets_zone",
+                              evidence=f"SMP portal type {portal.get('type')} at ({portal.get('x')},{portal.get('y')}) embeds ZoneID")
+                    target_maps = smp_by_zone.get(target_zone, [])
+                    if len(target_maps) == 1:
+                        target_model = target_maps[0][1]
+                        if target.get("x", 0) >= target_model.get("width", 0) or target.get("y", 0) >= target_model.get("height", 0):
+                            unresolved.append({"source": source_id, "reference": f"{target_zone}:{target.get('x')},{target.get('y')}",
+                                               "field": "SMP portal target coordinates", "reason": "target coordinate exceeds destination SMP dimensions"})
+                else:
+                    unresolved.append({"source": source_id, "reference": target_zone, "field": "SMP portal target ZoneID",
+                                       "reason": "target zone is absent from ZoneInfo seed definitions"})
+
+    client_map_count = 0
+    for entity_id, entity in entities.items():
+        model = entity.get("map_model", {})
+        if model.get("format") != "darkeden-client-map" or model.get("decode_status") != "verified":
+            continue
+        client_map_count += 1
+        zid = str(model.get("zone_id"))
+        if zid in zones:
+            _add_edge(edges, entity_id, f"db:ZoneInfo:{zid}", "map_id_matches_zone_definition", status="inferred",
+                      evidence="client MAP header ZoneID matches ZoneInfo.ZoneID; installed association not declared in source")
+        # The client map records numeric sprite IDs. Their packed sprite-table
+        # mapping is not decoded here, so keep these IDs explicit and unresolved.
+        model["sprite_reference_status"] = "unresolved"
+        model["sprite_reference_note"] = "sprite IDs are preserved; packed image/resource tables are not decoded by the catalog"
+    server_smp_files = {entity_id for entity_id, entity in entities.items() if entity.get("kind") == "map_surface"}
+    server_ssi_files = {entity_id for entity_id, entity in entities.items() if entity.get("kind") == "map_index"}
+    return {"server_smp_files": len(server_smp_files), "server_ssi_files": len(server_ssi_files),
+            "zone_map_links": len(smp_by_zone), "portals": portal_count, "client_maps": client_map_count}
+
+
+def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | None = None) -> dict[str, Any]:
     sql_path = server_root / "initdb" / "DARKEDEN.sql"
     sql_bytes = sql_path.read_bytes()
     sql = sql_bytes.decode("latin1")
@@ -888,9 +1118,13 @@ def build_resource_catalog(server_root: Path, client_root: Path | None = None) -
     edges: list[dict[str, str]] = []
     unresolved: list[dict[str, str]] = []
     records, item_tables = _add_db_entities(server_root, sql, entities, edges, unresolved)
-    files = _add_files(server_root, client_root, item_tables, item_catalog, entities, edges, unresolved)
+    client_roots = [] if client_root is None else [client_root] if isinstance(client_root, Path) else list(client_root)
+    files = _add_files(server_root, client_roots, item_tables, item_catalog, entities, edges, unresolved)
+    map_counts = _add_map_dependencies(records, entities, edges, unresolved)
     _add_monster_treasure_dependencies(server_root, records, edges, unresolved)
-    quest_catalog = _add_xml_quest_dependencies(server_root, records, item_tables, entities, edges, unresolved, client_root)
+    client_source_root = next((layout["root"] for layout in (_client_layout(root) for root in client_roots)
+                               if layout["layout"] == "source_checkout"), None)
+    quest_catalog = _add_xml_quest_dependencies(server_root, records, item_tables, entities, edges, unresolved, client_source_root)
     _add_lua_dependencies(server_root, records, edges, unresolved)
     effect_header_sha256 = _add_effect_definitions(server_root, records, entities, edges, unresolved)
 
@@ -908,13 +1142,16 @@ def build_resource_catalog(server_root: Path, client_root: Path | None = None) -
         "quest_runtime": ["src/server/gameserver/GQuestInfo.cpp", "src/server/gameserver/GQuestElement.cpp",
                           "src/server/gameserver/GQuestExecuteElement.cpp"],
     }
-    if client_root:
-        header = client_root / "VS_UI" / "src" / "header" / "VS_UI_filepath.h"
-        commit, dirty = _git_state(client_root)
-        client_source = {"path": "client checkout", "commit": commit, "working_tree_dirty": dirty}
-        if header.is_file():
-            client_source["filepath_header_sha256"] = _sha256(header)
-        sources["client_source"] = client_source
+    if client_roots:
+        client_sources = []
+        for index, layout in enumerate((_client_layout(root) for root in client_roots), 1):
+            commit, dirty = _git_state(layout["root"])
+            client_source = {"path": f"client_root_{index}", "layout": layout["layout"],
+                             "commit": commit, "working_tree_dirty": dirty}
+            if layout["header"] is not None:
+                client_source["filepath_header_sha256"] = _sha256(layout["header"])
+            client_sources.append(client_source)
+        sources["client_resources"] = client_sources
     compact_edges: dict[tuple[str, str, str, str], dict[str, Any]] = {}
     for edge in edges:
         key = (edge["from"], edge["to"], edge["relation"], edge["status"])
@@ -952,7 +1189,7 @@ def build_resource_catalog(server_root: Path, client_root: Path | None = None) -
                     "database_quest_models": quest_catalog["counts"]["database_quests"],
                     "verified_dependencies": sum(e["status"] == "verified" for e in edges),
                     "inferred_dependencies": sum(e["status"] == "inferred" for e in edges),
-                    "unresolved_references": len(unresolved), **files},
+                    "unresolved_references": len(unresolved), "maps": map_counts, **files},
         "entities": entities, "dependencies": edges, "unresolved_references": unresolved,
         "quest_catalog": quest_catalog,
     }
@@ -970,7 +1207,7 @@ def _git_state(root: Path) -> tuple[str | None, bool | None]:
         return None, None
 
 
-def write_resource_catalog(server_root: Path, output: Path, client_root: Path | None = None) -> dict[str, Any]:
+def write_resource_catalog(server_root: Path, output: Path, client_root: Path | list[Path] | None = None) -> dict[str, Any]:
     catalog = build_resource_catalog(server_root, client_root)
     output.parent.mkdir(parents=True, exist_ok=True)
     # The generated graph can contain tens of thousands of relationships. Keep
