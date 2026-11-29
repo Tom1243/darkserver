@@ -1071,9 +1071,9 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
             continue
         prefix = archive_id.split(":", 2)[:2]
         namespace = ":".join(prefix) + ":"
-        loose_root = archive_path.with_suffix("").as_posix().rstrip("/") + "/"
+        loose_root = archive_path.with_suffix("").as_posix().rstrip("/").casefold() + "/"
         for member_key, member in assets.items():
-            member_path = str(member.get("source", ""))
+            member_path = str(member.get("source", "")).casefold()
             if member_key.startswith(namespace) and member_path.startswith(loose_root):
                 _add_edge(edges, archive_id, member_key, "rpk_loose_member_available", status="inferred",
                           evidence="client CRarFile::SetRAR maps .rpk to a same-stem directory; Open reads its member files")
@@ -1161,8 +1161,9 @@ def _add_visual_dependencies(entities: dict[str, dict[str, Any]], edges: list[di
                              unresolved: list[dict[str, str]]) -> dict[str, int]:
     """Join visual pack indexes and animation-frame sprite identifiers."""
     visual = {key: value for key, value in entities.items() if value.get("visual_model")}
-    by_asset_path = {key: value for key, value in visual.items()}
-    index_to_pack = {".spki": ".spk", ".ispki": ".ispk", ".cfpki": ".cfpk", ".efpki": ".efpk"}
+    by_asset_folded = {key.casefold(): (key, value) for key, value in visual.items()}
+    index_to_pack = {".spki": ".spk", ".ispki": ".ispk", ".aspki": ".aspk", ".sspki": ".sspk",
+                     ".cfpki": ".cfpk", ".efpki": ".efpk"}
     indexes_verified = 0
     frame_links = 0
     for source_id, entity in visual.items():
@@ -1174,7 +1175,10 @@ def _add_visual_dependencies(entities: dict[str, dict[str, Any]], edges: list[di
         if suffix in index_to_pack:
             pack_rel = rel.with_suffix(index_to_pack[suffix]).as_posix()
             pack_id = prefix + pack_rel
-            pack = by_asset_path.get(pack_id)
+            resolved = by_asset_folded.get(pack_id.casefold())
+            pack = resolved[1] if resolved else None
+            if resolved:
+                pack_id = resolved[0]
             if not pack:
                 unresolved.append({"source": source_id, "reference": pack_rel, "field": "visual_index_pair",
                                    "reason": "indexed visual pack is absent from the scanned resource roots"})
@@ -1194,10 +1198,12 @@ def _add_visual_dependencies(entities: dict[str, dict[str, Any]], edges: list[di
             continue
         sprite_suffixes = (".ispk",) if suffix == ".cfpk" else (".spk", ".aspk", ".sspk")
         candidate_ids = [prefix + rel.with_suffix(sprite_suffix).as_posix() for sprite_suffix in sprite_suffixes]
-        candidates = [by_asset_path[key] for key in candidate_ids if key in by_asset_path]
+        candidates_resolved = [by_asset_folded[key.casefold()]
+                               for key in candidate_ids if key.casefold() in by_asset_folded]
+        candidates = [value for _, value in candidates_resolved]
         if len(candidates) == 1:
             sprite_entity = candidates[0]
-            sprite_id = next(key for key in candidate_ids if key in by_asset_path)
+            sprite_id = candidates_resolved[0][0]
             sprite_count = sprite_entity["visual_model"].get("sprite_count", 0)
             refs = model.get("sprite_ids", {})
             out_of_range = [int(value) for value in refs if int(value) >= sprite_count]

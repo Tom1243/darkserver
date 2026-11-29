@@ -136,6 +136,9 @@ def encode_sprite_pack(doc: dict[str, Any]) -> bytes:
     if len(sprites) > 65535:
         raise VisualFormatError("sprite pack exceeds uint16 sprite count")
     out = bytearray(struct.pack("<H", len(sprites)))
+    gaps = doc.get("record_gaps")
+    if gaps is not None and len(gaps) != max(0, len(sprites) - 1):
+        raise VisualFormatError("indexed sprite pack must have one preserved gap between each adjacent record")
     for expected_id, sprite in enumerate(sprites):
         if int(sprite.get("id", expected_id)) != expected_id:
             raise VisualFormatError("sprite identifiers must remain their original sequential pack slots")
@@ -147,14 +150,30 @@ def encode_sprite_pack(doc: dict[str, Any]) -> bytes:
             out.extend(struct.pack("<H", len(row)))
             if row:
                 out.extend(struct.pack("<" + "H" * len(row), *row))
+        if gaps is not None and expected_id < len(sprites) - 1:
+            out.extend(bytes(gaps[expected_id]))
     out.extend(bytes(doc.get("trailing_bytes", b"")))
     return bytes(out)
 
 
 def decode_offset_index(data: bytes, variant: str = "spki") -> dict[str, Any]:
     variant = variant.lower().lstrip(".")
-    if variant not in {"spki", "ispki", "cfpki", "efpki"}:
+    if variant not in {"spki", "ispki", "aspki", "sspki", "cfpki", "efpki"}:
         raise VisualFormatError(f"unsupported visual index variant {variant}")
+    # Some client writers wrap the usual uint16 count + uint32 offsets in an
+    # 11-byte envelope. Accept it only when both length fields, tag bytes, and
+    # inner index length agree exactly. The original envelope is retained.
+    if len(data) >= 11 and data[2:6] == b"\x00\x00\x01\x01" and data[10:11] == b"\x01":
+        payload_length = struct.unpack_from("<H", data, 0)[0]
+        payload_length_32 = struct.unpack_from("<I", data, 6)[0]
+        if payload_length == payload_length_32 == len(data) - 11:
+            inner = data[11:]
+            if not inner and payload_length == 0:
+                return {"format": f"darkeden-{variant}", "version": 1, "offsets": [],
+                        "trailing_bytes": b"", "container_header": data[:11]}
+            doc = decode_offset_index(inner, variant)
+            doc["container_header"] = data[:11]
+            return doc
     r = _Reader(data)
     (count,) = r.unpack("<H")
     if count > (len(data) - 2) // 4:
@@ -166,7 +185,7 @@ def decode_offset_index(data: bytes, variant: str = "spki") -> dict[str, Any]:
 
 def encode_offset_index(doc: dict[str, Any]) -> bytes:
     fmt = str(doc.get("format", ""))
-    if fmt not in {"darkeden-spki", "darkeden-ispki", "darkeden-cfpki", "darkeden-efpki"} or doc.get("version") != 1:
+    if fmt not in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki"} or doc.get("version") != 1:
         raise VisualFormatError(f"unsupported index source format {fmt!r}")
     offsets = [int(offset) for offset in doc["offsets"]]
     if len(offsets) > 65535 or any(offset < 0 or offset > 0xFFFFFFFF for offset in offsets):
@@ -175,7 +194,56 @@ def encode_offset_index(doc: dict[str, Any]) -> bytes:
     if offsets:
         out.extend(struct.pack("<" + "I" * len(offsets), *offsets))
     out.extend(bytes(doc.get("trailing_bytes", b"")))
+    header = doc.get("container_header")
+    if header is not None:
+        header = bytes(header)
+        if len(header) != 11 or header[2:6] != b"\x00\x00\x01\x01" or header[10:11] != b"\x01":
+            raise VisualFormatError("invalid preserved visual index envelope")
+        declared = struct.unpack_from("<H", header, 0)[0]
+        declared_32 = struct.unpack_from("<I", header, 6)[0]
+        if declared != declared_32 or declared not in ({0, len(out)} if not offsets and not out[2:] else {len(out)}):
+            raise VisualFormatError("visual index envelope length does not match encoded payload")
+        return header + bytes(out) if offsets or out[2:] else header
     return bytes(out)
+
+
+def decode_indexed_sprite_pack(data: bytes, variant: str, offsets: list[int]) -> dict[str, Any]:
+    """Decode records from authoritative sidecar offsets and preserve opaque gaps."""
+    variant = variant.lower().lstrip(".")
+    if variant not in {"spk", "ispk", "aspk", "sspk"}:
+        raise VisualFormatError(f"unsupported sprite pack variant {variant}")
+    r = _Reader(data)
+    (count,) = r.unpack("<H")
+    if count != len(offsets):
+        raise VisualFormatError(f"index has {len(offsets)} offsets but pack declares {count} records")
+    if count and (offsets[0] != 2 or any(a >= b for a, b in zip(offsets, offsets[1:]))):
+        raise VisualFormatError("sprite index offsets must start at byte 2 and increase strictly")
+    if any(offset < 2 or offset >= len(data) for offset in offsets):
+        raise VisualFormatError("sprite index offset is outside the packed resource")
+    mode = {"spk": "rgb565", "ispk": "indexed", "aspk": "alpha", "sspk": "shadow"}[variant]
+    sprites, gaps = [], []
+    row_mode = {"aspk": "alpha", "ispk": "indexed", "sspk": "shadow"}.get(variant, "plain")
+    for sprite_id, start in enumerate(offsets):
+        limit = offsets[sprite_id + 1] if sprite_id + 1 < count else len(data)
+        r.pos = start
+        width, height = r.unpack("<HH")
+        if width > 8192 or height > 8192 or width * height > 16_777_216:
+            raise VisualFormatError(f"sprite {sprite_id} has unreasonable dimensions {width}x{height}")
+        rows, end = _decode_rows(data[:limit], r.pos, height)
+        _check_rows(width, height, rows)
+        row_summaries = [_parse_runs(row, row_mode) for row in rows]
+        if end > limit:
+            raise VisualFormatError(f"sprite {sprite_id} record overlaps the next indexed offset")
+        sprites.append({"id": sprite_id, "width": width, "height": height, "rows": rows,
+                        "offset": start, "row_parse_status": "verified" if all(x[2] for x in row_summaries) else "unresolved",
+                        "segment_count": sum(x[0] for x in row_summaries),
+                        "opaque_pixels": sum(x[1] for x in row_summaries)})
+        if sprite_id + 1 < count:
+            gaps.append(data[end:limit])
+        else:
+            trailing = data[end:]
+    return {"format": f"darkeden-{variant}", "version": 1, "pixel_encoding": mode,
+            "sprites": sprites, "record_gaps": gaps, "trailing_bytes": trailing if count else data[2:]}
 
 
 def _check_nested_count(r: _Reader, remaining_bytes_per_entry: int, label: str) -> int:
@@ -257,8 +325,12 @@ def decode_effect_frame_pack(data: bytes) -> dict[str, Any]:
         directions = []
         for direction_id in range(direction_count):
             frame_count = _check_nested_count(r, 7, "effect frame")
-            frames = [dict(zip(("sprite_id", "x_offset", "y_offset", "light_byte"), r.unpack("<HhhB")))
-                      for _ in range(frame_count)]
+            frames = []
+            for _ in range(frame_count):
+                sprite_id, x_offset, y_offset, light_byte = r.unpack("<HhhB")
+                frames.append({"sprite_id": sprite_id, "x_offset": x_offset, "y_offset": y_offset,
+                               "light_byte": light_byte, "light": light_byte & 0x7F,
+                               "is_background": bool(light_byte & 0x80)})
             directions.append({"id": direction_id, "frames": frames})
         effects.append({"id": effect_id, "directions": directions})
     return {"format": "darkeden-efpk", "version": 1, "effects": effects,
@@ -323,8 +395,20 @@ def encode_effect_frame_pack(doc: dict[str, Any]) -> bytes:
                 raise VisualFormatError("too many frames for uint16 frame count")
             out.extend(struct.pack("<H", len(frames)))
             for frame in frames:
+                light_byte = frame.get("light_byte")
+                if light_byte is None:
+                    light = int(frame.get("light", 0))
+                    background = bool(frame.get("is_background", False))
+                    if light < 0 or light > 0x7F:
+                        raise VisualFormatError("effect frame light value must fit seven bits")
+                    light_byte = light | (0x80 if background else 0)
+                elif (("light" in frame and int(frame["light"]) != (int(light_byte) & 0x7F)) or
+                      ("is_background" in frame and bool(frame["is_background"]) != bool(int(light_byte) & 0x80))):
+                    raise VisualFormatError("effect frame light/background fields conflict with authoritative light_byte")
+                if int(light_byte) < 0 or int(light_byte) > 0xFF:
+                    raise VisualFormatError("effect frame light byte must fit uint8")
                 out.extend(struct.pack("<HhhB", int(frame["sprite_id"]), int(frame["x_offset"]),
-                                       int(frame["y_offset"]), int(frame["light_byte"])))
+                                       int(frame["y_offset"]), int(light_byte)))
     out.extend(bytes(doc.get("trailing_bytes", b"")))
     return bytes(out)
 
@@ -333,7 +417,7 @@ def decode_visual_bytes(data: bytes, suffix: str) -> dict[str, Any]:
     suffix = suffix.lower()
     if suffix in {".spk", ".ispk", ".aspk", ".sspk"}:
         return decode_sprite_pack(data, suffix[1:])
-    if suffix in {".spki", ".ispki", ".cfpki", ".efpki"}:
+    if suffix in {".spki", ".ispki", ".aspki", ".sspki", ".cfpki", ".efpki"}:
         return decode_offset_index(data, suffix[1:])
     if suffix == ".cfpk":
         return decode_creature_frame_pack(data)
@@ -348,7 +432,7 @@ def encode_visual_document(doc: dict[str, Any]) -> bytes:
     fmt = str(doc.get("format", ""))
     if fmt.startswith("darkeden-") and fmt.removeprefix("darkeden-") in {"spk", "ispk", "aspk", "sspk"}:
         return encode_sprite_pack(doc)
-    if fmt in {"darkeden-spki", "darkeden-ispki", "darkeden-cfpki", "darkeden-efpki"}:
+    if fmt in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki"}:
         return encode_offset_index(doc)
     if fmt == "darkeden-cfpk":
         return encode_creature_frame_pack(doc)
@@ -360,14 +444,36 @@ def encode_visual_document(doc: dict[str, Any]) -> bytes:
 
 
 def _index_variant_for_pack(suffix: str) -> str | None:
-    return {".spk": ".spki", ".ispk": ".ispki", ".cfpk": ".cfpki", ".efpk": ".efpki"}.get(suffix.lower())
+    return {".spk": ".spki", ".ispk": ".ispki", ".aspk": ".aspki", ".sspk": ".sspki",
+            ".cfpk": ".cfpki", ".efpk": ".efpki"}.get(suffix.lower())
+
+
+def _casefold_sibling(path: Path, suffix: str) -> tuple[Path | None, bool]:
+    """Return a unique same-directory, same-stem sibling without case sensitivity."""
+    stem = path.stem.casefold()
+    matches = [candidate for candidate in path.parent.iterdir()
+               if candidate.is_file() and candidate.stem.casefold() == stem
+               and candidate.suffix.casefold() == suffix.casefold()]
+    return (matches[0], False) if len(matches) == 1 else (None, len(matches) > 1)
 
 
 def verify_visual_file(path: Path) -> dict[str, Any]:
     """Decode and re-encode one supported visual file; check its sidecar when present."""
     path = Path(path)
     raw = path.read_bytes()
-    doc = decode_visual_bytes(raw, path.suffix)
+    sequential_decode_error = None
+    try:
+        doc = decode_visual_bytes(raw, path.suffix)
+    except VisualFormatError as exc:
+        if path.suffix.casefold() not in {".spk", ".ispk", ".aspk", ".sspk"}:
+            raise
+        sequential_decode_error = exc
+        index_suffix = _index_variant_for_pack(path.suffix)
+        index_path, ambiguous = _casefold_sibling(path, index_suffix or "")
+        if ambiguous or index_path is None:
+            raise
+        index_doc = decode_offset_index(index_path.read_bytes(), index_suffix[1:])
+        doc = decode_indexed_sprite_pack(raw, path.suffix, index_doc["offsets"])
     rebuilt = encode_visual_document(doc)
     if rebuilt != raw:
         mismatch = next((i for i, (a, b) in enumerate(zip(raw, rebuilt)) if a != b), None)
@@ -378,11 +484,31 @@ def verify_visual_file(path: Path) -> dict[str, Any]:
                    "codec_sha256": hashlib.sha256(rebuilt).hexdigest()})
     index_suffix = _index_variant_for_pack(path.suffix)
     if index_suffix:
-        index_path = path.with_suffix(index_suffix)
-        if index_path.is_file():
+        index_path, ambiguous_index = _casefold_sibling(path, index_suffix)
+        if ambiguous_index:
+            result["index_status"] = "ambiguous_pair"
+            result["index_issue"] = f"multiple case-insensitive {index_suffix} siblings match this pack"
+        elif index_path is not None:
             try:
                 index_raw = index_path.read_bytes()
                 index_doc = decode_offset_index(index_raw, index_suffix[1:])
+                if path.suffix.casefold() in {".spk", ".ispk", ".aspk", ".sspk"} and index_doc["offsets"]:
+                    sequential_starts = [int(item.get("offset", -1)) for item in doc.get("sprites", [])]
+                    if len(index_doc["offsets"]) != len(sequential_starts) or index_doc["offsets"] != sequential_starts:
+                        try:
+                            indexed_doc = decode_indexed_sprite_pack(raw, path.suffix, index_doc["offsets"])
+                            indexed_rebuilt = encode_visual_document(indexed_doc)
+                            if indexed_rebuilt != raw:
+                                raise VisualFormatError("indexed sprite records do not reconstruct byte-for-byte")
+                            doc = indexed_doc
+                            rebuilt = indexed_rebuilt
+                            result = summarize_visual_document(doc)
+                        except VisualFormatError as exc:
+                            if sequential_decode_error is not None:
+                                raise VisualFormatError(
+                                    f"sequential decode failed ({sequential_decode_error}); indexed decode failed ({exc})") from exc
+                            result["index_status"] = "invalid_relationship"
+                            result["index_issue"] = str(exc)
                 index_rebuilt = encode_offset_index(index_doc)
                 if index_rebuilt != index_raw:
                     raise VisualFormatError("index does not round-trip byte-for-byte")
@@ -397,12 +523,23 @@ def verify_visual_file(path: Path) -> dict[str, Any]:
                     result["index_status"] = "verified"
                 else:
                     result["index_status"] = "invalid_relationship"
-                    result["index_issue"] = "index offsets do not match decoded pack record starts"
+                    result.setdefault("index_issue", "index offsets do not match decoded pack record starts")
             except (OSError, VisualFormatError) as exc:
                 result["index_status"] = "invalid_index"
                 result["index_issue"] = f"{index_path.name}: {exc}"
-        else:
+        elif index_path is None:
             result["index_status"] = "not_present"
+    if path.suffix.casefold() in {".spki", ".ispki", ".aspki", ".sspki", ".cfpki", ".efpki"}:
+        pack_suffix = {".spki": ".spk", ".ispki": ".ispk", ".aspki": ".aspk", ".sspki": ".sspk",
+                       ".cfpki": ".cfpk", ".efpki": ".efpk"}[path.suffix.casefold()]
+        pack_path, ambiguous_pack = _casefold_sibling(path, pack_suffix)
+        if ambiguous_pack:
+            result["pair_status"] = "ambiguous_pair"
+            result["pair_issue"] = f"multiple case-insensitive {pack_suffix} siblings match this index"
+        elif pack_path is None:
+            result["pair_status"] = "not_present"
+        else:
+            result["pair_status"] = "paired"
     return result
 
 
@@ -419,7 +556,7 @@ def summarize_visual_document(doc: dict[str, Any]) -> dict[str, Any]:
                 "sprite_records": len(sprites),
                 "segments": sum(s["segment_count"] for s in sprites),
                 "opaque_pixels": sum(s["opaque_pixels"] for s in sprites)}
-    if fmt in {"darkeden-spki", "darkeden-ispki", "darkeden-cfpki", "darkeden-efpki"}:
+    if fmt in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki"}:
         return {"format": fmt, "offset_count": len(doc["offsets"]), "offsets": doc["offsets"],
                 "trailing_bytes": len(doc.get("trailing_bytes", b""))}
     if fmt == "darkeden-cfpk":
@@ -437,14 +574,17 @@ def summarize_visual_document(doc: dict[str, Any]) -> dict[str, Any]:
                 "record_offsets": doc["record_offsets"], "sprite_ids": dict(sorted(sprite_ids.items())),
                 "trailing_bytes": len(doc.get("trailing_bytes", b""))}
     if fmt == "darkeden-efpk":
-        sprite_ids, frame_count, direction_count = Counter(), 0, 0
+        sprite_ids, frame_count, direction_count, background_count = Counter(), 0, 0, 0
         for effect in doc["effects"]:
             direction_count += len(effect["directions"])
             for direction in effect["directions"]:
                 frame_count += len(direction["frames"])
                 sprite_ids.update(str(frame["sprite_id"]) for frame in direction["frames"])
+                background_count += sum(bool(frame.get("is_background", frame.get("light_byte", 0) & 0x80))
+                                        for frame in direction["frames"])
         return {"format": fmt, "effect_count": len(doc["effects"]), "direction_count": direction_count,
-                "frame_count": frame_count, "record_offsets": doc["record_offsets"],
+                "frame_count": frame_count, "background_frames": background_count,
+                "record_offsets": doc["record_offsets"],
                 "sprite_ids": dict(sorted(sprite_ids.items())),
                 "trailing_bytes": len(doc.get("trailing_bytes", b""))}
     if fmt == "darkeden-ppk":
@@ -476,16 +616,34 @@ def _verify_path(path: Path) -> tuple[str, dict[str, Any] | None, str | None]:
 
 
 def _available_memory_bytes() -> int | None:
+    available = None
     try:
         import psutil
-        return int(psutil.virtual_memory().available)
+        available = int(psutil.virtual_memory().available)
     except ImportError:
         try:
             pages = os.sysconf("SC_AVPHYS_PAGES")
             page_size = os.sysconf("SC_PAGE_SIZE")
-            return int(pages * page_size)
+            available = int(pages * page_size)
         except (AttributeError, OSError, ValueError):
-            return None
+            pass
+    # Containerized hosts often report host RAM through psutil. Respect the
+    # tighter cgroup limit so memory-aware multiprocessing remains meaningful.
+    for current_path, limit_path in (
+        (Path("/sys/fs/cgroup/memory.current"), Path("/sys/fs/cgroup/memory.max")),
+        (Path("/sys/fs/cgroup/memory/memory.usage_in_bytes"), Path("/sys/fs/cgroup/memory/memory.limit_in_bytes")),
+    ):
+        try:
+            current = int(current_path.read_text().strip())
+            limit_text = limit_path.read_text().strip()
+            limit = int(limit_text) if limit_text != "max" else None
+            if limit and limit < (1 << 60):
+                cgroup_available = max(0, limit - current)
+                available = cgroup_available if available is None else min(available, cgroup_available)
+                break
+        except (OSError, ValueError):
+            continue
+    return available
 
 
 def verify_visual_tree(root: Path, *, workers: int = 1, memory_budget_gib: float = 16,
@@ -496,7 +654,8 @@ def verify_visual_tree(root: Path, *, workers: int = 1, memory_budget_gib: float
     data_root = next((p for p in candidates if p.is_dir() and (p.name.casefold() == "data" or (p / "Map").is_dir())), None)
     if data_root is None:
         raise VisualFormatError(f"no installed client Data directory found below {root}")
-    extensions = {".spk", ".spki", ".ispk", ".ispki", ".aspk", ".sspk", ".cfpk", ".cfpki", ".efpk", ".efpki", ".ppk"}
+    extensions = {".spk", ".spki", ".ispk", ".ispki", ".aspk", ".aspki", ".sspk", ".sspki",
+                  ".cfpk", ".cfpki", ".efpk", ".efpki", ".ppk"}
     unparsed_extensions = {".rpk", ".pal", ".col"}
     files = sorted(p for p in data_root.rglob("*") if p.is_file() and p.suffix.casefold() in extensions)
     if not files:
@@ -507,11 +666,13 @@ def verify_visual_tree(root: Path, *, workers: int = 1, memory_budget_gib: float
         raise VisualFormatError("worker count must be at least 1")
     if memory_budget_gib <= 0 or memory_per_worker_gib <= 0:
         raise VisualFormatError("memory budget and per-worker estimate must be positive")
-    memory_cap = max(1, int(memory_budget_gib / memory_per_worker_gib))
+    budget_cap = max(1, int(memory_budget_gib / memory_per_worker_gib))
+    available_cap = None
     available = _available_memory_bytes()
     if available is not None:
-        memory_cap = min(memory_cap, max(1, int(available / (memory_per_worker_gib * (1024 ** 3)))))
-    actual_workers = min(workers, os.cpu_count() or 1, memory_cap, len(files))
+        available_cap = max(1, int(available / (memory_per_worker_gib * (1024 ** 3))))
+    memory_cap = min(budget_cap, available_cap) if available_cap is not None else budget_cap
+    actual_workers = min(workers, memory_cap, len(files))
     results, failures = {}, []
     for completed, (filename, summary, error) in enumerate(
             map(_verify_path, files) if actual_workers == 1 else _parallel_verify(files, actual_workers), 1):
@@ -529,21 +690,62 @@ def verify_visual_tree(root: Path, *, workers: int = 1, memory_budget_gib: float
         if summary.get("index_status") in {"invalid_relationship", "invalid_index"}:
             failures.append({"path": path.relative_to(data_root).as_posix(),
                              "classification": summary["index_status"], "message": summary.get("index_issue")})
-        if path.suffix.casefold() in {".spki", ".ispki", ".cfpki", ".efpki"}:
-            pack_suffix = {".spki": ".spk", ".ispki": ".ispk", ".cfpki": ".cfpk", ".efpki": ".efpk"}[path.suffix.casefold()]
-            if not path.with_suffix(pack_suffix).is_file():
+        if path.suffix.casefold() in {".spki", ".ispki", ".aspki", ".sspki", ".cfpki", ".efpki"}:
+            pack_suffix = {".spki": ".spk", ".ispki": ".ispk", ".aspki": ".aspk", ".sspki": ".sspk",
+                           ".cfpki": ".cfpk", ".efpki": ".efpk"}[path.suffix.casefold()]
+            pack_path, ambiguous = _casefold_sibling(path, pack_suffix)
+            if ambiguous:
+                failures.append({"path": path.relative_to(data_root).as_posix(),
+                                 "classification": "ambiguous_pair",
+                                 "message": f"multiple case-insensitive {pack_suffix} packs match this index"})
+            elif pack_path is None:
                 failures.append({"path": path.relative_to(data_root).as_posix(),
                                  "classification": "invalid_relationship",
                                  "message": f"paired {path.with_suffix(pack_suffix).name} pack is absent"})
+    # Zero-byte resources are never silently accepted as valid codecs. When a
+    # peer exists, distinguish an impossible pair from an unclassified empty
+    # placeholder candidate; require a source reference before calling one intentional.
+    paired_suffixes = {".spk": ".spki", ".ispk": ".ispki", ".aspk": ".aspki", ".sspk": ".sspki",
+                       ".cfpk": ".cfpki", ".efpk": ".efpki", ".spki": ".spk", ".ispki": ".ispk",
+                       ".aspki": ".aspk", ".sspki": ".sspk", ".cfpki": ".cfpk", ".efpki": ".efpk"}
+    for failure in failures:
+        if failure["classification"] != "empty_resource_candidate":
+            continue
+        empty_path = data_root / failure["path"]
+        peer_suffix = paired_suffixes.get(empty_path.suffix.casefold())
+        if not peer_suffix:
+            continue
+        peer, ambiguous_peer = _casefold_sibling(empty_path, peer_suffix)
+        if ambiguous_peer:
+            failure["classification"] = "ambiguous_pair"
+            failure["message"] = f"multiple case-insensitive {peer_suffix} peers exist for an empty resource"
+        elif peer and peer.stat().st_size:
+            failure["classification"] = "invalid_relationship"
+            failure["message"] = f"empty {empty_path.suffix} cannot pair with non-empty {peer.name}; empty files are not valid index/pack encodings"
+        elif peer:
+            failure["classification"] = "empty_pair_candidate"
+            failure["message"] = f"both {empty_path.name} and {peer.name} are empty; possible placeholder, not validated as intentional"
     failures.sort(key=lambda failure: (failure["path"], failure["classification"], failure["message"]))
     unparsed = sorted(p.relative_to(data_root).as_posix() for p in data_root.rglob("*")
                       if p.is_file() and p.suffix.casefold() in unparsed_extensions)
+    cpu_count = os.cpu_count() or 1
+    affinity_count = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None
     return {"data_root": data_root, "files": len(files), "verified": len(results), "failures": failures,
             "bytes": total_bytes, "by_format": dict(sorted(Counter(v["format"] for v in results.values()).items())),
             "sprites": sum(v.get("sprite_count", 0) for v in results.values()),
             "frames": sum(v.get("frame_count", 0) for v in results.values()),
             "unresolved_rle_records": sum(v.get("rle_status") == "unresolved" for v in results.values()),
-            "unparsed_packed_files": unparsed, "workers": actual_workers,
+            "unparsed_packed_files": unparsed, "workers": actual_workers, "requested_workers": workers,
+            "cpu_count": cpu_count, "cpu_affinity_count": affinity_count,
+            "available_memory_gib": None if available is None else round(available / (1024 ** 3), 3),
+            "worker_caps": {"memory_budget": budget_cap,
+                            "available_memory": available_cap,
+                            "file_count": len(files), "cpu_count_reported": cpu_count,
+                            "cpu_affinity_count": affinity_count,
+                            "limiting_factor": ("requested" if actual_workers == workers else
+                                                "memory_budget" if actual_workers == budget_cap else
+                                                "available_memory" if available_cap is not None and actual_workers == available_cap else
+                                                "file_count")},
             "memory_budget_gib": memory_budget_gib, "memory_per_worker_gib": memory_per_worker_gib,
             "elapsed_seconds": time.monotonic() - started}
 

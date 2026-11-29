@@ -3,12 +3,14 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from content_tools.visual import (
     VisualFormatError,
     decode_creature_frame_pack,
     decode_effect_frame_pack,
     decode_offset_index,
+    decode_indexed_sprite_pack,
     decode_palette_pack,
     decode_sprite_pack,
     encode_creature_frame_pack,
@@ -62,6 +64,28 @@ class VisualCodecTests(unittest.TestCase):
         raw = encode_offset_index(doc)
         self.assertEqual(raw, encode_offset_index(decode_offset_index(raw, "ispki")))
 
+    def test_wrapped_client_index_round_trips_and_checks_header_lengths(self) -> None:
+        inner = encode_offset_index({"format": "darkeden-cfpki", "version": 1,
+                                     "offsets": [2, 0x3BAA], "trailing_bytes": b""})
+        size = len(inner)
+        wrapped = size.to_bytes(2, "little") + b"\x00\x00\x01\x01" + size.to_bytes(4, "little") + b"\x01" + inner
+        decoded = decode_offset_index(wrapped, "cfpki")
+        self.assertEqual([2, 0x3BAA], decoded["offsets"])
+        self.assertEqual(wrapped, encode_offset_index(decoded))
+        with self.assertRaises(VisualFormatError):
+            decode_offset_index(wrapped[:6] + (size + 1).to_bytes(4, "little") + wrapped[10:], "cfpki")
+
+    def test_indexed_sprite_records_preserve_opaque_gaps_byte_exactly(self) -> None:
+        doc = {"format": "darkeden-spk", "version": 1, "pixel_encoding": "rgb565",
+               "sprites": [{"id": 0, "width": 1, "height": 1, "rows": [[0xF800]]},
+                           {"id": 1, "width": 1, "height": 1, "rows": [[0x07E0]]}],
+               "record_gaps": [b"opaque-gap"], "trailing_bytes": b"tail"}
+        raw = encode_sprite_pack(doc)
+        second_offset = 2 + 4 + 2 + 2 + len(b"opaque-gap")
+        parsed = decode_indexed_sprite_pack(raw, "spk", [2, second_offset])
+        self.assertEqual(raw, encode_sprite_pack(parsed))
+        self.assertEqual([b"opaque-gap"], parsed["record_gaps"])
+
     def test_palette_pack_round_trips_565_words_and_trailing_data(self) -> None:
         source = {"format": "darkeden-ppk", "version": 1,
                   "palettes": [{"id": 0, "colors_rgb565": [0xF800, 0x07E0, 0x001F]},
@@ -93,6 +117,15 @@ class VisualCodecTests(unittest.TestCase):
         effect_parsed = decode_effect_frame_pack(effect_raw)
         self.assertEqual(effect_raw, encode_effect_frame_pack(effect_parsed))
         self.assertEqual(0x85, effect_parsed["effects"][0]["directions"][0]["frames"][0]["light_byte"])
+        effect_frame = effect_parsed["effects"][0]["directions"][0]["frames"][0]
+        self.assertEqual(5, effect_frame["light"])
+        self.assertTrue(effect_frame["is_background"])
+        semantic_only = {"format": "darkeden-efpk", "version": 1,
+                         "effects": [{"id": 0, "directions": [{"id": 0, "frames": [
+                             {"sprite_id": 8, "x_offset": 3, "y_offset": -4, "light": 5,
+                              "is_background": True},
+                         ]}]}], "trailing_bytes": b""}
+        self.assertEqual(effect_raw, encode_effect_frame_pack(semantic_only))
 
     def test_installed_tree_verifies_pack_indexes_and_frame_sprite_relationships(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -120,6 +153,52 @@ class VisualCodecTests(unittest.TestCase):
             self.assertEqual(1, result["sprites"])
             self.assertEqual(1, result["frames"])
 
+    def test_case_insensitive_sprite_index_pair_is_resolved(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            image = Path(temp) / "Data" / "Image"
+            image.mkdir(parents=True)
+            raw = encode_sprite_pack({"format": "darkeden-ispk", "version": 1, "pixel_encoding": "indexed",
+                                     "sprites": [{"id": 0, "width": 1, "height": 1, "rows": [[0]]}],
+                                     "trailing_bytes": b""})
+            (image / "Creature2.ispk").write_bytes(raw)
+            (image / "creature2.ispki").write_bytes(encode_offset_index({
+                "format": "darkeden-ispki", "version": 1, "offsets": [2], "trailing_bytes": b""}))
+            result = verify_visual_tree(Path(temp))
+            self.assertEqual([], result["failures"])
+
+    def test_requested_workers_are_not_silently_capped_by_reported_cpu_count(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            image = Path(temp) / "Data" / "Image"
+            image.mkdir(parents=True)
+            raw = encode_sprite_pack({"format": "darkeden-spk", "version": 1, "pixel_encoding": "rgb565",
+                                     "sprites": [], "trailing_bytes": b""})
+            (image / "One.spk").write_bytes(raw)
+            (image / "Two.spk").write_bytes(raw)
+            with patch("content_tools.visual.os.cpu_count", return_value=1), \
+                    patch("content_tools.visual._available_memory_bytes", return_value=32 * (1024 ** 3)):
+                result = verify_visual_tree(Path(temp), workers=2, memory_budget_gib=16,
+                                            memory_per_worker_gib=6)
+            self.assertEqual(1, result["cpu_count"])
+            self.assertEqual(2, result["requested_workers"])
+            self.assertEqual(2, result["workers"])
+            self.assertEqual("requested", result["worker_caps"]["limiting_factor"])
+
+    def test_indexed_sprite_pack_reconstructs_gaps_during_tree_verification(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            image = Path(temp) / "Data" / "Image"
+            image.mkdir(parents=True)
+            raw = encode_sprite_pack({"format": "darkeden-spk", "version": 1, "pixel_encoding": "rgb565",
+                                     "sprites": [{"id": 0, "width": 1, "height": 1, "rows": [[0xF800]]},
+                                                 {"id": 1, "width": 1, "height": 1, "rows": [[0x07E0]]}],
+                                     "record_gaps": [b"gap"], "trailing_bytes": b""})
+            second_offset = 2 + 4 + 2 + 2 + 3
+            (image / "Gapped.spk").write_bytes(raw)
+            (image / "Gapped.spki").write_bytes(encode_offset_index({
+                "format": "darkeden-spki", "version": 1, "offsets": [2, second_offset], "trailing_bytes": b""}))
+            result = verify_visual_tree(Path(temp))
+            self.assertEqual([], result["failures"])
+            self.assertEqual(2, result["sprites"])
+
     def test_invalid_animation_sidecar_does_not_invalidate_pack_and_is_reported(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             image = Path(temp) / "Data" / "Image"
@@ -131,7 +210,7 @@ class VisualCodecTests(unittest.TestCase):
             result = verify_visual_tree(Path(temp))
             self.assertEqual(1, result["verified"])
             self.assertTrue(any(f["classification"] == "invalid_index" for f in result["failures"]))
-            self.assertTrue(any(f["classification"] == "empty_resource_candidate" and f["path"].endswith(".cfpki")
+            self.assertTrue(any(f["classification"] == "invalid_relationship" and f["path"].endswith(".cfpki")
                                 for f in result["failures"]))
 
     def test_zero_byte_resource_is_not_accepted_as_a_valid_placeholder(self) -> None:
@@ -160,8 +239,8 @@ class VisualCodecTests(unittest.TestCase):
             "trailing_bytes": b"",
         })
         entities = {
-            "file:client-install:Data/Image/Creature.ispk": {
-                "source": "Data/Image/Creature.ispk",
+            "file:client-install:Data/Image/creature.ispk": {
+                "source": "Data/Image/creature.ispk",
                 "visual_model": inspect_visual_bytes(sprite_raw, ".ispk"),
             },
             "file:client-install:Data/Image/Creature.cfpk": {

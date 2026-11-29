@@ -229,8 +229,12 @@ def verify_visual_resources_cmd(args: argparse.Namespace) -> int:
     print(f"Verified {result['verified']}/{result['files']} packed visual files byte-for-byte "
           f"({result['bytes']:,} bytes), {result['sprites']:,} sprites, {result['frames']:,} animation frames.")
     print(f"Formats: {result['by_format']}")
-    print(f"Workers: {result['workers']} (memory budget {result['memory_budget_gib']:g} GiB, "
-          f"estimated {result['memory_per_worker_gib']:g} GiB/worker); elapsed {result['elapsed_seconds']:.1f}s")
+    print(f"Workers: {result['workers']} selected from {result['requested_workers']} requested "
+          f"(limiting factor: {result['worker_caps']['limiting_factor']}; "
+          f"CPU reported {result['cpu_count']}, affinity {result['cpu_affinity_count']}; "
+          f"available memory {result['available_memory_gib']} GiB; "
+          f"budget {result['memory_budget_gib']:g} GiB at {result['memory_per_worker_gib']:g} GiB/worker); "
+          f"elapsed {result['elapsed_seconds']:.1f}s")
     if result["unresolved_rle_records"]:
         print(f"Unresolved RLE row semantics retained in {result['unresolved_rle_records']} pack(s).")
     if result["unparsed_packed_files"]:
@@ -294,7 +298,7 @@ def main() -> int:
     p.set_defaults(run=visual_compile_cmd)
     p = sub.add_parser("verify-visual-resources", help="round-trip supported packed visual resources in an installed client")
     p.add_argument("--client-root", required=True, help="installed client root or its Data directory")
-    p.add_argument("--workers", type=int, default=1, help="maximum worker processes (default: 1; capped by memory and CPU)")
+    p.add_argument("--workers", type=int, default=1, help="requested worker processes (default: 1; capped by memory budget and file count)")
     p.add_argument("--memory-budget-gib", type=float, default=16, help="memory budget used to cap workers (default: 16 GiB)")
     p.add_argument("--memory-per-worker-gib", type=float, default=6,
                    help="estimated peak memory per decoding worker (default: 6 GiB)")
