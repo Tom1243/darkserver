@@ -34,8 +34,9 @@ recorded as unresolved references.
 
 `--client-root` also accepts an installed client root containing `Data/`, and
 can be repeated to include both source declarations and installed assets. Map
-formats, lossless codecs, and zone relationships are documented in
-[`MAP_ZONE_FOUNDATION.md`](MAP_ZONE_FOUNDATION.md).
+formats and zone relationships are documented in [`MAP_ZONE_FOUNDATION.md`](MAP_ZONE_FOUNDATION.md).
+Packed sprite and animation formats are documented in
+[`VISUAL_RESOURCE_FOUNDATION.md`](VISUAL_RESOURCE_FOUNDATION.md).
 
 ## Current coverage
 
@@ -61,10 +62,9 @@ Dependencies use `status: "verified"` only when they resolve through an
 explicit ID, exact SQL name match, file declaration, or a runtime parsing rule
 confirmed in the server source. Repeated identical edges are compacted and
 carry an `occurrences` count. Unresolved references are listed separately in
-`unresolved_references`, with the source field and reason. The schema permits
-`status: "inferred"`, but this generator currently makes no inferred edges;
-candidate associations remain unresolved until there is evidence to validate
-them.
+`unresolved_references`, with the source field and reason. Plausible filename
+or same-stem visual associations are explicitly marked `inferred` with their
+evidence; consumers must not treat them as confirmed runtime bindings.
 
 ## Known gaps
 
@@ -76,19 +76,18 @@ them.
 - Lua references are linked when scripts explicitly declare item-class and
   option IDs or when `luaAllCompile` names a source/bytecode pair. Arbitrary
   computed Lua expressions are not evaluated.
-- Client macro paths may be composed from symbols, and the full client asset
-  pack is not present in the source repository. Macro expressions remain
-  symbolic when they cannot be expanded safely.
+- Client macro paths may be composed from symbols, and a source checkout may
+  not include the full client asset pack. Macro expressions remain symbolic
+  when they cannot be expanded safely.
 - `MonsterKillQuestInfo.TargetSType` resolves to all matching `MonsterInfo`
   rows when several monster records share a sprite subtype. The graph preserves
   the candidate set; consumers should not treat the subtype as a unique
   monster identity.
 
-These are relationship-resolution limits, not runtime validation failures. Expanding
-the parsers for trigger action grammars, dynamic zones, client pack formats,
-and computed Lua references is a follow-on content-tooling task. Existing
-client-side viewers for items, creatures, effects, maps, sprites, and zones
-remain reusable entry points for those editors.
+These are relationship-resolution limits, not runtime validation failures.
+Some client palette/resource pack variants and computed Lua references still
+need dedicated parsers. Existing client-side viewers for items, creatures,
+effects, maps, sprites, and zones remain reusable entry points for future editors.
 
 The SQL catalog is generated from the original development schema and seed
 records. It categorizes rather than drops database tables and rows: static game

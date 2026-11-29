@@ -19,10 +19,15 @@ from .catalog import TREASURE_ITEM_TABLES, _rows, _table_columns, make_catalog
 from .maps import MapFormatError, inspect_map_bytes
 from .quests import parse_quest_documents
 from .treasure import ContentError, decode_binary, encode_binary, load_json
+from .visual import VisualFormatError, inspect_visual_bytes
 
 
 CATALOG_FORMAT = "darkeden-resource-catalog"
 CATALOG_VERSION = 1
+VISUAL_SUFFIXES = {".spk", ".spki", ".ispk", ".ispki", ".aspk", ".sspk", ".cfpk", ".cfpki", ".efpk", ".efpki"}
+UNPARSED_PACK_SUFFIXES = {".ppk", ".rpk", ".pal", ".col"}
+
+
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -819,6 +824,24 @@ def _client_layout(root: Path) -> dict[str, Any]:
     return {"root": root, "layout": "unrecognized", "header": None, "data_root": None}
 
 
+def _visual_asset_model(path: Path, entity_id: str, unresolved: list[dict[str, str]]) -> dict[str, Any] | None:
+    suffix = path.suffix.lower()
+    if suffix in VISUAL_SUFFIXES:
+        try:
+            model = inspect_visual_bytes(path.read_bytes(), suffix)
+            model["parser_source"] = "client/Client/SpriteLib and client/tools/engine/sprite format implementations"
+            return model
+        except (OSError, VisualFormatError) as exc:
+            reason = f"visual codec could not establish a lossless parse: {exc}"
+            unresolved.append({"source": entity_id, "reference": path.name, "field": "visual_binary", "reason": reason})
+            return {"format": f"darkeden-{suffix[1:]}", "decode_status": "unresolved",
+                    "roundtrip_status": "unverified", "reason": str(exc)}
+    if suffix in UNPARSED_PACK_SUFFIXES:
+        return {"format": f"darkeden-{suffix[1:]}", "decode_status": "unresolved",
+                "roundtrip_status": "not_implemented", "reason": "packed visual format is inventoried but has no lossless codec yet"}
+    return None
+
+
 def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[str, str], item_catalog: dict[str, Any],
                entities: dict[str, dict[str, Any]],
                edges: list[dict[str, str]], unresolved: list[dict[str, str]]) -> dict[str, Any]:
@@ -927,9 +950,9 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
             if not match:
                 continue
             macro, expression = match.groups()
-            if not macro.startswith(("SPK_", "ISPK_", "CFPK_", "RPK_", "FILE_INFO_", "TXT_")):
+            if not macro.startswith(("SPK_", "ISPK_", "ASPK_", "SSPK_", "CFPK_", "EFPK_", "RPK_", "FILE_INFO_", "TXT_")):
                 continue
-            literals = re.findall(r'"([^\"]+\.(?:spk|ispk|cfpk|rpk|inf|txt))"', expression, re.I)
+            literals = re.findall(r'"([^\"]+\.(?:spk|spki|ispk|ispki|aspk|sspk|cfpk|cfpki|efpk|efpki|ppk|rpk|inf|txt))"', expression, re.I)
             refs = []
             for literal in literals:
                 refs.append(literal.replace("\\", "/"))
@@ -968,6 +991,9 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                                                              "decode_status": "unresolved", "reason": str(exc)}
                                 unresolved.append({"source": target, "reference": rel, "field": "map_binary",
                                                    "reason": f"map decoder could not establish a lossless parse: {exc}"})
+                        visual_model = _visual_asset_model(existing, target, unresolved)
+                        if visual_model:
+                            asset_entity["visual_model"] = visual_model
                         is_new_asset = target not in entities
                         entities.setdefault(target, asset_entity)
                         if is_new_asset:
@@ -1001,6 +1027,9 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                                                               "decode_status": "unresolved", "reason": str(exc)}
                                 unresolved.append({"source": target, "reference": rel, "field": "map_binary",
                                                    "reason": f"map decoder could not establish a lossless parse: {exc}"})
+                        visual_model = _visual_asset_model(path, target, unresolved)
+                        if visual_model:
+                            asset_entity["visual_model"] = visual_model
                         entities[target] = asset_entity
                         client_summary["assets"] += 1
     for layout in installed_layouts:
@@ -1022,6 +1051,9 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                                             "parser_source": "client/tools/engine/sprite/src/zone.c" if suffix == ".map" else "server/src/server/gameserver/Zone.cpp"}
                     unresolved.append({"source": target, "reference": rel, "field": "map_binary",
                                        "reason": f"map decoder could not establish a lossless parse: {exc}"})
+            visual_model = _visual_asset_model(path, target, unresolved)
+            if visual_model:
+                entity["visual_model"] = visual_model
             is_new_asset = target not in entities
             if is_new_asset:
                 entities[target] = entity
@@ -1109,6 +1141,77 @@ def _add_map_dependencies(records: dict[str, list[dict[str, Any]]], entities: di
             "zone_map_links": len(smp_by_zone), "portals": portal_count, "client_maps": client_map_count}
 
 
+def _add_visual_dependencies(entities: dict[str, dict[str, Any]], edges: list[dict[str, str]],
+                             unresolved: list[dict[str, str]]) -> dict[str, int]:
+    """Join visual pack indexes and animation-frame sprite identifiers."""
+    visual = {key: value for key, value in entities.items() if value.get("visual_model")}
+    by_asset_path = {key: value for key, value in visual.items()}
+    index_to_pack = {".spki": ".spk", ".ispki": ".ispk", ".cfpki": ".cfpk", ".efpki": ".efpk"}
+    indexes_verified = 0
+    frame_links = 0
+    for source_id, entity in visual.items():
+        rel = Path(str(entity.get("source", "")))
+        suffix = rel.suffix.casefold()
+        namespace = source_id.split(":", 2)[:2]
+        prefix = ":".join(namespace) + ":"
+        model = entity["visual_model"]
+        if suffix in index_to_pack:
+            pack_rel = rel.with_suffix(index_to_pack[suffix]).as_posix()
+            pack_id = prefix + pack_rel
+            pack = by_asset_path.get(pack_id)
+            if not pack:
+                unresolved.append({"source": source_id, "reference": pack_rel, "field": "visual_index_pair",
+                                   "reason": "indexed visual pack is absent from the scanned resource roots"})
+                continue
+            pack_model = pack["visual_model"]
+            index_offsets = model.get("offsets", [])
+            record_offsets = pack_model.get("record_offsets", [])
+            expected_count = pack_model.get("sprite_count", pack_model.get("creature_count", pack_model.get("effect_count", 0)))
+            if model.get("decode_status") == "verified" and pack_model.get("decode_status") == "verified" \
+                    and len(index_offsets) == expected_count and index_offsets == record_offsets:
+                _add_edge(edges, source_id, pack_id, "indexes_visual_pack", evidence="sidecar offsets exactly match decoded record boundaries")
+                indexes_verified += 1
+            else:
+                unresolved.append({"source": source_id, "reference": pack_id, "field": "visual_index_offsets",
+                                   "reason": "index count or offsets do not match decoded pack records"})
+        if suffix not in {".cfpk", ".efpk"}:
+            continue
+        sprite_suffixes = (".ispk",) if suffix == ".cfpk" else (".spk", ".aspk", ".sspk")
+        candidate_ids = [prefix + rel.with_suffix(sprite_suffix).as_posix() for sprite_suffix in sprite_suffixes]
+        candidates = [by_asset_path[key] for key in candidate_ids if key in by_asset_path]
+        if len(candidates) == 1:
+            sprite_entity = candidates[0]
+            sprite_id = next(key for key in candidate_ids if key in by_asset_path)
+            sprite_count = sprite_entity["visual_model"].get("sprite_count", 0)
+            refs = model.get("sprite_ids", {})
+            out_of_range = [int(value) for value in refs if int(value) >= sprite_count]
+            if out_of_range:
+                unresolved.append({"source": source_id, "reference": sprite_id, "field": "frame_sprite_ids",
+                                   "reason": f"{len(out_of_range)} unique sprite ID(s) exceed paired pack count {sprite_count}"})
+            else:
+                _add_edge(edges, source_id, sprite_id, "framepack_uses_sprite_pack", status="inferred",
+                          evidence="same relative basename and compatible frame sprite IDs; runtime pairing requires Tower asset validation")
+                frame_links += 1
+        elif len(candidates) > 1:
+            unresolved.append({"source": source_id, "reference": ",".join(candidate_ids), "field": "framepack_sprite_pack",
+                               "reason": "multiple same-basename sprite pack variants are present"})
+    role_tokens = {"terrain": "terrain", "tile": "terrain", "object": "object", "item": "item",
+                   "equip": "equipment", "creature": "creature", "monster": "creature",
+                   "npc": "npc", "effect": "effect", "skill": "skill"}
+    for entity in visual.values():
+        source = str(entity.get("source", "")).casefold()
+        roles = sorted({role for token, role in role_tokens.items() if token in source})
+        if roles:
+            entity["visual_model"]["asset_roles"] = roles
+            entity["visual_model"]["asset_roles_status"] = "inferred"
+            entity["visual_model"]["asset_roles_evidence"] = "path/name token only; not a confirmed gameplay binding"
+    return {"parsed_assets": sum(value["visual_model"].get("decode_status") == "verified" for value in visual.values()),
+            "lossless_codecs": sorted({value["visual_model"].get("format", "") for value in visual.values()
+                                        if value["visual_model"].get("decode_status") == "verified"}),
+            "index_pairs_verified": indexes_verified, "frame_sprite_pack_links_inferred": frame_links,
+            "unresolved_visual_assets": sum(value["visual_model"].get("decode_status") != "verified" for value in visual.values())}
+
+
 def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | None = None) -> dict[str, Any]:
     sql_path = server_root / "initdb" / "DARKEDEN.sql"
     sql_bytes = sql_path.read_bytes()
@@ -1121,6 +1224,7 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
     client_roots = [] if client_root is None else [client_root] if isinstance(client_root, Path) else list(client_root)
     files = _add_files(server_root, client_roots, item_tables, item_catalog, entities, edges, unresolved)
     map_counts = _add_map_dependencies(records, entities, edges, unresolved)
+    visual_counts = _add_visual_dependencies(entities, edges, unresolved)
     _add_monster_treasure_dependencies(server_root, records, edges, unresolved)
     client_source_root = next((layout["root"] for layout in (_client_layout(root) for root in client_roots)
                                if layout["layout"] == "source_checkout"), None)
@@ -1189,7 +1293,7 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
                     "database_quest_models": quest_catalog["counts"]["database_quests"],
                     "verified_dependencies": sum(e["status"] == "verified" for e in edges),
                     "inferred_dependencies": sum(e["status"] == "inferred" for e in edges),
-                    "unresolved_references": len(unresolved), "maps": map_counts, **files},
+                    "unresolved_references": len(unresolved), "maps": map_counts, "visual_resources": visual_counts, **files},
         "entities": entities, "dependencies": edges, "unresolved_references": unresolved,
         "quest_catalog": quest_catalog,
     }

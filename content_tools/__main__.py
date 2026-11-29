@@ -11,6 +11,8 @@ from pathlib import Path
 
 from . import __version__
 from .maps import MapFormatError, verify_client_map_roundtrips
+from .visual import (VisualFormatError, decode_visual_bytes, encode_visual_document,
+                     verify_visual_tree)
 from .catalog import make_catalog
 from .resources import load_resource_catalog, validate_resource_catalog, write_resource_catalog
 from .treasure import ContentError, compile_directory, decode_binary, load_catalog, load_json, source_digest
@@ -177,6 +179,56 @@ def verify_client_maps_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def visual_export_cmd(args: argparse.Namespace) -> int:
+    source = Path(args.input)
+    output = Path(args.output)
+    try:
+        document = decode_visual_bytes(source.read_bytes(), source.suffix)
+    except (OSError, VisualFormatError) as exc:
+        raise ContentError(f"cannot decode visual resource {source}: {exc}") from exc
+    tail = document.pop("trailing_bytes", b"")
+    document["trailing_bytes_hex"] = bytes(tail).hex()
+    write_json(output, document)
+    print(f"Exported lossless visual model for {source} to {output}")
+    print("Raw row words, slot IDs, frame offsets and flags are retained; PNG previews are not a rebuild source.")
+    return 0
+
+
+def visual_compile_cmd(args: argparse.Namespace) -> int:
+    source, output = Path(args.input), Path(args.output)
+    try:
+        document = json.loads(source.read_text(encoding="utf-8"))
+        trailing_hex = document.pop("trailing_bytes_hex", "")
+        document["trailing_bytes"] = bytes.fromhex(trailing_hex)
+        compiled = encode_visual_document(document)
+    except (OSError, json.JSONDecodeError, ValueError, VisualFormatError) as exc:
+        raise ContentError(f"cannot compile visual model {source}: {exc}") from exc
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(compiled)
+    print(f"Compiled {source} to {output} ({len(compiled):,} bytes)")
+    return 0
+
+
+def verify_visual_resources_cmd(args: argparse.Namespace) -> int:
+    try:
+        result = verify_visual_tree(Path(args.client_root))
+    except (OSError, VisualFormatError) as exc:
+        raise ContentError(f"visual resource verification failed: {exc}") from exc
+    print(f"Verified {result['verified']}/{result['files']} packed visual files byte-for-byte "
+          f"({result['bytes']:,} bytes), {result['sprites']:,} sprites, {result['frames']:,} animation frames.")
+    print(f"Formats: {result['by_format']}")
+    if result["unresolved_rle_records"]:
+        print(f"Unresolved RLE row semantics retained in {result['unresolved_rle_records']} pack(s).")
+    if result["unparsed_packed_files"]:
+        print(f"Cataloged but not decoded packed files ({len(result['unparsed_packed_files'])}): "
+              f"{', '.join(result['unparsed_packed_files'][:12])}")
+    if result["failures"]:
+        for failure in result["failures"][:20]:
+            print(f"FAIL: {failure}", file=sys.stderr)
+        raise ContentError(f"{len(result['failures'])} packed visual file(s) or index pair(s) failed verification")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python3 -m content_tools", description="Dark Eden build-time content tools")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -212,6 +264,17 @@ def main() -> int:
     p = sub.add_parser("verify-client-maps", help="verify installed client MAP files round-trip byte-for-byte")
     p.add_argument("--client-root", required=True, help="installed client root or its Data directory")
     p.set_defaults(run=verify_client_maps_cmd)
+    p = sub.add_parser("visual-export", help="export a packed visual resource to a lossless editable JSON model")
+    p.add_argument("input", help=".spk/.ispk/.aspk/.sspk/.cfpk/.efpk resource or supported offset index")
+    p.add_argument("output", help="JSON model output path")
+    p.set_defaults(run=visual_export_cmd)
+    p = sub.add_parser("visual-compile", help="compile a lossless visual JSON model back to its binary format")
+    p.add_argument("input", help="JSON model produced by visual-export")
+    p.add_argument("output", help="binary resource output path")
+    p.set_defaults(run=visual_compile_cmd)
+    p = sub.add_parser("verify-visual-resources", help="round-trip supported packed visual resources in an installed client")
+    p.add_argument("--client-root", required=True, help="installed client root or its Data directory")
+    p.set_defaults(run=verify_visual_resources_cmd)
     args = parser.parse_args()
     try:
         return args.run(args)
