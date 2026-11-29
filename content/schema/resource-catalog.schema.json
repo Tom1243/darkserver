@@ -4,7 +4,7 @@
   "title": "Dark Eden unified development resource catalog",
   "description": "Generated, build-time entity and dependency index spanning server definitions and optional client resource declarations.",
   "type": "object",
-  "required": ["$schema", "format", "version", "generated_from", "summary", "entities", "dependencies", "unresolved_references"],
+  "required": ["$schema", "format", "version", "generated_from", "summary", "entities", "dependencies", "unresolved_references", "quest_catalog"],
   "properties": {
     "$schema": {"type": "string"},
     "format": {"const": "darkeden-resource-catalog"},
@@ -49,6 +49,22 @@
         },
         "additionalProperties": false
       }
+    },
+    "quest_catalog": {
+      "type": "object",
+      "required": ["format", "version", "source_documents", "xml_quest_models", "database_quest_models", "active_server_sources", "registered_server_elements", "dialogue_transport", "counts"],
+      "properties": {
+        "format": {"const": "darkeden-quest-catalog"},
+        "version": {"const": 1},
+        "source_documents": {"type": "array", "items": {"type": "string"}},
+        "xml_quest_models": {"type": "array", "items": {"type": "string"}},
+        "database_quest_models": {"type": "array", "items": {"type": "string"}},
+        "active_server_sources": {"type": "array", "items": {"type": "string"}},
+        "registered_server_elements": {"type": "array", "items": {"type": "string"}},
+        "dialogue_transport": {"type": "object"},
+        "counts": {"type": "object"}
+      },
+      "additionalProperties": true
     }
   },
   "additionalProperties": false

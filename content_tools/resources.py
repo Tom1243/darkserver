@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .catalog import TREASURE_ITEM_TABLES, _rows, _table_columns, make_catalog
+from .quests import parse_quest_documents
 from .treasure import ContentError, decode_binary, encode_binary, load_json
 
 
@@ -95,6 +96,55 @@ def _database_categories(table: str, resource_kind: str, row_count: int) -> list
 
 def _table_entity_id(table: str) -> str:
     return f"db-table:{table}"
+
+
+def _database_quest_model(table: str, row: dict[str, Any]) -> dict[str, Any] | None:
+    """Normalize the older SQL-backed mission/event quest families."""
+    if table not in {"MonsterKillQuestInfo", "GatherItemQuestInfo", "MeetNPCQuestInfo", "MiniGameQuestInfo"}:
+        return None
+    if table == "MonsterKillQuestInfo":
+        objectives = [{"type": "kill_monster", "target_sprite_type": row.get("TargetSType"),
+                       "chief_only": row.get("IsChief"), "count": row.get("Goal")}]
+    elif table == "GatherItemQuestInfo":
+        objectives = [{"type": "gather_item", "item_class": row.get("TargetIClass"),
+                       "item_type": row.get("TargetIType"), "count": row.get("Goal")}]
+    elif table == "MeetNPCQuestInfo":
+        objectives = [{"type": "meet_npc", "target_npc_id": row.get("TargetNPCID"),
+                       "second_npc_id": row.get("SecondNPCID")}]
+    else:
+        objectives = [{"type": "mini_game", "game_type": row.get("GameType")}]
+    return {
+        "format": "database_mission_quest",
+        "identity": {"id": row.get("QuestID"), "source_table": table},
+        "name": row.get("Name"), "description": row.get("Description"),
+        "eligibility": {key: row.get(key) for key in ("Race", "MinGrade", "MaxGrade") if key in row},
+        "prerequisites": [],
+        "starting_npc": {"name": row.get("NPC"), "status": "unresolved",
+                         "evidence": "NPC column value awaits an exact NPC.Name join"},
+        "objectives": objectives,
+        "completion": {"time_limit_seconds": row.get("TimeLimitSec")},
+        "rewards": {"reward_class": row.get("RewardClass")},
+        "event": {"is_event_quest": row.get("EventQuest"), "quest_level": row.get("QuestLevel")},
+        "source_status": "seed_definition",
+        "unavailable_fields": [field for field in ("name", "description") if not row.get(field)],
+    }
+
+
+def _database_script_dialogue_model(row: dict[str, Any]) -> dict[str, Any]:
+    def segments(value: Any) -> list[str]:
+        return [part.strip() for part in str(value or "").split("**") if part.strip()]
+
+    return {
+        "script_id": row.get("ScriptID"),
+        "owner": row.get("OwnerID"),
+        "subject_segments": segments(row.get("Subject")),
+        "content_segments": segments(row.get("Content")),
+        "separator": "**",
+        "separator_evidence": "src/server/gameserver/ScriptManager.cpp",
+        "source_status": "development_seed_record",
+        "client_script_table_link": {"key": "ScriptID", "verification": "unresolved",
+                                     "reason": "client NPCScript.inf asset is unavailable in the source checkout for string-by-string comparison"},
+    }
 
 
 def _table_records(sql: str, table: str) -> tuple[list[str], list[dict[str, str | None]]]:
@@ -192,6 +242,11 @@ def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, 
                 "kind": _category(table, item_tables, columns), "source": "server:initdb/DARKEDEN.sql",
                 "table": table, "table_entity": table_id, "key": key, "data": row,
             }
+            quest_model = _database_quest_model(table, row)
+            if quest_model is not None:
+                entities[entity_id]["quest_model"] = quest_model
+            if table == "Script":
+                entities[entity_id]["dialogue_model"] = _database_script_dialogue_model(row)
 
     # Concrete, semantics-backed links. Anything that fails resolution is
     # retained as unresolved instead of silently becoming an asserted edge.
@@ -250,8 +305,17 @@ def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, 
             for reward in reward_rows.get(reward_class, []):
                 _add_edge(edges, f"db:{table}:{row.get('QuestID')}", f"db:ItemRewardInfo:{reward.get('RewardID')}", "reward_class_includes")
             matches = npc_names.get(str(row.get("NPC") or ""), [])
+            quest_id = f"db:{table}:{row.get('QuestID')}"
             for npc in matches:
-                _add_edge(edges, f"db:{table}:{row.get('QuestID')}", f"db:NPC:{npc.get('NPCID')}:{npc.get('ZoneID')}:{npc.get('Name')}", "quest_assigned_at_npc", evidence="NPC name exact match")
+                target_id = f"db:NPC:{npc.get('NPCID')}:{npc.get('ZoneID')}:{npc.get('Name')}"
+                _add_edge(edges, quest_id, target_id, "quest_assigned_at_npc", evidence="NPC name exact match")
+            quest_entity = entities.get(quest_id)
+            if quest_entity and quest_entity.get("quest_model"):
+                starting_npc = quest_entity["quest_model"]["starting_npc"]
+                if len(matches) == 1:
+                    starting_npc.update({"status": "verified", "entity_id": f"db:NPC:{matches[0].get('NPCID')}:{matches[0].get('ZoneID')}:{matches[0].get('Name')}"})
+                elif matches:
+                    starting_npc.update({"status": "unresolved", "reason": "NPC name matches multiple NPC rows"})
             if row.get("NPC") and not matches:
                 unresolved.append({"source": f"db:{table}:{row.get('QuestID')}", "reference": str(row.get("NPC")), "field": "NPC", "reason": "quest NPC name does not exactly match NPC.Name"})
 
@@ -368,7 +432,7 @@ def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, 
 
 def _add_xml_quest_dependencies(server_root: Path, records: dict[str, list[dict[str, Any]]], item_tables: dict[str, str],
                                 entities: dict[str, dict[str, Any]], edges: list[dict[str, str]],
-                                unresolved: list[dict[str, str]]) -> None:
+                                unresolved: list[dict[str, str]], client_root: Path | None = None) -> dict[str, Any]:
     data_dir = server_root / "data"
     zones = {str(row.get("ZoneID")) for row in records.get("ZoneInfo", [])}
     npcs: dict[str, list[dict[str, Any]]] = {}
@@ -380,57 +444,93 @@ def _add_xml_quest_dependencies(server_root: Path, records: dict[str, list[dict[
         option_by_nickname.setdefault(str(row.get("Nickname") or ""), []).append(str(row.get("OptionType")))
     item_types = {class_id: {str(r.get("ItemType")) for r in records.get(table, [])}
                   for class_id, table in item_tables.items()}
-    quest_nodes: list[tuple[str, ET.Element]] = []
-    quest_targets: dict[str, list[str]] = {}
-    for path in sorted(data_dir.glob("*.xml")):
-        try:
-            root = ET.parse(path).getroot()
-        except ET.ParseError:
-            continue  # Parsing errors have already been recorded by the inventory pass.
-        for quest in root.findall(".//Quest[@id]"):
-            qid = quest.attrib["id"]
-            entity_id = f"xml-quest:{path.name}:{qid}"
-            title = next((n.text for n in quest.findall("Title") if n.text), "")
-            actions = [{"tag": child.tag, "attributes": dict(child.attrib), "text": (child.text or "").strip()}
-                       for child in quest.iter() if child is not quest and (child.attrib or (child.text or "").strip())]
-            entities[entity_id] = {"kind": "quest_definition", "source": f"data/{path.name}",
-                                   "id": qid, "title": title, "attributes": dict(quest.attrib), "actions": actions}
-            quest_nodes.append((entity_id, quest))
-            quest_targets.setdefault(qid, []).append(entity_id)
-
-    for source_id, quest in quest_nodes:
-        for node in quest.iter():
-            if node.tag == "CompleteQuest" and node.attrib.get("id"):
-                target_id = node.attrib["id"]
-                matches = quest_targets.get(target_id, [])
-                if len(matches) == 1:
-                    _add_edge(edges, source_id, matches[0], "requires_quest", evidence="CompleteQuest/@id")
+    documents, quest_models, supported_tags, registry_source = parse_quest_documents(server_root)
+    targets_by_id: dict[str, list[dict[str, Any]]] = {}
+    for document in documents:
+        document_id = document["entity_id"]
+        entities[document_id] = {"kind": "quest_source", "source": document["path"], **document}
+        if document.get("parse_status") == "unresolved":
+            unresolved.append({"source": document_id, "reference": document["path"], "field": "quest_xml_parse",
+                               "reason": document.get("parse_error", "quest/event XML could not be parsed")})
+        for event_record in document.get("event_records", []):
+            attrs = event_record["attributes"]
+            stable_id = attrs.get("id", event_record["source_order"])
+            event_id = f"xml-event:{document['path']}:{stable_id}"
+            entities[event_id] = {"kind": "quest_event_trigger", "source": document["path"],
+                                  "event_record": event_record,
+                                  "source_status": document["status"],
+                                  "runtime_evidence": document["status_evidence"]}
+            _add_edge(edges, document_id, event_id, "defines_event_trigger", evidence="top-level event XML record")
+            if attrs.get("zoneid"):
+                zone_id = str(attrs["zoneid"])
+                if zone_id in zones:
+                    _add_edge(edges, event_id, f"db:ZoneInfo:{zone_id}", "event_trigger_in_zone",
+                              evidence="event XML zoneid matches ZoneInfo.ZoneID")
                 else:
-                    unresolved.append({"source": source_id, "reference": target_id, "field": "CompleteQuest/@id", "reason": "quest ID is missing or duplicated across XML sources"})
-            if node.tag == "SayNPC" and node.attrib.get("target"):
-                target_id = node.attrib["target"]
+                    unresolved.append({"source": event_id, "reference": zone_id, "field": "zoneid",
+                                       "reason": "event trigger zone is not present in static ZoneInfo"})
+    for model in quest_models:
+        entity_id = model["entity_id"]
+        model["source_entity"] = f"quest-source:{model['source']}"
+        entities[entity_id] = {"kind": "quest_definition", "source": model["source"],
+                               "id": model["id"], "title": model["name"], "name": model["name"],
+                               "description": model["description"], "attributes": model["attributes"],
+                               "quest_model": model}
+        if model.get("id") is not None:
+            targets_by_id.setdefault(str(model["id"]), []).append(model)
+
+    for model in quest_models:
+        source_id = model["entity_id"]
+        for prerequisite in model["prerequisites"]:
+            quest_id = str(prerequisite["quest_id"])
+            candidates = targets_by_id.get(quest_id, [])
+            same_document = [target for target in candidates if target["source"] == model["source"]]
+            if len(same_document) == 1:
+                target = same_document[0]
+            else:
+                active_candidates = [target for target in candidates if target["source_status"] == "runtime_active"]
+                target = active_candidates[0] if model["source_status"] == "runtime_active" and len(active_candidates) == 1 else None
+            if target:
+                prerequisite.update({"entity_id": target["entity_id"], "status": "verified"})
+                _add_edge(edges, source_id, target["entity_id"], "requires_quest", evidence="Happen/CompleteQuest/@id")
+            else:
+                prerequisite["status"] = "unresolved"
+                unresolved.append({"source": source_id, "reference": quest_id, "field": "Happen/CompleteQuest/@id",
+                                   "reason": "prerequisite ID is missing or ambiguous across source variants"})
+
+        for action in model["event_actions"]:
+            tag = action["type"]
+            attrs = action["attributes"]
+            if action["server_support"] == "unresolved":
+                unresolved.append({"source": source_id, "reference": tag, "field": f"{action['phase']}/{tag}",
+                                   "reason": f"tag is not registered by server GQuestElementFactory ({registry_source})"})
+            if tag in {"SayNPC", "Script", "CompleteMessage", "FailMessage"} and attrs.get("target"):
+                target_id = attrs["target"]
                 matches = npcs.get(target_id, [])
                 for npc in matches:
-                    _add_edge(edges, source_id, f"db:NPC:{npc.get('NPCID')}:{npc.get('ZoneID')}:{npc.get('Name')}", "talks_to_npc", evidence="SayNPC/@target")
+                    _add_edge(edges, source_id, f"db:NPC:{npc.get('NPCID')}:{npc.get('ZoneID')}:{npc.get('Name')}",
+                              "talks_to_npc", evidence=f"{tag}/@target equals NPC.NPCID")
                 if not matches:
-                    unresolved.append({"source": source_id, "reference": target_id, "field": "SayNPC/@target", "reason": "target does not resolve to NPC.NPCID"})
-            if node.tag in {"Warp", "SetDynamicZone", "EnterDynamicZone", "ClearDynamicZone"} and node.attrib.get("zoneid"):
-                target_id = node.attrib["zoneid"]
+                    unresolved.append({"source": source_id, "reference": target_id, "field": f"{tag}/@target",
+                                       "reason": "target does not resolve to NPC.NPCID"})
+            if tag in {"Warp", "SetDynamicZone", "EnterDynamicZone", "ClearDynamicZone"} and attrs.get("zoneid"):
+                target_id = attrs["zoneid"]
                 if target_id in zones:
-                    _add_edge(edges, source_id, f"db:ZoneInfo:{target_id}", "uses_zone", evidence=f"{node.tag}/@zoneid")
+                    _add_edge(edges, source_id, f"db:ZoneInfo:{target_id}", "uses_zone", evidence=f"{tag}/@zoneid")
                 else:
-                    unresolved.append({"source": source_id, "reference": target_id, "field": f"{node.tag}/@zoneid", "reason": "zone is dynamic or absent from static ZoneInfo"})
-            if node.tag in {"GiveQuestItem", "LoseQuestItem"} and node.attrib.get("id"):
-                item_id = node.attrib["id"]
-                target = f"db:GQuestItemInfo:{item_id}"
-                # The schema key for GQuestItemInfo is ItemType.
-                item_ids = {str(r.get("ItemType")) for r in records.get("GQuestItemInfo", [])}
+                    unresolved.append({"source": source_id, "reference": target_id, "field": f"{tag}/@zoneid",
+                                       "reason": "zone is dynamic or absent from static ZoneInfo"})
+            if tag in {"GiveQuestItem", "LoseQuestItem"} and attrs.get("id"):
+                item_id = attrs["id"]
+                item_ids = {str(row.get("ItemType")) for row in records.get("GQuestItemInfo", [])}
                 if item_id in item_ids:
-                    _add_edge(edges, source_id, target, "rewards_quest_item" if node.tag == "GiveQuestItem" else "consumes_quest_item", evidence=f"{node.tag}/@id")
+                    relation = "rewards_quest_item" if tag == "GiveQuestItem" else "consumes_quest_item"
+                    _add_edge(edges, source_id, f"db:GQuestItemInfo:{item_id}", relation, evidence=f"{tag}/@id")
                 else:
-                    unresolved.append({"source": source_id, "reference": item_id, "field": f"{node.tag}/@id", "reason": "quest item target missing from GQuestItemInfo"})
-            if node.tag == "GiveItem":
-                class_name, type_id = node.attrib.get("class", ""), node.attrib.get("type", "")
+                    unresolved.append({"source": source_id, "reference": item_id, "field": f"{tag}/@id",
+                                       "reason": "quest item target missing from GQuestItemInfo"})
+            if tag == "GiveItem":
+                class_name, type_id = attrs.get("class", ""), attrs.get("type", "")
                 class_id = item_class_by_name.get(class_name)
                 if class_id in item_tables and type_id in item_types.get(class_id, set()):
                     target_table = item_tables[class_id]
@@ -438,21 +538,104 @@ def _add_xml_quest_dependencies(server_root: Path, records: dict[str, list[dict[
                 elif class_name == "GQUEST_ITEM" and type_id in {str(r.get("ItemType")) for r in records.get("GQuestItemInfo", [])}:
                     _add_edge(edges, source_id, f"db:GQuestItemInfo:{type_id}", "rewards_quest_item", evidence="GiveItem/@class and @type")
                 else:
-                    unresolved.append({"source": source_id, "reference": f"{class_name}:{type_id}", "field": "GiveItem/@class,type", "reason": "reward item class/type did not resolve"})
-                option_name = node.attrib.get("option", "")
+                    unresolved.append({"source": source_id, "reference": f"{class_name}:{type_id}",
+                                       "field": "GiveItem/@class,type", "reason": "reward item class/type did not resolve"})
+                option_name = attrs.get("option", "")
                 if option_name:
                     matches = option_by_nickname.get(option_name, [])
                     if len(matches) == 1:
-                        _add_edge(edges, source_id, f"db:OptionInfo:{matches[0]}", "rewards_with_option", evidence="GiveItem/@option matches OptionInfo.Nickname")
+                        _add_edge(edges, source_id, f"db:OptionInfo:{matches[0]}", "rewards_with_option",
+                                  evidence="GiveItem/@option matches OptionInfo.Nickname")
                     else:
-                        unresolved.append({"source": source_id, "reference": option_name, "field": "GiveItem/@option", "reason": "option nickname missing or ambiguous"})
+                        unresolved.append({"source": source_id, "reference": option_name, "field": "GiveItem/@option",
+                                           "reason": "option nickname missing or ambiguous"})
+            for value in [*attrs.values(), action.get("text", "")]:
+                for lua_reference in re.findall(r"[A-Za-z0-9_./-]+\.lua", value, re.I):
+                    lua_files = [p for p in (data_dir / "lua").rglob("*.lua") if p.name.casefold() == Path(lua_reference).name.casefold()]
+                    if len(lua_files) == 1:
+                        target = f"file:server:{lua_files[0].relative_to(server_root).as_posix()}"
+                        _add_edge(edges, source_id, target, "references_lua_script", evidence=f"explicit {tag} text/attribute filename")
+                    else:
+                        unresolved.append({"source": source_id, "reference": lua_reference, "field": f"{tag}/Lua path",
+                                           "reason": "Lua filename does not resolve uniquely under data/lua"})
+
+        for role, relation in (("starting_npcs", "may_start_at_npc"), ("ending_npcs", "may_end_at_npc")):
+            for role_ref in model[role]:
+                for npc in npcs.get(str(role_ref["npc_id"]), []):
+                    _add_edge(edges, source_id, f"db:NPC:{npc.get('NPCID')}:{npc.get('ZoneID')}:{npc.get('Name')}",
+                              relation, status="inferred", evidence=role_ref["evidence"])
+
+    client_declarations: list[str] = []
+    if client_root:
+        header = client_root / "VS_UI/src/header/VS_UI_filepath.h"
+        if header.is_file():
+            for line_no, line in enumerate(header.read_text(encoding="latin1").splitlines(), 1):
+                match = re.match(r'\s*#\s*define\s+(QUEST_XML_FILE|QUEST_EVENT_XML_FILE)\s+"([^"]+)"', line)
+                if not match:
+                    continue
+                macro, filename = match.groups()
+                declaration_id = f"client-quest-source:{macro}"
+                entities[declaration_id] = {"kind": "client_quest_source_declaration",
+                                            "source": "client:VS_UI/src/header/VS_UI_filepath.h",
+                                            "line": line_no, "macro": macro, "path": filename,
+                                            "container": "RPK_TUTORIAL_ETC", "asset_present_in_source": False}
+                client_declarations.append(declaration_id)
+                matching_sources = [doc for doc in documents if Path(doc["path"]).name == Path(filename).name]
+                if matching_sources:
+                    _add_edge(edges, declaration_id, matching_sources[0]["entity_id"], "uses_matching_quest_source",
+                              status="inferred", evidence="matching basename; client source stores the XML in an RPK")
+                unresolved.append({"source": declaration_id, "reference": filename, "field": macro,
+                                   "reason": "client source declares the packed quest XML, but the packed asset is not present in this checkout"})
+
+    legacy_bins = sorted((data_dir).glob("Quest *.bin"))
+    for path in legacy_bins:
+        source_id = f"file:server:{path.relative_to(server_root).as_posix()}"
+        if source_id in entities:
+            entities[source_id]["quest_status"] = "legacy_unparsed"
+            entities[source_id]["semantic_parser"] = None
+        unresolved.append({"source": source_id, "reference": path.name, "field": "legacy_quest_binary",
+                           "reason": "packed race-specific quest format is inventoried but has no decoded schema yet"})
+
+    database_models = sorted(entity_id for entity_id, node in entities.items()
+                             if node.get("quest_model", {}).get("format") == "database_mission_quest")
+    active_sources = sorted(doc["entity_id"] for doc in documents if doc["status"] == "runtime_active")
+    return {
+        "format": "darkeden-quest-catalog", "version": 1,
+        "source_documents": [doc["entity_id"] for doc in documents],
+        "xml_quest_models": [model["entity_id"] for model in quest_models],
+        "database_quest_models": database_models,
+        "active_server_sources": active_sources,
+        "client_source_declarations": client_declarations,
+        "registered_server_elements": sorted(supported_tags),
+        "dialogue_transport": {
+            "quest_xml": {"behavior_source": "server parses SimpleGQuest.xml and EventGQuest.xml",
+                          "presentation_source": "client loads QUEST_XML_FILE and QUEST_EVENT_XML_FILE from RPK_TUTORIAL_ETC",
+                          "progress_packet": "GCExecuteElement carries quest ID, phase, and step index; client resolves display text from its local XML",
+                          "evidence": ["src/server/gameserver/GQuestInfo.cpp", "src/server/gameserver/GQuestExecuteElement.cpp",
+                                       "VS_UI/src/vs_ui_gamecommon2.cpp", "VS_UI/src/header/VS_UI_filepath.h"]},
+            "legacy_npc_static": {"transport": "script ID and subject/content index",
+                                  "client_lookup": "MNPCScriptTable resolves local strings",
+                                  "resource_key": "FILE_INFO_NPC_SCRIPT_INFO",
+                                  "resource_hint": "Data/Info/NPCScript.inf (commented legacy default in Client/MFileDef.h; runtime path comes from file-def config)"},
+            "legacy_npc_dynamic": {"transport": "inline text strings in packet",
+                                   "server_sources": ["Script.Subject", "Script.Content"],
+                                   "packets": ["GCNPCSayDynamic", "GCNPCAskDynamic"]},
+        },
+        "counts": {"source_documents": len(documents), "xml_quests": len(quest_models),
+                   "active_xml_quests": sum(model["source_status"] == "runtime_active" for model in quest_models),
+                   "dormant_or_legacy_xml_quests": sum(model["source_status"] != "runtime_active" for model in quest_models),
+                   "database_quests": len(database_models), "client_source_declarations": len(client_declarations)},
+    }
 
 
 def _add_lua_dependencies(server_root: Path, records: dict[str, list[dict[str, Any]]],
                           edges: list[dict[str, str]], unresolved: list[dict[str, str]]) -> None:
     class_ids = {str(row.get("ItemClass")) for row in records.get("ItemClass", [])}
     option_ids = {str(row.get("OptionType")) for row in records.get("OptionInfo", [])}
-    for path in sorted((server_root / "data" / "lua").rglob("*.lua")):
+    lua_root = server_root / "data" / "lua"
+    lua_paths = sorted(lua_root.rglob("*.lua"))
+    by_relative = {p.relative_to(lua_root).as_posix().casefold(): p for p in lua_paths}
+    for path in lua_paths:
         source = f"file:server:{path.relative_to(server_root).as_posix()}"
         text = path.read_text(encoding="latin1")
         class_block = re.search(r"ItemClassInfo\s*=\s*\{(.*?)\}", text, re.S)
@@ -471,6 +654,25 @@ def _add_lua_dependencies(server_root: Path, records: dict[str, list[dict[str, A
                     _add_edge(edges, source, f"db:OptionInfo:{option_id}", "references_option", evidence=f"OptionInfo[{nickname}]")
                 else:
                     unresolved.append({"source": source, "reference": option_id, "field": f"OptionInfo[{nickname}]", "reason": "option ID missing from OptionInfo"})
+        code = re.sub(r"--\[(=*)\[.*?\]\1\]", "", text, flags=re.S)
+        code = re.sub(r"--[^\r\n]*", "", code)
+        for call in re.finditer(r"\b(require|dofile|loadfile)\s*\(?\s*['\"]([^'\"]+)['\"]", code):
+            loader, reference = call.groups()
+            normalized = reference.replace("\\", "/").lstrip("./").casefold()
+            candidates = [normalized] if normalized.endswith(".lua") else [normalized.replace(".", "/") + ".lua"]
+            target_path = by_relative.get(candidates[0])
+            exact = target_path is not None
+            if target_path is None:
+                basename = Path(candidates[0]).name
+                matches = [p for p in lua_paths if p.name.casefold() == basename]
+                target_path = matches[0] if len(matches) == 1 else None
+            if target_path is not None:
+                _add_edge(edges, source, f"file:server:{target_path.relative_to(server_root).as_posix()}",
+                          "loads_lua_script", status="verified" if exact else "inferred",
+                          evidence=f"literal {loader}({reference!r}) call")
+            else:
+                unresolved.append({"source": source, "reference": reference, "field": f"{loader}()",
+                                   "reason": "Lua import target is missing or ambiguous under data/lua"})
     compile_list = server_root / "data" / "lua" / "luaAllCompile"
     if compile_list.is_file():
         for line in compile_list.read_text(encoding="latin1").splitlines():
@@ -688,7 +890,7 @@ def build_resource_catalog(server_root: Path, client_root: Path | None = None) -
     records, item_tables = _add_db_entities(server_root, sql, entities, edges, unresolved)
     files = _add_files(server_root, client_root, item_tables, item_catalog, entities, edges, unresolved)
     _add_monster_treasure_dependencies(server_root, records, edges, unresolved)
-    _add_xml_quest_dependencies(server_root, records, item_tables, entities, edges, unresolved)
+    quest_catalog = _add_xml_quest_dependencies(server_root, records, item_tables, entities, edges, unresolved, client_root)
     _add_lua_dependencies(server_root, records, edges, unresolved)
     effect_header_sha256 = _add_effect_definitions(server_root, records, entities, edges, unresolved)
 
@@ -703,6 +905,8 @@ def build_resource_catalog(server_root: Path, client_root: Path | None = None) -
         "treasure_codec": "content_tools.treasure.decode_binary / source JSON",
         "server_data": "data/",
         "effect_enum": {"path": "src/server/gameserver/Effect.h", "sha256": effect_header_sha256},
+        "quest_runtime": ["src/server/gameserver/GQuestInfo.cpp", "src/server/gameserver/GQuestElement.cpp",
+                          "src/server/gameserver/GQuestExecuteElement.cpp"],
     }
     if client_root:
         header = client_root / "VS_UI" / "src" / "header" / "VS_UI_filepath.h"
@@ -741,10 +945,16 @@ def build_resource_catalog(server_root: Path, client_root: Path | None = None) -
                                                if node.get("kind") == "database_table"),
                     "database_seed_records": sum(1 for node in entities.values() if "table_entity" in node),
                     "database_tables_by_category": dict(sorted(database_category_counts.items())),
+                    "quest_sources": quest_catalog["counts"]["source_documents"],
+                    "xml_quest_models": quest_catalog["counts"]["xml_quests"],
+                    "active_xml_quests": quest_catalog["counts"]["active_xml_quests"],
+                    "dormant_or_legacy_xml_quests": quest_catalog["counts"]["dormant_or_legacy_xml_quests"],
+                    "database_quest_models": quest_catalog["counts"]["database_quests"],
                     "verified_dependencies": sum(e["status"] == "verified" for e in edges),
                     "inferred_dependencies": sum(e["status"] == "inferred" for e in edges),
                     "unresolved_references": len(unresolved), **files},
         "entities": entities, "dependencies": edges, "unresolved_references": unresolved,
+        "quest_catalog": quest_catalog,
     }
 
 
@@ -800,3 +1010,31 @@ def validate_resource_catalog(catalog: dict[str, Any]) -> None:
             raise ContentError(f"dependency source entity missing: {edge.get('from')}")
         if edge.get("to") not in entities:
             raise ContentError(f"dependency target entity missing: {edge.get('to')}")
+    quest_catalog = catalog.get("quest_catalog")
+    if not isinstance(quest_catalog, dict) or quest_catalog.get("format") != "darkeden-quest-catalog" or quest_catalog.get("version") != 1:
+        raise ContentError("quest catalog format/version is missing or unsupported")
+    for field in ("source_documents", "xml_quest_models", "database_quest_models", "active_server_sources",
+                  "registered_server_elements", "dialogue_transport", "counts"):
+        if field not in quest_catalog:
+            raise ContentError(f"quest catalog is missing {field}")
+    for source_id in quest_catalog["source_documents"]:
+        if source_id not in entities or entities[source_id].get("kind") != "quest_source":
+            raise ContentError(f"quest source entity missing: {source_id}")
+    for model_id in quest_catalog["xml_quest_models"]:
+        entity = entities.get(model_id)
+        model = entity.get("quest_model") if entity else None
+        if entity is None or entity.get("kind") != "quest_definition" or not isinstance(model, dict):
+            raise ContentError(f"normalized quest model is missing: {model_id}")
+        for field in ("eligibility", "prerequisites", "starting_npcs", "ending_npcs", "objectives",
+                      "completion_conditions", "failure_conditions", "rewards", "event_actions", "dialogue", "raw_xml"):
+            if field not in model:
+                raise ContentError(f"quest model {model_id} is missing {field}")
+        for prerequisite in model["prerequisites"]:
+            if prerequisite.get("status") == "verified" and prerequisite.get("entity_id") not in entities:
+                raise ContentError(f"verified prerequisite target is missing for {model_id}")
+            if prerequisite.get("status") not in {"verified", "unresolved"}:
+                raise ContentError(f"invalid prerequisite status for {model_id}")
+    for model_id in quest_catalog["database_quest_models"]:
+        entity = entities.get(model_id)
+        if not entity or entity.get("quest_model", {}).get("format") != "database_mission_quest":
+            raise ContentError(f"database quest model is missing: {model_id}")

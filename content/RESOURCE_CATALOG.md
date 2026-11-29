@@ -89,3 +89,7 @@ The SQL catalog is generated from the original development schema and seed
 records. It categorizes rather than drops database tables and rows: static game
 definitions, database structures, default seed data, runtime/persistent state,
 configuration resources, and legacy or semantically unresolved resources.
+
+Quest/event normalization, dormant source retention, Lua dependency parsing, and
+the server/client dialogue flow are described in
+[`QUEST_EDITOR_FOUNDATION.md`](QUEST_EDITOR_FOUNDATION.md).
