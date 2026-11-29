@@ -26,7 +26,7 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         cls.source_root = Path(cls.source_tmp.name)
         header = cls.source_root / "VS_UI" / "src" / "header" / "VS_UI_filepath.h"
         header.parent.mkdir(parents=True)
-        header.write_text('#define SPK_TEST "Data/Image/test.spk"\n', encoding="latin1")
+        header.write_text('#define SPK_TEST "Data/Image/test.spk"\n#define RPK_TEST "Data/Ui/txt/help.rpk"\n', encoding="latin1")
         map_doc = {"format": "darkeden-client-map", "version": 1,
                    "header": {"version": b"=MAP_2000_05_10=", "zone_id": 72, "zone_group_id": 1,
                               "zone_name": b"test", "zone_type": 0, "zone_level": 1,
@@ -36,6 +36,11 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
                    "objects": [], "trailing_bytes": b""}
         (cls.install_root / "Data" / "Map" / "test.map").write_bytes(encode_client_map(map_doc))
         (cls.install_root / "Data" / "Image" / "test.spk").write_bytes(b"installed-pack")
+        (cls.install_root / "Data" / "Ui" / "txt" / "help.rpk").parent.mkdir(parents=True, exist_ok=True)
+        (cls.install_root / "Data" / "Ui" / "txt" / "help.rpk").write_bytes(b"archive sample")
+        loose_help = cls.install_root / "Data" / "Ui" / "txt" / "help"
+        loose_help.mkdir()
+        (loose_help / "helpmessage.txt").write_text("loose member", encoding="ascii")
         cls.catalog = build_resource_catalog(ROOT, [cls.source_root, cls.install_root])
 
     @classmethod
@@ -99,11 +104,16 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
     def test_installed_client_assets_coexist_with_source_declarations(self) -> None:
         client = self.catalog["summary"]["client"]
         self.assertEqual(1, client["installed_clients"])
-        self.assertEqual(2, client["installed_assets"])
-        self.assertEqual(1, client["declared_resources"])
+        self.assertEqual(4, client["installed_assets"])
+        self.assertEqual(2, client["declared_resources"])
         entities = self.catalog["entities"]
         self.assertIn("file:client-install:Data/Map/test.map", entities)
         self.assertIn("file:client-install:Data/Image/test.spk", entities)
+        rpk_edge = next(edge for edge in self.catalog["dependencies"]
+                        if edge["from"] == "file:client-install:Data/Ui/txt/help.rpk"
+                        and edge["to"] == "file:client-install:Data/Ui/txt/help/helpmessage.txt")
+        self.assertEqual("rpk_loose_member_available", rpk_edge["relation"])
+        self.assertEqual("inferred", rpk_edge["status"])
         map_model = entities["file:client-install:Data/Map/test.map"]["map_model"]
         self.assertEqual("verified", map_model["decode_status"])
         self.assertEqual(72, map_model["zone_id"])

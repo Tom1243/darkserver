@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 import shutil
 import sys
 import tempfile
@@ -211,20 +212,39 @@ def visual_compile_cmd(args: argparse.Namespace) -> int:
 
 def verify_visual_resources_cmd(args: argparse.Namespace) -> int:
     try:
-        result = verify_visual_tree(Path(args.client_root))
+        last_progress = 0.0
+        def report_progress(done: int, total: int, elapsed: float) -> None:
+            nonlocal last_progress
+            now = time.monotonic()
+            if done == total or now - last_progress >= args.progress_interval:
+                print(f"Progress: {done:,}/{total:,} files ({done / total:.1%}), elapsed {elapsed:.1f}s",
+                      file=sys.stderr, flush=True)
+                last_progress = now
+        result = verify_visual_tree(Path(args.client_root), workers=args.workers,
+                                    memory_budget_gib=args.memory_budget_gib,
+                                    memory_per_worker_gib=args.memory_per_worker_gib,
+                                    progress=report_progress)
     except (OSError, VisualFormatError) as exc:
         raise ContentError(f"visual resource verification failed: {exc}") from exc
     print(f"Verified {result['verified']}/{result['files']} packed visual files byte-for-byte "
           f"({result['bytes']:,} bytes), {result['sprites']:,} sprites, {result['frames']:,} animation frames.")
     print(f"Formats: {result['by_format']}")
+    print(f"Workers: {result['workers']} (memory budget {result['memory_budget_gib']:g} GiB, "
+          f"estimated {result['memory_per_worker_gib']:g} GiB/worker); elapsed {result['elapsed_seconds']:.1f}s")
     if result["unresolved_rle_records"]:
         print(f"Unresolved RLE row semantics retained in {result['unresolved_rle_records']} pack(s).")
     if result["unparsed_packed_files"]:
         print(f"Cataloged but not decoded packed files ({len(result['unparsed_packed_files'])}): "
               f"{', '.join(result['unparsed_packed_files'][:12])}")
+    if args.report:
+        report_path = Path(args.report)
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(json.dumps({**result, "data_root": str(result["data_root"])},
+                                          ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Complete JSON report: {report_path}")
     if result["failures"]:
-        for failure in result["failures"][:20]:
-            print(f"FAIL: {failure}", file=sys.stderr)
+        for failure in result["failures"]:
+            print(f"FAIL [{failure['classification']}]: {failure['path']}: {failure['message']}", file=sys.stderr)
         raise ContentError(f"{len(result['failures'])} packed visual file(s) or index pair(s) failed verification")
     return 0
 
@@ -265,7 +285,7 @@ def main() -> int:
     p.add_argument("--client-root", required=True, help="installed client root or its Data directory")
     p.set_defaults(run=verify_client_maps_cmd)
     p = sub.add_parser("visual-export", help="export a packed visual resource to a lossless editable JSON model")
-    p.add_argument("input", help=".spk/.ispk/.aspk/.sspk/.cfpk/.efpk resource or supported offset index")
+    p.add_argument("input", help=".spk/.ispk/.aspk/.sspk/.cfpk/.efpk/.ppk resource or supported offset index")
     p.add_argument("output", help="JSON model output path")
     p.set_defaults(run=visual_export_cmd)
     p = sub.add_parser("visual-compile", help="compile a lossless visual JSON model back to its binary format")
@@ -274,6 +294,12 @@ def main() -> int:
     p.set_defaults(run=visual_compile_cmd)
     p = sub.add_parser("verify-visual-resources", help="round-trip supported packed visual resources in an installed client")
     p.add_argument("--client-root", required=True, help="installed client root or its Data directory")
+    p.add_argument("--workers", type=int, default=1, help="maximum worker processes (default: 1; capped by memory and CPU)")
+    p.add_argument("--memory-budget-gib", type=float, default=16, help="memory budget used to cap workers (default: 16 GiB)")
+    p.add_argument("--memory-per-worker-gib", type=float, default=6,
+                   help="estimated peak memory per decoding worker (default: 6 GiB)")
+    p.add_argument("--progress-interval", type=float, default=5, help="minimum seconds between progress updates")
+    p.add_argument("--report", help="write the complete verification report as JSON")
     p.set_defaults(run=verify_visual_resources_cmd)
     args = parser.parse_args()
     try:

@@ -24,8 +24,8 @@ from .visual import VisualFormatError, inspect_visual_bytes
 
 CATALOG_FORMAT = "darkeden-resource-catalog"
 CATALOG_VERSION = 1
-VISUAL_SUFFIXES = {".spk", ".spki", ".ispk", ".ispki", ".aspk", ".sspk", ".cfpk", ".cfpki", ".efpk", ".efpki"}
-UNPARSED_PACK_SUFFIXES = {".ppk", ".rpk", ".pal", ".col"}
+VISUAL_SUFFIXES = {".spk", ".spki", ".ispk", ".ispki", ".aspk", ".sspk", ".cfpk", ".cfpki", ".efpk", ".efpki", ".ppk"}
+UNPARSED_PACK_SUFFIXES = {".rpk", ".pal", ".col"}
 
 
 def _sha256(path: Path) -> str:
@@ -1061,6 +1061,22 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                 client_summary["installed_assets"] += 1
             elif "map_model" in entity:
                 entities[target].setdefault("map_model", entity["map_model"])
+    # The current CRarFile implementation strips an .rpk suffix and opens
+    # members from the resulting sibling directory. Index only members that
+    # actually exist there, and keep this convention-based relation inferred.
+    assets = {key: value for key, value in entities.items() if value.get("kind") == "client_asset"}
+    for archive_id, archive in assets.items():
+        archive_path = Path(str(archive.get("source", "")))
+        if archive_path.suffix.casefold() != ".rpk":
+            continue
+        prefix = archive_id.split(":", 2)[:2]
+        namespace = ":".join(prefix) + ":"
+        loose_root = archive_path.with_suffix("").as_posix().rstrip("/") + "/"
+        for member_key, member in assets.items():
+            member_path = str(member.get("source", ""))
+            if member_key.startswith(namespace) and member_path.startswith(loose_root):
+                _add_edge(edges, archive_id, member_key, "rpk_loose_member_available", status="inferred",
+                          evidence="client CRarFile::SetRAR maps .rpk to a same-stem directory; Open reads its member files")
     return {"server_file_counts": file_counts, "client": client_summary}
 
 

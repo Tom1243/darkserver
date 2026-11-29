@@ -9,10 +9,12 @@ from content_tools.visual import (
     decode_creature_frame_pack,
     decode_effect_frame_pack,
     decode_offset_index,
+    decode_palette_pack,
     decode_sprite_pack,
     encode_creature_frame_pack,
     encode_effect_frame_pack,
     encode_offset_index,
+    encode_palette_pack,
     encode_sprite_pack,
     inspect_visual_bytes,
     verify_visual_tree,
@@ -60,6 +62,17 @@ class VisualCodecTests(unittest.TestCase):
         raw = encode_offset_index(doc)
         self.assertEqual(raw, encode_offset_index(decode_offset_index(raw, "ispki")))
 
+    def test_palette_pack_round_trips_565_words_and_trailing_data(self) -> None:
+        source = {"format": "darkeden-ppk", "version": 1,
+                  "palettes": [{"id": 0, "colors_rgb565": [0xF800, 0x07E0, 0x001F]},
+                               {"id": 1, "colors_rgb565": []}],
+                  "trailing_bytes": b"future"}
+        raw = encode_palette_pack(source)
+        decoded = decode_palette_pack(raw)
+        self.assertEqual(raw, encode_palette_pack(decoded))
+        self.assertEqual(source["palettes"], decoded["palettes"])
+        self.assertEqual(b"future", decoded["trailing_bytes"])
+
     def test_creature_and_effect_frame_packs_round_trip_offsets_and_flags(self) -> None:
         creature = {"format": "darkeden-cfpk", "version": 1,
                     "creatures": [{"id": 0, "actions": [{"id": 0, "directions": [
@@ -106,6 +119,29 @@ class VisualCodecTests(unittest.TestCase):
             self.assertEqual(4, result["files"])
             self.assertEqual(1, result["sprites"])
             self.assertEqual(1, result["frames"])
+
+    def test_invalid_animation_sidecar_does_not_invalidate_pack_and_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            image = Path(temp) / "Data" / "Image"
+            image.mkdir(parents=True)
+            doc = {"format": "darkeden-cfpk", "version": 1,
+                   "creatures": [{"id": 0, "actions": []}], "trailing_bytes": b""}
+            (image / "EmptyAction.cfpk").write_bytes(encode_creature_frame_pack(doc))
+            (image / "EmptyAction.cfpki").write_bytes(b"")
+            result = verify_visual_tree(Path(temp))
+            self.assertEqual(1, result["verified"])
+            self.assertTrue(any(f["classification"] == "invalid_index" for f in result["failures"]))
+            self.assertTrue(any(f["classification"] == "empty_resource_candidate" and f["path"].endswith(".cfpki")
+                                for f in result["failures"]))
+
+    def test_zero_byte_resource_is_not_accepted_as_a_valid_placeholder(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            image = Path(temp) / "Data" / "Image"
+            image.mkdir(parents=True)
+            (image / "empty.sspk").write_bytes(b"")
+            result = verify_visual_tree(Path(temp))
+            self.assertEqual(0, result["verified"])
+            self.assertEqual("empty_resource_candidate", result["failures"][0]["classification"])
 
     def test_unsupported_index_variant_fails_closed(self) -> None:
         with self.assertRaises(VisualFormatError):
