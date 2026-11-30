@@ -19,6 +19,9 @@ from .catalog import make_catalog
 from .rpk import RpkExtractionError, extract_rpk
 from .resources import load_resource_catalog, validate_resource_catalog, write_resource_catalog
 from .treasure import ContentError, compile_directory, decode_binary, load_catalog, load_json, source_digest
+from .sql_content import (DEFAULT_SCHEMA as DEFAULT_SQL_SCHEMA, DEFAULT_SOURCE as DEFAULT_SQL_SOURCE,
+                          DEFAULT_SEED as DEFAULT_SQL_SEED, SqlContentError, compile_sources,
+                          export_seed, validate_sources, verify_seed_roundtrip)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -149,7 +152,8 @@ def verify(args: argparse.Namespace) -> int:
 def resource_catalog(args: argparse.Namespace) -> int:
     output = Path(args.output)
     client_roots = [Path(path) for path in args.client_root] if args.client_root else None
-    catalog = write_resource_catalog(ROOT, output, client_roots)
+    catalog = write_resource_catalog(ROOT, output, client_roots,
+                                     Path(args.sql_source) if args.sql_source else None)
     validate_resource_catalog(catalog)
     summary = catalog["summary"]
     print(f"Wrote unified resource catalog to {output}")
@@ -193,6 +197,45 @@ def verify_client_maps_cmd(args: argparse.Namespace) -> int:
     except (OSError, MapFormatError) as exc:
         raise ContentError(f"client MAP round-trip verification failed: {exc}") from exc
     print(f"PASS: {count} installed client MAP files round-trip byte-for-byte ({total_bytes:,} bytes).")
+    return 0
+
+
+def sql_export_seed_cmd(args: argparse.Namespace) -> int:
+    try:
+        tables, rows = export_seed(Path(args.sql), Path(args.schema), Path(args.output),
+                                   Path(args.userinfo_sql) if args.userinfo_sql else None, args.overwrite)
+    except (OSError, SqlContentError) as exc:
+        raise ContentError(f"SQL seed export failed: {exc}") from exc
+    print(f"Exported {rows:,} rows across {tables} authored or preserved definition tables.")
+    print(f"Schema inventory: {args.schema}\nEditable sources: {args.output}")
+    return 0
+
+
+def sql_validate_cmd(args: argparse.Namespace) -> int:
+    try:
+        tables, rows = validate_sources(Path(args.source), Path(args.schema), Path(args.seed))
+    except (OSError, json.JSONDecodeError, SqlContentError) as exc:
+        raise ContentError(f"SQL source validation failed: {exc}") from exc
+    print(f"PASS: {tables} table sources validated; {rows:,} changed rows qualify for safe incremental deployment.")
+    return 0
+
+
+def sql_compile_cmd(args: argparse.Namespace) -> int:
+    try:
+        tables, rows = compile_sources(Path(args.source), Path(args.schema), Path(args.output), Path(args.seed))
+    except (OSError, json.JSONDecodeError, SqlContentError) as exc:
+        raise ContentError(f"SQL content compilation failed: {exc}") from exc
+    print(f"Compiled changes from {tables} tables / {rows:,} rows to reviewable SQL: {args.output}")
+    print("Generated output contains allowlisted upserts only; it does not connect to MySQL.")
+    return 0
+
+
+def sql_verify_cmd(args: argparse.Namespace) -> int:
+    try:
+        tables, rows = verify_seed_roundtrip(Path(args.sql), Path(args.source), Path(args.schema))
+    except (OSError, json.JSONDecodeError, SqlContentError) as exc:
+        raise ContentError(f"SQL semantic round-trip verification failed: {exc}") from exc
+    print(f"PASS: {tables} source tables; {rows:,} seed and compiled SQL records match semantically.")
     return 0
 
 
@@ -303,6 +346,7 @@ def main() -> int:
     p = sub.add_parser("resource-catalog", help="generate the unified server/client development resource catalog")
     p.add_argument("--output", default=str(DEFAULT_RESOURCE_CATALOG))
     p.add_argument("--client-root", action="append", help="client source checkout or installed client root; repeat to scan both")
+    p.add_argument("--sql-source", help="overlay validated SQL JSON definition sources onto seed rows for relationship review")
     p.set_defaults(run=resource_catalog)
     p = sub.add_parser("verify-resource-catalog", help="validate catalog entity and dependency references")
     p.add_argument("--catalog", default=str(DEFAULT_RESOURCE_CATALOG))
@@ -318,6 +362,30 @@ def main() -> int:
     p = sub.add_parser("verify-client-maps", help="verify installed client MAP files round-trip byte-for-byte")
     p.add_argument("--client-root", required=True, help="installed client root or its Data directory")
     p.set_defaults(run=verify_client_maps_cmd)
+    p = sub.add_parser("sql-export-seed", help="inventory the full seed schema and export supported static definitions to JSON")
+    p.add_argument("--sql", default=str(DEFAULT_SQL_SEED))
+    p.add_argument("--userinfo-sql", default=str(ROOT / "initdb" / "USERINFO.sql"),
+                   help="USERINFO schema seed to inventory as protected persistent data")
+    p.add_argument("--schema", default=str(DEFAULT_SQL_SCHEMA))
+    p.add_argument("--output", default=str(DEFAULT_SQL_SOURCE))
+    p.add_argument("--overwrite", action="store_true", help="replace existing table JSON sources with seed copies")
+    p.set_defaults(run=sql_export_seed_cmd)
+    p = sub.add_parser("sql-validate", help="validate SQL definition source and safe-upsert eligibility without connecting to MySQL")
+    p.add_argument("--source", default=str(DEFAULT_SQL_SOURCE))
+    p.add_argument("--schema", default=str(DEFAULT_SQL_SCHEMA))
+    p.add_argument("--seed", default=str(DEFAULT_SQL_SEED), help="immutable baseline SQL seed for change detection")
+    p.set_defaults(run=sql_validate_cmd)
+    p = sub.add_parser("sql-compile", help="compile definition JSON to reviewable incremental-upsert SQL (no database connection)")
+    p.add_argument("--source", default=str(DEFAULT_SQL_SOURCE))
+    p.add_argument("--schema", default=str(DEFAULT_SQL_SCHEMA))
+    p.add_argument("--seed", default=str(DEFAULT_SQL_SEED), help="immutable baseline SQL seed for incremental comparison")
+    p.add_argument("--output", default=str(ROOT / "build" / "content" / "sql" / "definitions.sql"))
+    p.set_defaults(run=sql_compile_cmd)
+    p = sub.add_parser("sql-verify-seed", help="verify editable rows against original SQL fixtures and compiled SQL semantics")
+    p.add_argument("--sql", default=str(DEFAULT_SQL_SEED))
+    p.add_argument("--source", default=str(DEFAULT_SQL_SOURCE))
+    p.add_argument("--schema", default=str(DEFAULT_SQL_SCHEMA))
+    p.set_defaults(run=sql_verify_cmd)
     p = sub.add_parser("visual-export", help="export a packed visual resource to a lossless editable JSON model")
     p.add_argument("input", help=".spk/.ispk/.aspk/.sspk/.cfpk/.efpk/.ppk resource or supported offset index")
     p.add_argument("output", help="JSON model output path")

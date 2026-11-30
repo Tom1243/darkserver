@@ -1,0 +1,9272 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "SkillDomainInfo",
+  "primary_key": [
+    "Type"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "Type"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "Type",
+    "DomainType",
+    "Level",
+    "GoalExp",
+    "AccumExp",
+    "BestItemType"
+  ],
+  "rows": [
+    {
+      "Type": 1,
+      "DomainType": 0,
+      "Level": 0,
+      "GoalExp": 50,
+      "AccumExp": 50,
+      "BestItemType": 0
+    },
+    {
+      "Type": 2,
+      "DomainType": 0,
+      "Level": 1,
+      "GoalExp": 60,
+      "AccumExp": 110,
+      "BestItemType": 0
+    },
+    {
+      "Type": 3,
+      "DomainType": 0,
+      "Level": 2,
+      "GoalExp": 90,
+      "AccumExp": 200,
+      "BestItemType": 0
+    },
+    {
+      "Type": 4,
+      "DomainType": 0,
+      "Level": 3,
+      "GoalExp": 150,
+      "AccumExp": 350,
+      "BestItemType": 0
+    },
+    {
+      "Type": 5,
+      "DomainType": 0,
+      "Level": 4,
+      "GoalExp": 250,
+      "AccumExp": 600,
+      "BestItemType": 0
+    },
+    {
+      "Type": 6,
+      "DomainType": 0,
+      "Level": 5,
+      "GoalExp": 400,
+      "AccumExp": 1000,
+      "BestItemType": 0
+    },
+    {
+      "Type": 7,
+      "DomainType": 0,
+      "Level": 6,
+      "GoalExp": 610,
+      "AccumExp": 1610,
+      "BestItemType": 0
+    },
+    {
+      "Type": 8,
+      "DomainType": 0,
+      "Level": 7,
+      "GoalExp": 890,
+      "AccumExp": 2500,
+      "BestItemType": 0
+    },
+    {
+      "Type": 9,
+      "DomainType": 0,
+      "Level": 8,
+      "GoalExp": 1250,
+      "AccumExp": 3750,
+      "BestItemType": 0
+    },
+    {
+      "Type": 10,
+      "DomainType": 0,
+      "Level": 9,
+      "GoalExp": 1700,
+      "AccumExp": 5450,
+      "BestItemType": 0
+    },
+    {
+      "Type": 11,
+      "DomainType": 0,
+      "Level": 10,
+      "GoalExp": 2250,
+      "AccumExp": 7700,
+      "BestItemType": 0
+    },
+    {
+      "Type": 12,
+      "DomainType": 0,
+      "Level": 11,
+      "GoalExp": 2910,
+      "AccumExp": 10610,
+      "BestItemType": 0
+    },
+    {
+      "Type": 13,
+      "DomainType": 0,
+      "Level": 12,
+      "GoalExp": 3690,
+      "AccumExp": 14300,
+      "BestItemType": 0
+    },
+    {
+      "Type": 14,
+      "DomainType": 0,
+      "Level": 13,
+      "GoalExp": 4600,
+      "AccumExp": 18900,
+      "BestItemType": 0
+    },
+    {
+      "Type": 15,
+      "DomainType": 0,
+      "Level": 14,
+      "GoalExp": 5650,
+      "AccumExp": 24550,
+      "BestItemType": 0
+    },
+    {
+      "Type": 16,
+      "DomainType": 0,
+      "Level": 15,
+      "GoalExp": 6850,
+      "AccumExp": 31400,
+      "BestItemType": 0
+    },
+    {
+      "Type": 17,
+      "DomainType": 0,
+      "Level": 16,
+      "GoalExp": 8210,
+      "AccumExp": 39610,
+      "BestItemType": 0
+    },
+    {
+      "Type": 18,
+      "DomainType": 0,
+      "Level": 17,
+      "GoalExp": 9740,
+      "AccumExp": 49350,
+      "BestItemType": 0
+    },
+    {
+      "Type": 19,
+      "DomainType": 0,
+      "Level": 18,
+      "GoalExp": 11450,
+      "AccumExp": 60800,
+      "BestItemType": 0
+    },
+    {
+      "Type": 20,
+      "DomainType": 0,
+      "Level": 19,
+      "GoalExp": 13350,
+      "AccumExp": 74150,
+      "BestItemType": 0
+    },
+    {
+      "Type": 21,
+      "DomainType": 0,
+      "Level": 20,
+      "GoalExp": 15450,
+      "AccumExp": 89600,
+      "BestItemType": 1
+    },
+    {
+      "Type": 22,
+      "DomainType": 0,
+      "Level": 21,
+      "GoalExp": 17760,
+      "AccumExp": 107360,
+      "BestItemType": 1
+    },
+    {
+      "Type": 23,
+      "DomainType": 0,
+      "Level": 22,
+      "GoalExp": 20290,
+      "AccumExp": 127650,
+      "BestItemType": 1
+    },
+    {
+      "Type": 24,
+      "DomainType": 0,
+      "Level": 23,
+      "GoalExp": 23050,
+      "AccumExp": 150700,
+      "BestItemType": 1
+    },
+    {
+      "Type": 25,
+      "DomainType": 0,
+      "Level": 24,
+      "GoalExp": 26050,
+      "AccumExp": 176750,
+      "BestItemType": 1
+    },
+    {
+      "Type": 26,
+      "DomainType": 0,
+      "Level": 25,
+      "GoalExp": 29300,
+      "AccumExp": 206050,
+      "BestItemType": 1
+    },
+    {
+      "Type": 27,
+      "DomainType": 0,
+      "Level": 26,
+      "GoalExp": 32810,
+      "AccumExp": 238860,
+      "BestItemType": 1
+    },
+    {
+      "Type": 28,
+      "DomainType": 0,
+      "Level": 27,
+      "GoalExp": 36590,
+      "AccumExp": 275450,
+      "BestItemType": 1
+    },
+    {
+      "Type": 29,
+      "DomainType": 0,
+      "Level": 28,
+      "GoalExp": 40650,
+      "AccumExp": 316100,
+      "BestItemType": 1
+    },
+    {
+      "Type": 30,
+      "DomainType": 0,
+      "Level": 29,
+      "GoalExp": 45000,
+      "AccumExp": 361100,
+      "BestItemType": 1
+    },
+    {
+      "Type": 31,
+      "DomainType": 0,
+      "Level": 30,
+      "GoalExp": 49650,
+      "AccumExp": 410750,
+      "BestItemType": 2
+    },
+    {
+      "Type": 32,
+      "DomainType": 0,
+      "Level": 31,
+      "GoalExp": 54610,
+      "AccumExp": 465360,
+      "BestItemType": 2
+    },
+    {
+      "Type": 33,
+      "DomainType": 0,
+      "Level": 32,
+      "GoalExp": 59890,
+      "AccumExp": 525250,
+      "BestItemType": 2
+    },
+    {
+      "Type": 34,
+      "DomainType": 0,
+      "Level": 33,
+      "GoalExp": 65500,
+      "AccumExp": 590750,
+      "BestItemType": 2
+    },
+    {
+      "Type": 35,
+      "DomainType": 0,
+      "Level": 34,
+      "GoalExp": 71450,
+      "AccumExp": 662200,
+      "BestItemType": 2
+    },
+    {
+      "Type": 36,
+      "DomainType": 0,
+      "Level": 35,
+      "GoalExp": 77750,
+      "AccumExp": 739950,
+      "BestItemType": 2
+    },
+    {
+      "Type": 37,
+      "DomainType": 0,
+      "Level": 36,
+      "GoalExp": 84410,
+      "AccumExp": 824360,
+      "BestItemType": 2
+    },
+    {
+      "Type": 38,
+      "DomainType": 0,
+      "Level": 37,
+      "GoalExp": 91440,
+      "AccumExp": 915800,
+      "BestItemType": 2
+    },
+    {
+      "Type": 39,
+      "DomainType": 0,
+      "Level": 38,
+      "GoalExp": 98850,
+      "AccumExp": 1014650,
+      "BestItemType": 2
+    },
+    {
+      "Type": 40,
+      "DomainType": 0,
+      "Level": 39,
+      "GoalExp": 106650,
+      "AccumExp": 1121300,
+      "BestItemType": 2
+    },
+    {
+      "Type": 41,
+      "DomainType": 0,
+      "Level": 40,
+      "GoalExp": 114850,
+      "AccumExp": 1236150,
+      "BestItemType": 3
+    },
+    {
+      "Type": 42,
+      "DomainType": 0,
+      "Level": 41,
+      "GoalExp": 123460,
+      "AccumExp": 1359610,
+      "BestItemType": 3
+    },
+    {
+      "Type": 43,
+      "DomainType": 0,
+      "Level": 42,
+      "GoalExp": 132490,
+      "AccumExp": 1492100,
+      "BestItemType": 3
+    },
+    {
+      "Type": 44,
+      "DomainType": 0,
+      "Level": 43,
+      "GoalExp": 141950,
+      "AccumExp": 1634050,
+      "BestItemType": 3
+    },
+    {
+      "Type": 45,
+      "DomainType": 0,
+      "Level": 44,
+      "GoalExp": 151850,
+      "AccumExp": 1785900,
+      "BestItemType": 3
+    },
+    {
+      "Type": 46,
+      "DomainType": 0,
+      "Level": 45,
+      "GoalExp": 162200,
+      "AccumExp": 1948100,
+      "BestItemType": 3
+    },
+    {
+      "Type": 47,
+      "DomainType": 0,
+      "Level": 46,
+      "GoalExp": 173010,
+      "AccumExp": 2121110,
+      "BestItemType": 3
+    },
+    {
+      "Type": 48,
+      "DomainType": 0,
+      "Level": 47,
+      "GoalExp": 184290,
+      "AccumExp": 2305400,
+      "BestItemType": 3
+    },
+    {
+      "Type": 49,
+      "DomainType": 0,
+      "Level": 48,
+      "GoalExp": 196050,
+      "AccumExp": 2501450,
+      "BestItemType": 3
+    },
+    {
+      "Type": 50,
+      "DomainType": 0,
+      "Level": 49,
+      "GoalExp": 208300,
+      "AccumExp": 2709750,
+      "BestItemType": 3
+    },
+    {
+      "Type": 51,
+      "DomainType": 0,
+      "Level": 50,
+      "GoalExp": 221050,
+      "AccumExp": 2930800,
+      "BestItemType": 4
+    },
+    {
+      "Type": 52,
+      "DomainType": 0,
+      "Level": 51,
+      "GoalExp": 234310,
+      "AccumExp": 3165110,
+      "BestItemType": 4
+    },
+    {
+      "Type": 53,
+      "DomainType": 0,
+      "Level": 52,
+      "GoalExp": 248090,
+      "AccumExp": 3413200,
+      "BestItemType": 4
+    },
+    {
+      "Type": 54,
+      "DomainType": 0,
+      "Level": 53,
+      "GoalExp": 262400,
+      "AccumExp": 3675600,
+      "BestItemType": 4
+    },
+    {
+      "Type": 55,
+      "DomainType": 0,
+      "Level": 54,
+      "GoalExp": 277250,
+      "AccumExp": 3952850,
+      "BestItemType": 4
+    },
+    {
+      "Type": 56,
+      "DomainType": 0,
+      "Level": 55,
+      "GoalExp": 292650,
+      "AccumExp": 4245500,
+      "BestItemType": 4
+    },
+    {
+      "Type": 57,
+      "DomainType": 0,
+      "Level": 56,
+      "GoalExp": 308610,
+      "AccumExp": 4554110,
+      "BestItemType": 4
+    },
+    {
+      "Type": 58,
+      "DomainType": 0,
+      "Level": 57,
+      "GoalExp": 325140,
+      "AccumExp": 4879250,
+      "BestItemType": 4
+    },
+    {
+      "Type": 59,
+      "DomainType": 0,
+      "Level": 58,
+      "GoalExp": 342250,
+      "AccumExp": 5221500,
+      "BestItemType": 4
+    },
+    {
+      "Type": 60,
+      "DomainType": 0,
+      "Level": 59,
+      "GoalExp": 359950,
+      "AccumExp": 5581450,
+      "BestItemType": 4
+    },
+    {
+      "Type": 61,
+      "DomainType": 0,
+      "Level": 60,
+      "GoalExp": 378250,
+      "AccumExp": 5959700,
+      "BestItemType": 5
+    },
+    {
+      "Type": 62,
+      "DomainType": 0,
+      "Level": 61,
+      "GoalExp": 397160,
+      "AccumExp": 6356860,
+      "BestItemType": 5
+    },
+    {
+      "Type": 63,
+      "DomainType": 0,
+      "Level": 62,
+      "GoalExp": 416690,
+      "AccumExp": 6773550,
+      "BestItemType": 5
+    },
+    {
+      "Type": 64,
+      "DomainType": 0,
+      "Level": 63,
+      "GoalExp": 436850,
+      "AccumExp": 7210400,
+      "BestItemType": 5
+    },
+    {
+      "Type": 65,
+      "DomainType": 0,
+      "Level": 64,
+      "GoalExp": 457650,
+      "AccumExp": 7668050,
+      "BestItemType": 5
+    },
+    {
+      "Type": 66,
+      "DomainType": 0,
+      "Level": 65,
+      "GoalExp": 479100,
+      "AccumExp": 8147150,
+      "BestItemType": 5
+    },
+    {
+      "Type": 67,
+      "DomainType": 0,
+      "Level": 66,
+      "GoalExp": 501210,
+      "AccumExp": 8648360,
+      "BestItemType": 5
+    },
+    {
+      "Type": 68,
+      "DomainType": 0,
+      "Level": 67,
+      "GoalExp": 523990,
+      "AccumExp": 9172350,
+      "BestItemType": 5
+    },
+    {
+      "Type": 69,
+      "DomainType": 0,
+      "Level": 68,
+      "GoalExp": 547450,
+      "AccumExp": 9719800,
+      "BestItemType": 5
+    },
+    {
+      "Type": 70,
+      "DomainType": 0,
+      "Level": 69,
+      "GoalExp": 571600,
+      "AccumExp": 10291400,
+      "BestItemType": 5
+    },
+    {
+      "Type": 71,
+      "DomainType": 0,
+      "Level": 70,
+      "GoalExp": 596450,
+      "AccumExp": 10887850,
+      "BestItemType": 6
+    },
+    {
+      "Type": 72,
+      "DomainType": 0,
+      "Level": 71,
+      "GoalExp": 622010,
+      "AccumExp": 11509860,
+      "BestItemType": 6
+    },
+    {
+      "Type": 73,
+      "DomainType": 0,
+      "Level": 72,
+      "GoalExp": 648290,
+      "AccumExp": 12158150,
+      "BestItemType": 6
+    },
+    {
+      "Type": 74,
+      "DomainType": 0,
+      "Level": 73,
+      "GoalExp": 675300,
+      "AccumExp": 12833450,
+      "BestItemType": 6
+    },
+    {
+      "Type": 75,
+      "DomainType": 0,
+      "Level": 74,
+      "GoalExp": 703050,
+      "AccumExp": 13536500,
+      "BestItemType": 6
+    },
+    {
+      "Type": 76,
+      "DomainType": 0,
+      "Level": 75,
+      "GoalExp": 731550,
+      "AccumExp": 14268050,
+      "BestItemType": 6
+    },
+    {
+      "Type": 77,
+      "DomainType": 0,
+      "Level": 76,
+      "GoalExp": 760810,
+      "AccumExp": 15028860,
+      "BestItemType": 6
+    },
+    {
+      "Type": 78,
+      "DomainType": 0,
+      "Level": 77,
+      "GoalExp": 790840,
+      "AccumExp": 15819700,
+      "BestItemType": 6
+    },
+    {
+      "Type": 79,
+      "DomainType": 0,
+      "Level": 78,
+      "GoalExp": 821650,
+      "AccumExp": 16641350,
+      "BestItemType": 6
+    },
+    {
+      "Type": 80,
+      "DomainType": 0,
+      "Level": 79,
+      "GoalExp": 853250,
+      "AccumExp": 17494600,
+      "BestItemType": 6
+    },
+    {
+      "Type": 81,
+      "DomainType": 0,
+      "Level": 80,
+      "GoalExp": 885650,
+      "AccumExp": 18380250,
+      "BestItemType": 7
+    },
+    {
+      "Type": 82,
+      "DomainType": 0,
+      "Level": 81,
+      "GoalExp": 918860,
+      "AccumExp": 19299110,
+      "BestItemType": 7
+    },
+    {
+      "Type": 83,
+      "DomainType": 0,
+      "Level": 82,
+      "GoalExp": 952890,
+      "AccumExp": 20252000,
+      "BestItemType": 7
+    },
+    {
+      "Type": 84,
+      "DomainType": 0,
+      "Level": 83,
+      "GoalExp": 987750,
+      "AccumExp": 21239750,
+      "BestItemType": 7
+    },
+    {
+      "Type": 85,
+      "DomainType": 0,
+      "Level": 84,
+      "GoalExp": 1023450,
+      "AccumExp": 22263200,
+      "BestItemType": 7
+    },
+    {
+      "Type": 86,
+      "DomainType": 0,
+      "Level": 85,
+      "GoalExp": 1060000,
+      "AccumExp": 23323200,
+      "BestItemType": 7
+    },
+    {
+      "Type": 87,
+      "DomainType": 0,
+      "Level": 86,
+      "GoalExp": 1097410,
+      "AccumExp": 24420610,
+      "BestItemType": 7
+    },
+    {
+      "Type": 88,
+      "DomainType": 0,
+      "Level": 87,
+      "GoalExp": 1135690,
+      "AccumExp": 25556300,
+      "BestItemType": 7
+    },
+    {
+      "Type": 89,
+      "DomainType": 0,
+      "Level": 88,
+      "GoalExp": 1174850,
+      "AccumExp": 26731150,
+      "BestItemType": 7
+    },
+    {
+      "Type": 90,
+      "DomainType": 0,
+      "Level": 89,
+      "GoalExp": 1214900,
+      "AccumExp": 27946050,
+      "BestItemType": 7
+    },
+    {
+      "Type": 91,
+      "DomainType": 0,
+      "Level": 90,
+      "GoalExp": 1255850,
+      "AccumExp": 29201900,
+      "BestItemType": 8
+    },
+    {
+      "Type": 92,
+      "DomainType": 0,
+      "Level": 91,
+      "GoalExp": 1297710,
+      "AccumExp": 30499610,
+      "BestItemType": 8
+    },
+    {
+      "Type": 93,
+      "DomainType": 0,
+      "Level": 92,
+      "GoalExp": 1340490,
+      "AccumExp": 31840100,
+      "BestItemType": 8
+    },
+    {
+      "Type": 94,
+      "DomainType": 0,
+      "Level": 93,
+      "GoalExp": 1384200,
+      "AccumExp": 33224300,
+      "BestItemType": 8
+    },
+    {
+      "Type": 95,
+      "DomainType": 0,
+      "Level": 94,
+      "GoalExp": 1428850,
+      "AccumExp": 34653150,
+      "BestItemType": 8
+    },
+    {
+      "Type": 96,
+      "DomainType": 0,
+      "Level": 95,
+      "GoalExp": 1474450,
+      "AccumExp": 36127600,
+      "BestItemType": 8
+    },
+    {
+      "Type": 97,
+      "DomainType": 0,
+      "Level": 96,
+      "GoalExp": 1521010,
+      "AccumExp": 37648610,
+      "BestItemType": 8
+    },
+    {
+      "Type": 98,
+      "DomainType": 0,
+      "Level": 97,
+      "GoalExp": 1568540,
+      "AccumExp": 39217150,
+      "BestItemType": 8
+    },
+    {
+      "Type": 99,
+      "DomainType": 0,
+      "Level": 98,
+      "GoalExp": 1617050,
+      "AccumExp": 40834200,
+      "BestItemType": 8
+    },
+    {
+      "Type": 100,
+      "DomainType": 0,
+      "Level": 99,
+      "GoalExp": 1666550,
+      "AccumExp": 42500750,
+      "BestItemType": 8
+    },
+    {
+      "Type": 101,
+      "DomainType": 0,
+      "Level": 100,
+      "GoalExp": 1719880,
+      "AccumExp": 44220630,
+      "BestItemType": 9
+    },
+    {
+      "Type": 102,
+      "DomainType": 0,
+      "Level": 101,
+      "GoalExp": 1774916,
+      "AccumExp": 45995545,
+      "BestItemType": 9
+    },
+    {
+      "Type": 103,
+      "DomainType": 0,
+      "Level": 102,
+      "GoalExp": 1831713,
+      "AccumExp": 47827258,
+      "BestItemType": 9
+    },
+    {
+      "Type": 104,
+      "DomainType": 0,
+      "Level": 103,
+      "GoalExp": 1890328,
+      "AccumExp": 49717586,
+      "BestItemType": 9
+    },
+    {
+      "Type": 105,
+      "DomainType": 0,
+      "Level": 104,
+      "GoalExp": 1950818,
+      "AccumExp": 51668405,
+      "BestItemType": 9
+    },
+    {
+      "Type": 106,
+      "DomainType": 0,
+      "Level": 105,
+      "GoalExp": 2015195,
+      "AccumExp": 53683600,
+      "BestItemType": 9
+    },
+    {
+      "Type": 107,
+      "DomainType": 0,
+      "Level": 106,
+      "GoalExp": 2081697,
+      "AccumExp": 55765297,
+      "BestItemType": 9
+    },
+    {
+      "Type": 108,
+      "DomainType": 0,
+      "Level": 107,
+      "GoalExp": 2150393,
+      "AccumExp": 57915690,
+      "BestItemType": 9
+    },
+    {
+      "Type": 109,
+      "DomainType": 0,
+      "Level": 108,
+      "GoalExp": 2221356,
+      "AccumExp": 60137045,
+      "BestItemType": 9
+    },
+    {
+      "Type": 110,
+      "DomainType": 0,
+      "Level": 109,
+      "GoalExp": 2294661,
+      "AccumExp": 62431706,
+      "BestItemType": 9
+    },
+    {
+      "Type": 111,
+      "DomainType": 0,
+      "Level": 110,
+      "GoalExp": 2372679,
+      "AccumExp": 64804385,
+      "BestItemType": 9
+    },
+    {
+      "Type": 112,
+      "DomainType": 0,
+      "Level": 111,
+      "GoalExp": 2453350,
+      "AccumExp": 67257735,
+      "BestItemType": 9
+    },
+    {
+      "Type": 113,
+      "DomainType": 0,
+      "Level": 112,
+      "GoalExp": 2536764,
+      "AccumExp": 69794499,
+      "BestItemType": 9
+    },
+    {
+      "Type": 114,
+      "DomainType": 0,
+      "Level": 113,
+      "GoalExp": 2623014,
+      "AccumExp": 72417513,
+      "BestItemType": 9
+    },
+    {
+      "Type": 115,
+      "DomainType": 0,
+      "Level": 114,
+      "GoalExp": 2712196,
+      "AccumExp": 75129709,
+      "BestItemType": 9
+    },
+    {
+      "Type": 116,
+      "DomainType": 0,
+      "Level": 115,
+      "GoalExp": 2807123,
+      "AccumExp": 77936832,
+      "BestItemType": 9
+    },
+    {
+      "Type": 117,
+      "DomainType": 0,
+      "Level": 116,
+      "GoalExp": 2905373,
+      "AccumExp": 80842205,
+      "BestItemType": 9
+    },
+    {
+      "Type": 118,
+      "DomainType": 0,
+      "Level": 117,
+      "GoalExp": 3007061,
+      "AccumExp": 83849266,
+      "BestItemType": 9
+    },
+    {
+      "Type": 119,
+      "DomainType": 0,
+      "Level": 118,
+      "GoalExp": 3112308,
+      "AccumExp": 86961573,
+      "BestItemType": 9
+    },
+    {
+      "Type": 120,
+      "DomainType": 0,
+      "Level": 119,
+      "GoalExp": 3221239,
+      "AccumExp": 90182812,
+      "BestItemType": 9
+    },
+    {
+      "Type": 121,
+      "DomainType": 0,
+      "Level": 120,
+      "GoalExp": 3337203,
+      "AccumExp": 93520015,
+      "BestItemType": 11
+    },
+    {
+      "Type": 122,
+      "DomainType": 0,
+      "Level": 121,
+      "GoalExp": 3457342,
+      "AccumExp": 96977358,
+      "BestItemType": 11
+    },
+    {
+      "Type": 123,
+      "DomainType": 0,
+      "Level": 122,
+      "GoalExp": 3581807,
+      "AccumExp": 100559164,
+      "BestItemType": 11
+    },
+    {
+      "Type": 124,
+      "DomainType": 0,
+      "Level": 123,
+      "GoalExp": 3710752,
+      "AccumExp": 104269916,
+      "BestItemType": 11
+    },
+    {
+      "Type": 125,
+      "DomainType": 0,
+      "Level": 124,
+      "GoalExp": 3844339,
+      "AccumExp": 108114255,
+      "BestItemType": 11
+    },
+    {
+      "Type": 126,
+      "DomainType": 0,
+      "Level": 125,
+      "GoalExp": 3986579,
+      "AccumExp": 112100834,
+      "BestItemType": 11
+    },
+    {
+      "Type": 127,
+      "DomainType": 0,
+      "Level": 126,
+      "GoalExp": 4134083,
+      "AccumExp": 116234917,
+      "BestItemType": 11
+    },
+    {
+      "Type": 128,
+      "DomainType": 0,
+      "Level": 127,
+      "GoalExp": 4287044,
+      "AccumExp": 120521961,
+      "BestItemType": 11
+    },
+    {
+      "Type": 129,
+      "DomainType": 0,
+      "Level": 128,
+      "GoalExp": 4445665,
+      "AccumExp": 124967626,
+      "BestItemType": 11
+    },
+    {
+      "Type": 130,
+      "DomainType": 0,
+      "Level": 129,
+      "GoalExp": 4610154,
+      "AccumExp": 129577780,
+      "BestItemType": 11
+    },
+    {
+      "Type": 131,
+      "DomainType": 0,
+      "Level": 130,
+      "GoalExp": 4785340,
+      "AccumExp": 134363120,
+      "BestItemType": 11
+    },
+    {
+      "Type": 132,
+      "DomainType": 0,
+      "Level": 131,
+      "GoalExp": 4967183,
+      "AccumExp": 139330303,
+      "BestItemType": 11
+    },
+    {
+      "Type": 133,
+      "DomainType": 0,
+      "Level": 132,
+      "GoalExp": 5155936,
+      "AccumExp": 144486238,
+      "BestItemType": 11
+    },
+    {
+      "Type": 134,
+      "DomainType": 0,
+      "Level": 133,
+      "GoalExp": 5351861,
+      "AccumExp": 149838100,
+      "BestItemType": 11
+    },
+    {
+      "Type": 135,
+      "DomainType": 0,
+      "Level": 134,
+      "GoalExp": 5555232,
+      "AccumExp": 155393332,
+      "BestItemType": 11
+    },
+    {
+      "Type": 136,
+      "DomainType": 0,
+      "Level": 135,
+      "GoalExp": 5771886,
+      "AccumExp": 161165218,
+      "BestItemType": 11
+    },
+    {
+      "Type": 137,
+      "DomainType": 0,
+      "Level": 136,
+      "GoalExp": 5996990,
+      "AccumExp": 167162208,
+      "BestItemType": 11
+    },
+    {
+      "Type": 138,
+      "DomainType": 0,
+      "Level": 137,
+      "GoalExp": 6230872,
+      "AccumExp": 173393080,
+      "BestItemType": 11
+    },
+    {
+      "Type": 139,
+      "DomainType": 0,
+      "Level": 138,
+      "GoalExp": 6473876,
+      "AccumExp": 179866957,
+      "BestItemType": 11
+    },
+    {
+      "Type": 140,
+      "DomainType": 0,
+      "Level": 139,
+      "GoalExp": 6726358,
+      "AccumExp": 186593314,
+      "BestItemType": 11
+    },
+    {
+      "Type": 141,
+      "DomainType": 0,
+      "Level": 140,
+      "GoalExp": 6995412,
+      "AccumExp": 193588726,
+      "BestItemType": 11
+    },
+    {
+      "Type": 142,
+      "DomainType": 0,
+      "Level": 141,
+      "GoalExp": 7275228,
+      "AccumExp": 200863954,
+      "BestItemType": 11
+    },
+    {
+      "Type": 143,
+      "DomainType": 0,
+      "Level": 142,
+      "GoalExp": 7566237,
+      "AccumExp": 208430192,
+      "BestItemType": 11
+    },
+    {
+      "Type": 144,
+      "DomainType": 0,
+      "Level": 143,
+      "GoalExp": 7868887,
+      "AccumExp": 216299079,
+      "BestItemType": 11
+    },
+    {
+      "Type": 145,
+      "DomainType": 0,
+      "Level": 144,
+      "GoalExp": 8183642,
+      "AccumExp": 224482721,
+      "BestItemType": 11
+    },
+    {
+      "Type": 146,
+      "DomainType": 0,
+      "Level": 145,
+      "GoalExp": 8519172,
+      "AccumExp": 233001893,
+      "BestItemType": 11
+    },
+    {
+      "Type": 147,
+      "DomainType": 0,
+      "Level": 146,
+      "GoalExp": 8868458,
+      "AccumExp": 241870351,
+      "BestItemType": 11
+    },
+    {
+      "Type": 148,
+      "DomainType": 0,
+      "Level": 147,
+      "GoalExp": 9232065,
+      "AccumExp": 251102415,
+      "BestItemType": 11
+    },
+    {
+      "Type": 149,
+      "DomainType": 0,
+      "Level": 148,
+      "GoalExp": 9610579,
+      "AccumExp": 260712995,
+      "BestItemType": 11
+    },
+    {
+      "Type": 150,
+      "DomainType": 0,
+      "Level": 149,
+      "GoalExp": 10004613,
+      "AccumExp": 270717608,
+      "BestItemType": 11
+    },
+    {
+      "Type": 151,
+      "DomainType": 0,
+      "Level": 150,
+      "GoalExp": 1729282392,
+      "AccumExp": 2000000000,
+      "BestItemType": 11
+    },
+    {
+      "Type": 152,
+      "DomainType": 1,
+      "Level": 0,
+      "GoalExp": 50,
+      "AccumExp": 50,
+      "BestItemType": 0
+    },
+    {
+      "Type": 153,
+      "DomainType": 1,
+      "Level": 1,
+      "GoalExp": 60,
+      "AccumExp": 110,
+      "BestItemType": 0
+    },
+    {
+      "Type": 154,
+      "DomainType": 1,
+      "Level": 2,
+      "GoalExp": 90,
+      "AccumExp": 200,
+      "BestItemType": 0
+    },
+    {
+      "Type": 155,
+      "DomainType": 1,
+      "Level": 3,
+      "GoalExp": 150,
+      "AccumExp": 350,
+      "BestItemType": 0
+    },
+    {
+      "Type": 156,
+      "DomainType": 1,
+      "Level": 4,
+      "GoalExp": 250,
+      "AccumExp": 600,
+      "BestItemType": 0
+    },
+    {
+      "Type": 157,
+      "DomainType": 1,
+      "Level": 5,
+      "GoalExp": 400,
+      "AccumExp": 1000,
+      "BestItemType": 0
+    },
+    {
+      "Type": 158,
+      "DomainType": 1,
+      "Level": 6,
+      "GoalExp": 610,
+      "AccumExp": 1610,
+      "BestItemType": 0
+    },
+    {
+      "Type": 159,
+      "DomainType": 1,
+      "Level": 7,
+      "GoalExp": 890,
+      "AccumExp": 2500,
+      "BestItemType": 0
+    },
+    {
+      "Type": 160,
+      "DomainType": 1,
+      "Level": 8,
+      "GoalExp": 1250,
+      "AccumExp": 3750,
+      "BestItemType": 0
+    },
+    {
+      "Type": 161,
+      "DomainType": 1,
+      "Level": 9,
+      "GoalExp": 1700,
+      "AccumExp": 5450,
+      "BestItemType": 0
+    },
+    {
+      "Type": 162,
+      "DomainType": 1,
+      "Level": 10,
+      "GoalExp": 2250,
+      "AccumExp": 7700,
+      "BestItemType": 0
+    },
+    {
+      "Type": 163,
+      "DomainType": 1,
+      "Level": 11,
+      "GoalExp": 2910,
+      "AccumExp": 10610,
+      "BestItemType": 0
+    },
+    {
+      "Type": 164,
+      "DomainType": 1,
+      "Level": 12,
+      "GoalExp": 3690,
+      "AccumExp": 14300,
+      "BestItemType": 0
+    },
+    {
+      "Type": 165,
+      "DomainType": 1,
+      "Level": 13,
+      "GoalExp": 4600,
+      "AccumExp": 18900,
+      "BestItemType": 0
+    },
+    {
+      "Type": 166,
+      "DomainType": 1,
+      "Level": 14,
+      "GoalExp": 5650,
+      "AccumExp": 24550,
+      "BestItemType": 0
+    },
+    {
+      "Type": 167,
+      "DomainType": 1,
+      "Level": 15,
+      "GoalExp": 6850,
+      "AccumExp": 31400,
+      "BestItemType": 0
+    },
+    {
+      "Type": 168,
+      "DomainType": 1,
+      "Level": 16,
+      "GoalExp": 8210,
+      "AccumExp": 39610,
+      "BestItemType": 0
+    },
+    {
+      "Type": 169,
+      "DomainType": 1,
+      "Level": 17,
+      "GoalExp": 9740,
+      "AccumExp": 49350,
+      "BestItemType": 0
+    },
+    {
+      "Type": 170,
+      "DomainType": 1,
+      "Level": 18,
+      "GoalExp": 11450,
+      "AccumExp": 60800,
+      "BestItemType": 0
+    },
+    {
+      "Type": 171,
+      "DomainType": 1,
+      "Level": 19,
+      "GoalExp": 13350,
+      "AccumExp": 74150,
+      "BestItemType": 0
+    },
+    {
+      "Type": 172,
+      "DomainType": 1,
+      "Level": 20,
+      "GoalExp": 15450,
+      "AccumExp": 89600,
+      "BestItemType": 0
+    },
+    {
+      "Type": 173,
+      "DomainType": 1,
+      "Level": 21,
+      "GoalExp": 17760,
+      "AccumExp": 107360,
+      "BestItemType": 1
+    },
+    {
+      "Type": 174,
+      "DomainType": 1,
+      "Level": 22,
+      "GoalExp": 20290,
+      "AccumExp": 127650,
+      "BestItemType": 1
+    },
+    {
+      "Type": 175,
+      "DomainType": 1,
+      "Level": 23,
+      "GoalExp": 23050,
+      "AccumExp": 150700,
+      "BestItemType": 1
+    },
+    {
+      "Type": 176,
+      "DomainType": 1,
+      "Level": 24,
+      "GoalExp": 26050,
+      "AccumExp": 176750,
+      "BestItemType": 1
+    },
+    {
+      "Type": 177,
+      "DomainType": 1,
+      "Level": 25,
+      "GoalExp": 29300,
+      "AccumExp": 206050,
+      "BestItemType": 1
+    },
+    {
+      "Type": 178,
+      "DomainType": 1,
+      "Level": 26,
+      "GoalExp": 32810,
+      "AccumExp": 238860,
+      "BestItemType": 1
+    },
+    {
+      "Type": 179,
+      "DomainType": 1,
+      "Level": 27,
+      "GoalExp": 36590,
+      "AccumExp": 275450,
+      "BestItemType": 1
+    },
+    {
+      "Type": 180,
+      "DomainType": 1,
+      "Level": 28,
+      "GoalExp": 40650,
+      "AccumExp": 316100,
+      "BestItemType": 1
+    },
+    {
+      "Type": 181,
+      "DomainType": 1,
+      "Level": 29,
+      "GoalExp": 45000,
+      "AccumExp": 361100,
+      "BestItemType": 1
+    },
+    {
+      "Type": 182,
+      "DomainType": 1,
+      "Level": 30,
+      "GoalExp": 49650,
+      "AccumExp": 410750,
+      "BestItemType": 2
+    },
+    {
+      "Type": 183,
+      "DomainType": 1,
+      "Level": 31,
+      "GoalExp": 54610,
+      "AccumExp": 465360,
+      "BestItemType": 2
+    },
+    {
+      "Type": 184,
+      "DomainType": 1,
+      "Level": 32,
+      "GoalExp": 59890,
+      "AccumExp": 525250,
+      "BestItemType": 2
+    },
+    {
+      "Type": 185,
+      "DomainType": 1,
+      "Level": 33,
+      "GoalExp": 65500,
+      "AccumExp": 590750,
+      "BestItemType": 2
+    },
+    {
+      "Type": 186,
+      "DomainType": 1,
+      "Level": 34,
+      "GoalExp": 71450,
+      "AccumExp": 662200,
+      "BestItemType": 2
+    },
+    {
+      "Type": 187,
+      "DomainType": 1,
+      "Level": 35,
+      "GoalExp": 77750,
+      "AccumExp": 739950,
+      "BestItemType": 2
+    },
+    {
+      "Type": 188,
+      "DomainType": 1,
+      "Level": 36,
+      "GoalExp": 84410,
+      "AccumExp": 824360,
+      "BestItemType": 2
+    },
+    {
+      "Type": 189,
+      "DomainType": 1,
+      "Level": 37,
+      "GoalExp": 91440,
+      "AccumExp": 915800,
+      "BestItemType": 2
+    },
+    {
+      "Type": 190,
+      "DomainType": 1,
+      "Level": 38,
+      "GoalExp": 98850,
+      "AccumExp": 1014650,
+      "BestItemType": 2
+    },
+    {
+      "Type": 191,
+      "DomainType": 1,
+      "Level": 39,
+      "GoalExp": 106650,
+      "AccumExp": 1121300,
+      "BestItemType": 2
+    },
+    {
+      "Type": 192,
+      "DomainType": 1,
+      "Level": 40,
+      "GoalExp": 114850,
+      "AccumExp": 1236150,
+      "BestItemType": 3
+    },
+    {
+      "Type": 193,
+      "DomainType": 1,
+      "Level": 41,
+      "GoalExp": 123460,
+      "AccumExp": 1359610,
+      "BestItemType": 3
+    },
+    {
+      "Type": 194,
+      "DomainType": 1,
+      "Level": 42,
+      "GoalExp": 132490,
+      "AccumExp": 1492100,
+      "BestItemType": 3
+    },
+    {
+      "Type": 195,
+      "DomainType": 1,
+      "Level": 43,
+      "GoalExp": 141950,
+      "AccumExp": 1634050,
+      "BestItemType": 3
+    },
+    {
+      "Type": 196,
+      "DomainType": 1,
+      "Level": 44,
+      "GoalExp": 151850,
+      "AccumExp": 1785900,
+      "BestItemType": 3
+    },
+    {
+      "Type": 197,
+      "DomainType": 1,
+      "Level": 45,
+      "GoalExp": 162200,
+      "AccumExp": 1948100,
+      "BestItemType": 3
+    },
+    {
+      "Type": 198,
+      "DomainType": 1,
+      "Level": 46,
+      "GoalExp": 173010,
+      "AccumExp": 2121110,
+      "BestItemType": 3
+    },
+    {
+      "Type": 199,
+      "DomainType": 1,
+      "Level": 47,
+      "GoalExp": 184290,
+      "AccumExp": 2305400,
+      "BestItemType": 3
+    },
+    {
+      "Type": 200,
+      "DomainType": 1,
+      "Level": 48,
+      "GoalExp": 196050,
+      "AccumExp": 2501450,
+      "BestItemType": 3
+    },
+    {
+      "Type": 201,
+      "DomainType": 1,
+      "Level": 49,
+      "GoalExp": 208300,
+      "AccumExp": 2709750,
+      "BestItemType": 3
+    },
+    {
+      "Type": 202,
+      "DomainType": 1,
+      "Level": 50,
+      "GoalExp": 221050,
+      "AccumExp": 2930800,
+      "BestItemType": 4
+    },
+    {
+      "Type": 203,
+      "DomainType": 1,
+      "Level": 51,
+      "GoalExp": 234310,
+      "AccumExp": 3165110,
+      "BestItemType": 4
+    },
+    {
+      "Type": 204,
+      "DomainType": 1,
+      "Level": 52,
+      "GoalExp": 248090,
+      "AccumExp": 3413200,
+      "BestItemType": 4
+    },
+    {
+      "Type": 205,
+      "DomainType": 1,
+      "Level": 53,
+      "GoalExp": 262400,
+      "AccumExp": 3675600,
+      "BestItemType": 4
+    },
+    {
+      "Type": 206,
+      "DomainType": 1,
+      "Level": 54,
+      "GoalExp": 277250,
+      "AccumExp": 3952850,
+      "BestItemType": 4
+    },
+    {
+      "Type": 207,
+      "DomainType": 1,
+      "Level": 55,
+      "GoalExp": 292650,
+      "AccumExp": 4245500,
+      "BestItemType": 4
+    },
+    {
+      "Type": 208,
+      "DomainType": 1,
+      "Level": 56,
+      "GoalExp": 308610,
+      "AccumExp": 4554110,
+      "BestItemType": 4
+    },
+    {
+      "Type": 209,
+      "DomainType": 1,
+      "Level": 57,
+      "GoalExp": 325140,
+      "AccumExp": 4879250,
+      "BestItemType": 4
+    },
+    {
+      "Type": 210,
+      "DomainType": 1,
+      "Level": 58,
+      "GoalExp": 342250,
+      "AccumExp": 5221500,
+      "BestItemType": 4
+    },
+    {
+      "Type": 211,
+      "DomainType": 1,
+      "Level": 59,
+      "GoalExp": 359950,
+      "AccumExp": 5581450,
+      "BestItemType": 4
+    },
+    {
+      "Type": 212,
+      "DomainType": 1,
+      "Level": 60,
+      "GoalExp": 378250,
+      "AccumExp": 5959700,
+      "BestItemType": 5
+    },
+    {
+      "Type": 213,
+      "DomainType": 1,
+      "Level": 61,
+      "GoalExp": 397160,
+      "AccumExp": 6356860,
+      "BestItemType": 5
+    },
+    {
+      "Type": 214,
+      "DomainType": 1,
+      "Level": 62,
+      "GoalExp": 416690,
+      "AccumExp": 6773550,
+      "BestItemType": 5
+    },
+    {
+      "Type": 215,
+      "DomainType": 1,
+      "Level": 63,
+      "GoalExp": 436850,
+      "AccumExp": 7210400,
+      "BestItemType": 5
+    },
+    {
+      "Type": 216,
+      "DomainType": 1,
+      "Level": 64,
+      "GoalExp": 457650,
+      "AccumExp": 7668050,
+      "BestItemType": 5
+    },
+    {
+      "Type": 217,
+      "DomainType": 1,
+      "Level": 65,
+      "GoalExp": 479100,
+      "AccumExp": 8147150,
+      "BestItemType": 5
+    },
+    {
+      "Type": 218,
+      "DomainType": 1,
+      "Level": 66,
+      "GoalExp": 501210,
+      "AccumExp": 8648360,
+      "BestItemType": 5
+    },
+    {
+      "Type": 219,
+      "DomainType": 1,
+      "Level": 67,
+      "GoalExp": 523990,
+      "AccumExp": 9172350,
+      "BestItemType": 5
+    },
+    {
+      "Type": 220,
+      "DomainType": 1,
+      "Level": 68,
+      "GoalExp": 547450,
+      "AccumExp": 9719800,
+      "BestItemType": 5
+    },
+    {
+      "Type": 221,
+      "DomainType": 1,
+      "Level": 69,
+      "GoalExp": 571600,
+      "AccumExp": 10291400,
+      "BestItemType": 5
+    },
+    {
+      "Type": 222,
+      "DomainType": 1,
+      "Level": 70,
+      "GoalExp": 596450,
+      "AccumExp": 10887850,
+      "BestItemType": 6
+    },
+    {
+      "Type": 223,
+      "DomainType": 1,
+      "Level": 71,
+      "GoalExp": 622010,
+      "AccumExp": 11509860,
+      "BestItemType": 6
+    },
+    {
+      "Type": 224,
+      "DomainType": 1,
+      "Level": 72,
+      "GoalExp": 648290,
+      "AccumExp": 12158150,
+      "BestItemType": 6
+    },
+    {
+      "Type": 225,
+      "DomainType": 1,
+      "Level": 73,
+      "GoalExp": 675300,
+      "AccumExp": 12833450,
+      "BestItemType": 6
+    },
+    {
+      "Type": 226,
+      "DomainType": 1,
+      "Level": 74,
+      "GoalExp": 703050,
+      "AccumExp": 13536500,
+      "BestItemType": 6
+    },
+    {
+      "Type": 227,
+      "DomainType": 1,
+      "Level": 75,
+      "GoalExp": 731550,
+      "AccumExp": 14268050,
+      "BestItemType": 6
+    },
+    {
+      "Type": 228,
+      "DomainType": 1,
+      "Level": 76,
+      "GoalExp": 760810,
+      "AccumExp": 15028860,
+      "BestItemType": 6
+    },
+    {
+      "Type": 229,
+      "DomainType": 1,
+      "Level": 77,
+      "GoalExp": 790840,
+      "AccumExp": 15819700,
+      "BestItemType": 6
+    },
+    {
+      "Type": 230,
+      "DomainType": 1,
+      "Level": 78,
+      "GoalExp": 821650,
+      "AccumExp": 16641350,
+      "BestItemType": 6
+    },
+    {
+      "Type": 231,
+      "DomainType": 1,
+      "Level": 79,
+      "GoalExp": 853250,
+      "AccumExp": 17494600,
+      "BestItemType": 6
+    },
+    {
+      "Type": 232,
+      "DomainType": 1,
+      "Level": 80,
+      "GoalExp": 885650,
+      "AccumExp": 18380250,
+      "BestItemType": 7
+    },
+    {
+      "Type": 233,
+      "DomainType": 1,
+      "Level": 81,
+      "GoalExp": 918860,
+      "AccumExp": 19299110,
+      "BestItemType": 7
+    },
+    {
+      "Type": 234,
+      "DomainType": 1,
+      "Level": 82,
+      "GoalExp": 952890,
+      "AccumExp": 20252000,
+      "BestItemType": 7
+    },
+    {
+      "Type": 235,
+      "DomainType": 1,
+      "Level": 83,
+      "GoalExp": 987750,
+      "AccumExp": 21239750,
+      "BestItemType": 7
+    },
+    {
+      "Type": 236,
+      "DomainType": 1,
+      "Level": 84,
+      "GoalExp": 1023450,
+      "AccumExp": 22263200,
+      "BestItemType": 7
+    },
+    {
+      "Type": 237,
+      "DomainType": 1,
+      "Level": 85,
+      "GoalExp": 1060000,
+      "AccumExp": 23323200,
+      "BestItemType": 7
+    },
+    {
+      "Type": 238,
+      "DomainType": 1,
+      "Level": 86,
+      "GoalExp": 1097410,
+      "AccumExp": 24420610,
+      "BestItemType": 7
+    },
+    {
+      "Type": 239,
+      "DomainType": 1,
+      "Level": 87,
+      "GoalExp": 1135690,
+      "AccumExp": 25556300,
+      "BestItemType": 7
+    },
+    {
+      "Type": 240,
+      "DomainType": 1,
+      "Level": 88,
+      "GoalExp": 1174850,
+      "AccumExp": 26731150,
+      "BestItemType": 7
+    },
+    {
+      "Type": 241,
+      "DomainType": 1,
+      "Level": 89,
+      "GoalExp": 1214900,
+      "AccumExp": 27946050,
+      "BestItemType": 7
+    },
+    {
+      "Type": 242,
+      "DomainType": 1,
+      "Level": 90,
+      "GoalExp": 1255850,
+      "AccumExp": 29201900,
+      "BestItemType": 8
+    },
+    {
+      "Type": 243,
+      "DomainType": 1,
+      "Level": 91,
+      "GoalExp": 1297710,
+      "AccumExp": 30499610,
+      "BestItemType": 8
+    },
+    {
+      "Type": 244,
+      "DomainType": 1,
+      "Level": 92,
+      "GoalExp": 1340490,
+      "AccumExp": 31840100,
+      "BestItemType": 8
+    },
+    {
+      "Type": 245,
+      "DomainType": 1,
+      "Level": 93,
+      "GoalExp": 1384200,
+      "AccumExp": 33224300,
+      "BestItemType": 8
+    },
+    {
+      "Type": 246,
+      "DomainType": 1,
+      "Level": 94,
+      "GoalExp": 1428850,
+      "AccumExp": 34653150,
+      "BestItemType": 8
+    },
+    {
+      "Type": 247,
+      "DomainType": 1,
+      "Level": 95,
+      "GoalExp": 1474450,
+      "AccumExp": 36127600,
+      "BestItemType": 8
+    },
+    {
+      "Type": 248,
+      "DomainType": 1,
+      "Level": 96,
+      "GoalExp": 1521010,
+      "AccumExp": 37648610,
+      "BestItemType": 8
+    },
+    {
+      "Type": 249,
+      "DomainType": 1,
+      "Level": 97,
+      "GoalExp": 1568540,
+      "AccumExp": 39217150,
+      "BestItemType": 8
+    },
+    {
+      "Type": 250,
+      "DomainType": 1,
+      "Level": 98,
+      "GoalExp": 1617050,
+      "AccumExp": 40834200,
+      "BestItemType": 8
+    },
+    {
+      "Type": 251,
+      "DomainType": 1,
+      "Level": 99,
+      "GoalExp": 1666550,
+      "AccumExp": 42500750,
+      "BestItemType": 8
+    },
+    {
+      "Type": 252,
+      "DomainType": 1,
+      "Level": 100,
+      "GoalExp": 1719880,
+      "AccumExp": 44220630,
+      "BestItemType": 9
+    },
+    {
+      "Type": 253,
+      "DomainType": 1,
+      "Level": 101,
+      "GoalExp": 1774916,
+      "AccumExp": 45995545,
+      "BestItemType": 9
+    },
+    {
+      "Type": 254,
+      "DomainType": 1,
+      "Level": 102,
+      "GoalExp": 1831713,
+      "AccumExp": 47827258,
+      "BestItemType": 9
+    },
+    {
+      "Type": 255,
+      "DomainType": 1,
+      "Level": 103,
+      "GoalExp": 1890328,
+      "AccumExp": 49717586,
+      "BestItemType": 9
+    },
+    {
+      "Type": 256,
+      "DomainType": 1,
+      "Level": 104,
+      "GoalExp": 1950818,
+      "AccumExp": 51668405,
+      "BestItemType": 9
+    },
+    {
+      "Type": 257,
+      "DomainType": 1,
+      "Level": 105,
+      "GoalExp": 2015195,
+      "AccumExp": 53683600,
+      "BestItemType": 9
+    },
+    {
+      "Type": 258,
+      "DomainType": 1,
+      "Level": 106,
+      "GoalExp": 2081697,
+      "AccumExp": 55765297,
+      "BestItemType": 9
+    },
+    {
+      "Type": 259,
+      "DomainType": 1,
+      "Level": 107,
+      "GoalExp": 2150393,
+      "AccumExp": 57915690,
+      "BestItemType": 9
+    },
+    {
+      "Type": 260,
+      "DomainType": 1,
+      "Level": 108,
+      "GoalExp": 2221356,
+      "AccumExp": 60137045,
+      "BestItemType": 9
+    },
+    {
+      "Type": 261,
+      "DomainType": 1,
+      "Level": 109,
+      "GoalExp": 2294661,
+      "AccumExp": 62431706,
+      "BestItemType": 9
+    },
+    {
+      "Type": 262,
+      "DomainType": 1,
+      "Level": 110,
+      "GoalExp": 2372679,
+      "AccumExp": 64804385,
+      "BestItemType": 9
+    },
+    {
+      "Type": 263,
+      "DomainType": 1,
+      "Level": 111,
+      "GoalExp": 2453350,
+      "AccumExp": 67257735,
+      "BestItemType": 9
+    },
+    {
+      "Type": 264,
+      "DomainType": 1,
+      "Level": 112,
+      "GoalExp": 2536764,
+      "AccumExp": 69794499,
+      "BestItemType": 9
+    },
+    {
+      "Type": 265,
+      "DomainType": 1,
+      "Level": 113,
+      "GoalExp": 2623014,
+      "AccumExp": 72417513,
+      "BestItemType": 9
+    },
+    {
+      "Type": 266,
+      "DomainType": 1,
+      "Level": 114,
+      "GoalExp": 2712196,
+      "AccumExp": 75129709,
+      "BestItemType": 9
+    },
+    {
+      "Type": 267,
+      "DomainType": 1,
+      "Level": 115,
+      "GoalExp": 2807123,
+      "AccumExp": 77936832,
+      "BestItemType": 9
+    },
+    {
+      "Type": 268,
+      "DomainType": 1,
+      "Level": 116,
+      "GoalExp": 2905373,
+      "AccumExp": 80842205,
+      "BestItemType": 9
+    },
+    {
+      "Type": 269,
+      "DomainType": 1,
+      "Level": 117,
+      "GoalExp": 3007061,
+      "AccumExp": 83849266,
+      "BestItemType": 9
+    },
+    {
+      "Type": 270,
+      "DomainType": 1,
+      "Level": 118,
+      "GoalExp": 3112308,
+      "AccumExp": 86961573,
+      "BestItemType": 9
+    },
+    {
+      "Type": 271,
+      "DomainType": 1,
+      "Level": 119,
+      "GoalExp": 3221239,
+      "AccumExp": 90182812,
+      "BestItemType": 9
+    },
+    {
+      "Type": 272,
+      "DomainType": 1,
+      "Level": 120,
+      "GoalExp": 3337203,
+      "AccumExp": 93520015,
+      "BestItemType": 9
+    },
+    {
+      "Type": 273,
+      "DomainType": 1,
+      "Level": 121,
+      "GoalExp": 3457342,
+      "AccumExp": 96977358,
+      "BestItemType": 11
+    },
+    {
+      "Type": 274,
+      "DomainType": 1,
+      "Level": 122,
+      "GoalExp": 3581807,
+      "AccumExp": 100559164,
+      "BestItemType": 11
+    },
+    {
+      "Type": 275,
+      "DomainType": 1,
+      "Level": 123,
+      "GoalExp": 3710752,
+      "AccumExp": 104269916,
+      "BestItemType": 11
+    },
+    {
+      "Type": 276,
+      "DomainType": 1,
+      "Level": 124,
+      "GoalExp": 3844339,
+      "AccumExp": 108114255,
+      "BestItemType": 11
+    },
+    {
+      "Type": 277,
+      "DomainType": 1,
+      "Level": 125,
+      "GoalExp": 3986579,
+      "AccumExp": 112100834,
+      "BestItemType": 11
+    },
+    {
+      "Type": 278,
+      "DomainType": 1,
+      "Level": 126,
+      "GoalExp": 4134083,
+      "AccumExp": 116234917,
+      "BestItemType": 11
+    },
+    {
+      "Type": 279,
+      "DomainType": 1,
+      "Level": 127,
+      "GoalExp": 4287044,
+      "AccumExp": 120521961,
+      "BestItemType": 11
+    },
+    {
+      "Type": 280,
+      "DomainType": 1,
+      "Level": 128,
+      "GoalExp": 4445665,
+      "AccumExp": 124967626,
+      "BestItemType": 11
+    },
+    {
+      "Type": 281,
+      "DomainType": 1,
+      "Level": 129,
+      "GoalExp": 4610154,
+      "AccumExp": 129577780,
+      "BestItemType": 11
+    },
+    {
+      "Type": 282,
+      "DomainType": 1,
+      "Level": 130,
+      "GoalExp": 4785340,
+      "AccumExp": 134363120,
+      "BestItemType": 11
+    },
+    {
+      "Type": 283,
+      "DomainType": 1,
+      "Level": 131,
+      "GoalExp": 4967183,
+      "AccumExp": 139330303,
+      "BestItemType": 11
+    },
+    {
+      "Type": 284,
+      "DomainType": 1,
+      "Level": 132,
+      "GoalExp": 5155936,
+      "AccumExp": 144486238,
+      "BestItemType": 11
+    },
+    {
+      "Type": 285,
+      "DomainType": 1,
+      "Level": 133,
+      "GoalExp": 5351861,
+      "AccumExp": 149838100,
+      "BestItemType": 11
+    },
+    {
+      "Type": 286,
+      "DomainType": 1,
+      "Level": 134,
+      "GoalExp": 5555232,
+      "AccumExp": 155393332,
+      "BestItemType": 11
+    },
+    {
+      "Type": 287,
+      "DomainType": 1,
+      "Level": 135,
+      "GoalExp": 5771886,
+      "AccumExp": 161165218,
+      "BestItemType": 11
+    },
+    {
+      "Type": 288,
+      "DomainType": 1,
+      "Level": 136,
+      "GoalExp": 5996990,
+      "AccumExp": 167162208,
+      "BestItemType": 11
+    },
+    {
+      "Type": 289,
+      "DomainType": 1,
+      "Level": 137,
+      "GoalExp": 6230872,
+      "AccumExp": 173393080,
+      "BestItemType": 11
+    },
+    {
+      "Type": 290,
+      "DomainType": 1,
+      "Level": 138,
+      "GoalExp": 6473876,
+      "AccumExp": 179866957,
+      "BestItemType": 11
+    },
+    {
+      "Type": 291,
+      "DomainType": 1,
+      "Level": 139,
+      "GoalExp": 6726358,
+      "AccumExp": 186593314,
+      "BestItemType": 11
+    },
+    {
+      "Type": 292,
+      "DomainType": 1,
+      "Level": 140,
+      "GoalExp": 6995412,
+      "AccumExp": 193588726,
+      "BestItemType": 11
+    },
+    {
+      "Type": 293,
+      "DomainType": 1,
+      "Level": 141,
+      "GoalExp": 7275228,
+      "AccumExp": 200863954,
+      "BestItemType": 11
+    },
+    {
+      "Type": 294,
+      "DomainType": 1,
+      "Level": 142,
+      "GoalExp": 7566237,
+      "AccumExp": 208430192,
+      "BestItemType": 11
+    },
+    {
+      "Type": 295,
+      "DomainType": 1,
+      "Level": 143,
+      "GoalExp": 7868887,
+      "AccumExp": 216299079,
+      "BestItemType": 11
+    },
+    {
+      "Type": 296,
+      "DomainType": 1,
+      "Level": 144,
+      "GoalExp": 8183642,
+      "AccumExp": 224482721,
+      "BestItemType": 11
+    },
+    {
+      "Type": 297,
+      "DomainType": 1,
+      "Level": 145,
+      "GoalExp": 8519172,
+      "AccumExp": 233001893,
+      "BestItemType": 11
+    },
+    {
+      "Type": 298,
+      "DomainType": 1,
+      "Level": 146,
+      "GoalExp": 8868458,
+      "AccumExp": 241870351,
+      "BestItemType": 11
+    },
+    {
+      "Type": 299,
+      "DomainType": 1,
+      "Level": 147,
+      "GoalExp": 9232065,
+      "AccumExp": 251102415,
+      "BestItemType": 11
+    },
+    {
+      "Type": 300,
+      "DomainType": 1,
+      "Level": 148,
+      "GoalExp": 9610579,
+      "AccumExp": 260712995,
+      "BestItemType": 11
+    },
+    {
+      "Type": 301,
+      "DomainType": 1,
+      "Level": 149,
+      "GoalExp": 10004613,
+      "AccumExp": 270717608,
+      "BestItemType": 11
+    },
+    {
+      "Type": 302,
+      "DomainType": 1,
+      "Level": 150,
+      "GoalExp": 1729282392,
+      "AccumExp": 2000000000,
+      "BestItemType": 11
+    },
+    {
+      "Type": 303,
+      "DomainType": 2,
+      "Level": 0,
+      "GoalExp": 40,
+      "AccumExp": 40,
+      "BestItemType": 0
+    },
+    {
+      "Type": 304,
+      "DomainType": 2,
+      "Level": 1,
+      "GoalExp": 50,
+      "AccumExp": 90,
+      "BestItemType": 0
+    },
+    {
+      "Type": 305,
+      "DomainType": 2,
+      "Level": 2,
+      "GoalExp": 80,
+      "AccumExp": 170,
+      "BestItemType": 0
+    },
+    {
+      "Type": 306,
+      "DomainType": 2,
+      "Level": 3,
+      "GoalExp": 140,
+      "AccumExp": 310,
+      "BestItemType": 0
+    },
+    {
+      "Type": 307,
+      "DomainType": 2,
+      "Level": 4,
+      "GoalExp": 240,
+      "AccumExp": 550,
+      "BestItemType": 0
+    },
+    {
+      "Type": 308,
+      "DomainType": 2,
+      "Level": 5,
+      "GoalExp": 390,
+      "AccumExp": 940,
+      "BestItemType": 0
+    },
+    {
+      "Type": 309,
+      "DomainType": 2,
+      "Level": 6,
+      "GoalExp": 600,
+      "AccumExp": 1540,
+      "BestItemType": 0
+    },
+    {
+      "Type": 310,
+      "DomainType": 2,
+      "Level": 7,
+      "GoalExp": 880,
+      "AccumExp": 2420,
+      "BestItemType": 0
+    },
+    {
+      "Type": 311,
+      "DomainType": 2,
+      "Level": 8,
+      "GoalExp": 1240,
+      "AccumExp": 3660,
+      "BestItemType": 0
+    },
+    {
+      "Type": 312,
+      "DomainType": 2,
+      "Level": 9,
+      "GoalExp": 1690,
+      "AccumExp": 5350,
+      "BestItemType": 0
+    },
+    {
+      "Type": 313,
+      "DomainType": 2,
+      "Level": 10,
+      "GoalExp": 2240,
+      "AccumExp": 7590,
+      "BestItemType": 0
+    },
+    {
+      "Type": 314,
+      "DomainType": 2,
+      "Level": 11,
+      "GoalExp": 2900,
+      "AccumExp": 10490,
+      "BestItemType": 0
+    },
+    {
+      "Type": 315,
+      "DomainType": 2,
+      "Level": 12,
+      "GoalExp": 3680,
+      "AccumExp": 14170,
+      "BestItemType": 0
+    },
+    {
+      "Type": 316,
+      "DomainType": 2,
+      "Level": 13,
+      "GoalExp": 4590,
+      "AccumExp": 18760,
+      "BestItemType": 0
+    },
+    {
+      "Type": 317,
+      "DomainType": 2,
+      "Level": 14,
+      "GoalExp": 5640,
+      "AccumExp": 24400,
+      "BestItemType": 0
+    },
+    {
+      "Type": 318,
+      "DomainType": 2,
+      "Level": 15,
+      "GoalExp": 6840,
+      "AccumExp": 31240,
+      "BestItemType": 0
+    },
+    {
+      "Type": 319,
+      "DomainType": 2,
+      "Level": 16,
+      "GoalExp": 8200,
+      "AccumExp": 39440,
+      "BestItemType": 0
+    },
+    {
+      "Type": 320,
+      "DomainType": 2,
+      "Level": 17,
+      "GoalExp": 9730,
+      "AccumExp": 49170,
+      "BestItemType": 0
+    },
+    {
+      "Type": 321,
+      "DomainType": 2,
+      "Level": 18,
+      "GoalExp": 11440,
+      "AccumExp": 60610,
+      "BestItemType": 0
+    },
+    {
+      "Type": 322,
+      "DomainType": 2,
+      "Level": 19,
+      "GoalExp": 13340,
+      "AccumExp": 73950,
+      "BestItemType": 0
+    },
+    {
+      "Type": 323,
+      "DomainType": 2,
+      "Level": 20,
+      "GoalExp": 15440,
+      "AccumExp": 89390,
+      "BestItemType": 0
+    },
+    {
+      "Type": 324,
+      "DomainType": 2,
+      "Level": 21,
+      "GoalExp": 17750,
+      "AccumExp": 107140,
+      "BestItemType": 1
+    },
+    {
+      "Type": 325,
+      "DomainType": 2,
+      "Level": 22,
+      "GoalExp": 20280,
+      "AccumExp": 127420,
+      "BestItemType": 1
+    },
+    {
+      "Type": 326,
+      "DomainType": 2,
+      "Level": 23,
+      "GoalExp": 23040,
+      "AccumExp": 150460,
+      "BestItemType": 1
+    },
+    {
+      "Type": 327,
+      "DomainType": 2,
+      "Level": 24,
+      "GoalExp": 26040,
+      "AccumExp": 176500,
+      "BestItemType": 1
+    },
+    {
+      "Type": 328,
+      "DomainType": 2,
+      "Level": 25,
+      "GoalExp": 29290,
+      "AccumExp": 205790,
+      "BestItemType": 1
+    },
+    {
+      "Type": 329,
+      "DomainType": 2,
+      "Level": 26,
+      "GoalExp": 32800,
+      "AccumExp": 238590,
+      "BestItemType": 1
+    },
+    {
+      "Type": 330,
+      "DomainType": 2,
+      "Level": 27,
+      "GoalExp": 36580,
+      "AccumExp": 275170,
+      "BestItemType": 1
+    },
+    {
+      "Type": 331,
+      "DomainType": 2,
+      "Level": 28,
+      "GoalExp": 40640,
+      "AccumExp": 315810,
+      "BestItemType": 1
+    },
+    {
+      "Type": 332,
+      "DomainType": 2,
+      "Level": 29,
+      "GoalExp": 44990,
+      "AccumExp": 360800,
+      "BestItemType": 1
+    },
+    {
+      "Type": 333,
+      "DomainType": 2,
+      "Level": 30,
+      "GoalExp": 49640,
+      "AccumExp": 410440,
+      "BestItemType": 2
+    },
+    {
+      "Type": 334,
+      "DomainType": 2,
+      "Level": 31,
+      "GoalExp": 54600,
+      "AccumExp": 465040,
+      "BestItemType": 2
+    },
+    {
+      "Type": 335,
+      "DomainType": 2,
+      "Level": 32,
+      "GoalExp": 59880,
+      "AccumExp": 524920,
+      "BestItemType": 2
+    },
+    {
+      "Type": 336,
+      "DomainType": 2,
+      "Level": 33,
+      "GoalExp": 65490,
+      "AccumExp": 590410,
+      "BestItemType": 2
+    },
+    {
+      "Type": 337,
+      "DomainType": 2,
+      "Level": 34,
+      "GoalExp": 71440,
+      "AccumExp": 661850,
+      "BestItemType": 2
+    },
+    {
+      "Type": 338,
+      "DomainType": 2,
+      "Level": 35,
+      "GoalExp": 77740,
+      "AccumExp": 739590,
+      "BestItemType": 2
+    },
+    {
+      "Type": 339,
+      "DomainType": 2,
+      "Level": 36,
+      "GoalExp": 84400,
+      "AccumExp": 823990,
+      "BestItemType": 2
+    },
+    {
+      "Type": 340,
+      "DomainType": 2,
+      "Level": 37,
+      "GoalExp": 91430,
+      "AccumExp": 915420,
+      "BestItemType": 2
+    },
+    {
+      "Type": 341,
+      "DomainType": 2,
+      "Level": 38,
+      "GoalExp": 98840,
+      "AccumExp": 1014260,
+      "BestItemType": 2
+    },
+    {
+      "Type": 342,
+      "DomainType": 2,
+      "Level": 39,
+      "GoalExp": 106640,
+      "AccumExp": 1120900,
+      "BestItemType": 2
+    },
+    {
+      "Type": 343,
+      "DomainType": 2,
+      "Level": 40,
+      "GoalExp": 114840,
+      "AccumExp": 1235740,
+      "BestItemType": 3
+    },
+    {
+      "Type": 344,
+      "DomainType": 2,
+      "Level": 41,
+      "GoalExp": 123450,
+      "AccumExp": 1359190,
+      "BestItemType": 3
+    },
+    {
+      "Type": 345,
+      "DomainType": 2,
+      "Level": 42,
+      "GoalExp": 132480,
+      "AccumExp": 1491670,
+      "BestItemType": 3
+    },
+    {
+      "Type": 346,
+      "DomainType": 2,
+      "Level": 43,
+      "GoalExp": 141940,
+      "AccumExp": 1633610,
+      "BestItemType": 3
+    },
+    {
+      "Type": 347,
+      "DomainType": 2,
+      "Level": 44,
+      "GoalExp": 151840,
+      "AccumExp": 1785450,
+      "BestItemType": 3
+    },
+    {
+      "Type": 348,
+      "DomainType": 2,
+      "Level": 45,
+      "GoalExp": 162190,
+      "AccumExp": 1947640,
+      "BestItemType": 3
+    },
+    {
+      "Type": 349,
+      "DomainType": 2,
+      "Level": 46,
+      "GoalExp": 173000,
+      "AccumExp": 2120640,
+      "BestItemType": 3
+    },
+    {
+      "Type": 350,
+      "DomainType": 2,
+      "Level": 47,
+      "GoalExp": 184280,
+      "AccumExp": 2304920,
+      "BestItemType": 3
+    },
+    {
+      "Type": 351,
+      "DomainType": 2,
+      "Level": 48,
+      "GoalExp": 196040,
+      "AccumExp": 2500960,
+      "BestItemType": 3
+    },
+    {
+      "Type": 352,
+      "DomainType": 2,
+      "Level": 49,
+      "GoalExp": 208290,
+      "AccumExp": 2709250,
+      "BestItemType": 3
+    },
+    {
+      "Type": 353,
+      "DomainType": 2,
+      "Level": 50,
+      "GoalExp": 221040,
+      "AccumExp": 2930290,
+      "BestItemType": 4
+    },
+    {
+      "Type": 354,
+      "DomainType": 2,
+      "Level": 51,
+      "GoalExp": 234300,
+      "AccumExp": 3164590,
+      "BestItemType": 4
+    },
+    {
+      "Type": 355,
+      "DomainType": 2,
+      "Level": 52,
+      "GoalExp": 248080,
+      "AccumExp": 3412670,
+      "BestItemType": 4
+    },
+    {
+      "Type": 356,
+      "DomainType": 2,
+      "Level": 53,
+      "GoalExp": 262390,
+      "AccumExp": 3675060,
+      "BestItemType": 4
+    },
+    {
+      "Type": 357,
+      "DomainType": 2,
+      "Level": 54,
+      "GoalExp": 277240,
+      "AccumExp": 3952300,
+      "BestItemType": 4
+    },
+    {
+      "Type": 358,
+      "DomainType": 2,
+      "Level": 55,
+      "GoalExp": 292640,
+      "AccumExp": 4244940,
+      "BestItemType": 4
+    },
+    {
+      "Type": 359,
+      "DomainType": 2,
+      "Level": 56,
+      "GoalExp": 308600,
+      "AccumExp": 4553540,
+      "BestItemType": 4
+    },
+    {
+      "Type": 360,
+      "DomainType": 2,
+      "Level": 57,
+      "GoalExp": 325130,
+      "AccumExp": 4878670,
+      "BestItemType": 4
+    },
+    {
+      "Type": 361,
+      "DomainType": 2,
+      "Level": 58,
+      "GoalExp": 342240,
+      "AccumExp": 5220910,
+      "BestItemType": 4
+    },
+    {
+      "Type": 362,
+      "DomainType": 2,
+      "Level": 59,
+      "GoalExp": 359940,
+      "AccumExp": 5580850,
+      "BestItemType": 4
+    },
+    {
+      "Type": 363,
+      "DomainType": 2,
+      "Level": 60,
+      "GoalExp": 378240,
+      "AccumExp": 5959090,
+      "BestItemType": 5
+    },
+    {
+      "Type": 364,
+      "DomainType": 2,
+      "Level": 61,
+      "GoalExp": 397150,
+      "AccumExp": 6356240,
+      "BestItemType": 5
+    },
+    {
+      "Type": 365,
+      "DomainType": 2,
+      "Level": 62,
+      "GoalExp": 416680,
+      "AccumExp": 6772920,
+      "BestItemType": 5
+    },
+    {
+      "Type": 366,
+      "DomainType": 2,
+      "Level": 63,
+      "GoalExp": 436840,
+      "AccumExp": 7209760,
+      "BestItemType": 5
+    },
+    {
+      "Type": 367,
+      "DomainType": 2,
+      "Level": 64,
+      "GoalExp": 457640,
+      "AccumExp": 7667400,
+      "BestItemType": 5
+    },
+    {
+      "Type": 368,
+      "DomainType": 2,
+      "Level": 65,
+      "GoalExp": 479090,
+      "AccumExp": 8146490,
+      "BestItemType": 5
+    },
+    {
+      "Type": 369,
+      "DomainType": 2,
+      "Level": 66,
+      "GoalExp": 501200,
+      "AccumExp": 8647690,
+      "BestItemType": 5
+    },
+    {
+      "Type": 370,
+      "DomainType": 2,
+      "Level": 67,
+      "GoalExp": 523980,
+      "AccumExp": 9171670,
+      "BestItemType": 5
+    },
+    {
+      "Type": 371,
+      "DomainType": 2,
+      "Level": 68,
+      "GoalExp": 547440,
+      "AccumExp": 9719110,
+      "BestItemType": 5
+    },
+    {
+      "Type": 372,
+      "DomainType": 2,
+      "Level": 69,
+      "GoalExp": 571590,
+      "AccumExp": 10290700,
+      "BestItemType": 5
+    },
+    {
+      "Type": 373,
+      "DomainType": 2,
+      "Level": 70,
+      "GoalExp": 596440,
+      "AccumExp": 10887140,
+      "BestItemType": 6
+    },
+    {
+      "Type": 374,
+      "DomainType": 2,
+      "Level": 71,
+      "GoalExp": 622000,
+      "AccumExp": 11509140,
+      "BestItemType": 6
+    },
+    {
+      "Type": 375,
+      "DomainType": 2,
+      "Level": 72,
+      "GoalExp": 648280,
+      "AccumExp": 12157420,
+      "BestItemType": 6
+    },
+    {
+      "Type": 376,
+      "DomainType": 2,
+      "Level": 73,
+      "GoalExp": 675290,
+      "AccumExp": 12832710,
+      "BestItemType": 6
+    },
+    {
+      "Type": 377,
+      "DomainType": 2,
+      "Level": 74,
+      "GoalExp": 703040,
+      "AccumExp": 13535750,
+      "BestItemType": 6
+    },
+    {
+      "Type": 378,
+      "DomainType": 2,
+      "Level": 75,
+      "GoalExp": 731540,
+      "AccumExp": 14267290,
+      "BestItemType": 6
+    },
+    {
+      "Type": 379,
+      "DomainType": 2,
+      "Level": 76,
+      "GoalExp": 760800,
+      "AccumExp": 15028090,
+      "BestItemType": 6
+    },
+    {
+      "Type": 380,
+      "DomainType": 2,
+      "Level": 77,
+      "GoalExp": 790830,
+      "AccumExp": 15818920,
+      "BestItemType": 6
+    },
+    {
+      "Type": 381,
+      "DomainType": 2,
+      "Level": 78,
+      "GoalExp": 821640,
+      "AccumExp": 16640560,
+      "BestItemType": 6
+    },
+    {
+      "Type": 382,
+      "DomainType": 2,
+      "Level": 79,
+      "GoalExp": 853240,
+      "AccumExp": 17493800,
+      "BestItemType": 6
+    },
+    {
+      "Type": 383,
+      "DomainType": 2,
+      "Level": 80,
+      "GoalExp": 885640,
+      "AccumExp": 18379440,
+      "BestItemType": 7
+    },
+    {
+      "Type": 384,
+      "DomainType": 2,
+      "Level": 81,
+      "GoalExp": 918850,
+      "AccumExp": 19298290,
+      "BestItemType": 7
+    },
+    {
+      "Type": 385,
+      "DomainType": 2,
+      "Level": 82,
+      "GoalExp": 952880,
+      "AccumExp": 20251170,
+      "BestItemType": 7
+    },
+    {
+      "Type": 386,
+      "DomainType": 2,
+      "Level": 83,
+      "GoalExp": 987740,
+      "AccumExp": 21238910,
+      "BestItemType": 7
+    },
+    {
+      "Type": 387,
+      "DomainType": 2,
+      "Level": 84,
+      "GoalExp": 1023440,
+      "AccumExp": 22262350,
+      "BestItemType": 7
+    },
+    {
+      "Type": 388,
+      "DomainType": 2,
+      "Level": 85,
+      "GoalExp": 1059990,
+      "AccumExp": 23322340,
+      "BestItemType": 7
+    },
+    {
+      "Type": 389,
+      "DomainType": 2,
+      "Level": 86,
+      "GoalExp": 1097400,
+      "AccumExp": 24419740,
+      "BestItemType": 7
+    },
+    {
+      "Type": 390,
+      "DomainType": 2,
+      "Level": 87,
+      "GoalExp": 1135680,
+      "AccumExp": 25555420,
+      "BestItemType": 7
+    },
+    {
+      "Type": 391,
+      "DomainType": 2,
+      "Level": 88,
+      "GoalExp": 1174840,
+      "AccumExp": 26730260,
+      "BestItemType": 7
+    },
+    {
+      "Type": 392,
+      "DomainType": 2,
+      "Level": 89,
+      "GoalExp": 1214890,
+      "AccumExp": 27945150,
+      "BestItemType": 7
+    },
+    {
+      "Type": 393,
+      "DomainType": 2,
+      "Level": 90,
+      "GoalExp": 1255840,
+      "AccumExp": 29200990,
+      "BestItemType": 8
+    },
+    {
+      "Type": 394,
+      "DomainType": 2,
+      "Level": 91,
+      "GoalExp": 1297700,
+      "AccumExp": 30498690,
+      "BestItemType": 8
+    },
+    {
+      "Type": 395,
+      "DomainType": 2,
+      "Level": 92,
+      "GoalExp": 1340480,
+      "AccumExp": 31839170,
+      "BestItemType": 8
+    },
+    {
+      "Type": 396,
+      "DomainType": 2,
+      "Level": 93,
+      "GoalExp": 1384190,
+      "AccumExp": 33223360,
+      "BestItemType": 8
+    },
+    {
+      "Type": 397,
+      "DomainType": 2,
+      "Level": 94,
+      "GoalExp": 1428840,
+      "AccumExp": 34652200,
+      "BestItemType": 8
+    },
+    {
+      "Type": 398,
+      "DomainType": 2,
+      "Level": 95,
+      "GoalExp": 1474440,
+      "AccumExp": 36126640,
+      "BestItemType": 8
+    },
+    {
+      "Type": 399,
+      "DomainType": 2,
+      "Level": 96,
+      "GoalExp": 1521000,
+      "AccumExp": 37647640,
+      "BestItemType": 8
+    },
+    {
+      "Type": 400,
+      "DomainType": 2,
+      "Level": 97,
+      "GoalExp": 1568530,
+      "AccumExp": 39216170,
+      "BestItemType": 8
+    },
+    {
+      "Type": 401,
+      "DomainType": 2,
+      "Level": 98,
+      "GoalExp": 1617040,
+      "AccumExp": 40833210,
+      "BestItemType": 8
+    },
+    {
+      "Type": 402,
+      "DomainType": 2,
+      "Level": 99,
+      "GoalExp": 1666540,
+      "AccumExp": 42499750,
+      "BestItemType": 8
+    },
+    {
+      "Type": 403,
+      "DomainType": 2,
+      "Level": 100,
+      "GoalExp": 1719869,
+      "AccumExp": 44219619,
+      "BestItemType": 9
+    },
+    {
+      "Type": 404,
+      "DomainType": 2,
+      "Level": 101,
+      "GoalExp": 1774905,
+      "AccumExp": 45994524,
+      "BestItemType": 9
+    },
+    {
+      "Type": 405,
+      "DomainType": 2,
+      "Level": 102,
+      "GoalExp": 1831702,
+      "AccumExp": 47826226,
+      "BestItemType": 9
+    },
+    {
+      "Type": 406,
+      "DomainType": 2,
+      "Level": 103,
+      "GoalExp": 1890317,
+      "AccumExp": 49716543,
+      "BestItemType": 9
+    },
+    {
+      "Type": 407,
+      "DomainType": 2,
+      "Level": 104,
+      "GoalExp": 1950807,
+      "AccumExp": 51667350,
+      "BestItemType": 9
+    },
+    {
+      "Type": 408,
+      "DomainType": 2,
+      "Level": 105,
+      "GoalExp": 2015183,
+      "AccumExp": 53682533,
+      "BestItemType": 9
+    },
+    {
+      "Type": 409,
+      "DomainType": 2,
+      "Level": 106,
+      "GoalExp": 2081684,
+      "AccumExp": 55764217,
+      "BestItemType": 9
+    },
+    {
+      "Type": 410,
+      "DomainType": 2,
+      "Level": 107,
+      "GoalExp": 2150380,
+      "AccumExp": 57914597,
+      "BestItemType": 9
+    },
+    {
+      "Type": 411,
+      "DomainType": 2,
+      "Level": 108,
+      "GoalExp": 2221342,
+      "AccumExp": 60135940,
+      "BestItemType": 9
+    },
+    {
+      "Type": 412,
+      "DomainType": 2,
+      "Level": 109,
+      "GoalExp": 2294647,
+      "AccumExp": 62430586,
+      "BestItemType": 9
+    },
+    {
+      "Type": 413,
+      "DomainType": 2,
+      "Level": 110,
+      "GoalExp": 2372665,
+      "AccumExp": 64803251,
+      "BestItemType": 9
+    },
+    {
+      "Type": 414,
+      "DomainType": 2,
+      "Level": 111,
+      "GoalExp": 2453335,
+      "AccumExp": 67256586,
+      "BestItemType": 9
+    },
+    {
+      "Type": 415,
+      "DomainType": 2,
+      "Level": 112,
+      "GoalExp": 2536749,
+      "AccumExp": 69793335,
+      "BestItemType": 9
+    },
+    {
+      "Type": 416,
+      "DomainType": 2,
+      "Level": 113,
+      "GoalExp": 2622998,
+      "AccumExp": 72416333,
+      "BestItemType": 9
+    },
+    {
+      "Type": 417,
+      "DomainType": 2,
+      "Level": 114,
+      "GoalExp": 2712180,
+      "AccumExp": 75128513,
+      "BestItemType": 9
+    },
+    {
+      "Type": 418,
+      "DomainType": 2,
+      "Level": 115,
+      "GoalExp": 2807106,
+      "AccumExp": 77935620,
+      "BestItemType": 9
+    },
+    {
+      "Type": 419,
+      "DomainType": 2,
+      "Level": 116,
+      "GoalExp": 2905355,
+      "AccumExp": 80840975,
+      "BestItemType": 9
+    },
+    {
+      "Type": 420,
+      "DomainType": 2,
+      "Level": 117,
+      "GoalExp": 3007043,
+      "AccumExp": 83848018,
+      "BestItemType": 9
+    },
+    {
+      "Type": 421,
+      "DomainType": 2,
+      "Level": 118,
+      "GoalExp": 3112289,
+      "AccumExp": 86960307,
+      "BestItemType": 9
+    },
+    {
+      "Type": 422,
+      "DomainType": 2,
+      "Level": 119,
+      "GoalExp": 3221219,
+      "AccumExp": 90181526,
+      "BestItemType": 9
+    },
+    {
+      "Type": 423,
+      "DomainType": 2,
+      "Level": 120,
+      "GoalExp": 3337183,
+      "AccumExp": 93518709,
+      "BestItemType": 11
+    },
+    {
+      "Type": 424,
+      "DomainType": 2,
+      "Level": 121,
+      "GoalExp": 3457322,
+      "AccumExp": 96976031,
+      "BestItemType": 11
+    },
+    {
+      "Type": 425,
+      "DomainType": 2,
+      "Level": 122,
+      "GoalExp": 3581785,
+      "AccumExp": 100557816,
+      "BestItemType": 11
+    },
+    {
+      "Type": 426,
+      "DomainType": 2,
+      "Level": 123,
+      "GoalExp": 3710730,
+      "AccumExp": 104268545,
+      "BestItemType": 11
+    },
+    {
+      "Type": 427,
+      "DomainType": 2,
+      "Level": 124,
+      "GoalExp": 3844316,
+      "AccumExp": 108112861,
+      "BestItemType": 11
+    },
+    {
+      "Type": 428,
+      "DomainType": 2,
+      "Level": 125,
+      "GoalExp": 3986555,
+      "AccumExp": 112099417,
+      "BestItemType": 11
+    },
+    {
+      "Type": 429,
+      "DomainType": 2,
+      "Level": 126,
+      "GoalExp": 4134058,
+      "AccumExp": 116233475,
+      "BestItemType": 11
+    },
+    {
+      "Type": 430,
+      "DomainType": 2,
+      "Level": 127,
+      "GoalExp": 4287018,
+      "AccumExp": 120520493,
+      "BestItemType": 11
+    },
+    {
+      "Type": 431,
+      "DomainType": 2,
+      "Level": 128,
+      "GoalExp": 4445638,
+      "AccumExp": 124966131,
+      "BestItemType": 11
+    },
+    {
+      "Type": 432,
+      "DomainType": 2,
+      "Level": 129,
+      "GoalExp": 4610126,
+      "AccumExp": 129576257,
+      "BestItemType": 11
+    },
+    {
+      "Type": 433,
+      "DomainType": 2,
+      "Level": 130,
+      "GoalExp": 4785311,
+      "AccumExp": 134361568,
+      "BestItemType": 11
+    },
+    {
+      "Type": 434,
+      "DomainType": 2,
+      "Level": 131,
+      "GoalExp": 4967153,
+      "AccumExp": 139328722,
+      "BestItemType": 11
+    },
+    {
+      "Type": 435,
+      "DomainType": 2,
+      "Level": 132,
+      "GoalExp": 5155905,
+      "AccumExp": 144484626,
+      "BestItemType": 11
+    },
+    {
+      "Type": 436,
+      "DomainType": 2,
+      "Level": 133,
+      "GoalExp": 5351829,
+      "AccumExp": 149836456,
+      "BestItemType": 11
+    },
+    {
+      "Type": 437,
+      "DomainType": 2,
+      "Level": 134,
+      "GoalExp": 5555199,
+      "AccumExp": 155391655,
+      "BestItemType": 11
+    },
+    {
+      "Type": 438,
+      "DomainType": 2,
+      "Level": 135,
+      "GoalExp": 5771852,
+      "AccumExp": 161163506,
+      "BestItemType": 11
+    },
+    {
+      "Type": 439,
+      "DomainType": 2,
+      "Level": 136,
+      "GoalExp": 5996954,
+      "AccumExp": 167160460,
+      "BestItemType": 11
+    },
+    {
+      "Type": 440,
+      "DomainType": 2,
+      "Level": 137,
+      "GoalExp": 6230835,
+      "AccumExp": 173391295,
+      "BestItemType": 11
+    },
+    {
+      "Type": 441,
+      "DomainType": 2,
+      "Level": 138,
+      "GoalExp": 6473838,
+      "AccumExp": 179865132,
+      "BestItemType": 11
+    },
+    {
+      "Type": 442,
+      "DomainType": 2,
+      "Level": 139,
+      "GoalExp": 6726317,
+      "AccumExp": 186591450,
+      "BestItemType": 11
+    },
+    {
+      "Type": 443,
+      "DomainType": 2,
+      "Level": 140,
+      "GoalExp": 6995370,
+      "AccumExp": 193586819,
+      "BestItemType": 11
+    },
+    {
+      "Type": 444,
+      "DomainType": 2,
+      "Level": 141,
+      "GoalExp": 7275185,
+      "AccumExp": 200862004,
+      "BestItemType": 11
+    },
+    {
+      "Type": 445,
+      "DomainType": 2,
+      "Level": 142,
+      "GoalExp": 7566192,
+      "AccumExp": 208428196,
+      "BestItemType": 11
+    },
+    {
+      "Type": 446,
+      "DomainType": 2,
+      "Level": 143,
+      "GoalExp": 7868840,
+      "AccumExp": 216297036,
+      "BestItemType": 11
+    },
+    {
+      "Type": 447,
+      "DomainType": 2,
+      "Level": 144,
+      "GoalExp": 8183593,
+      "AccumExp": 224480629,
+      "BestItemType": 11
+    },
+    {
+      "Type": 448,
+      "DomainType": 2,
+      "Level": 145,
+      "GoalExp": 8519121,
+      "AccumExp": 232999750,
+      "BestItemType": 11
+    },
+    {
+      "Type": 449,
+      "DomainType": 2,
+      "Level": 146,
+      "GoalExp": 8868405,
+      "AccumExp": 241868154,
+      "BestItemType": 11
+    },
+    {
+      "Type": 450,
+      "DomainType": 2,
+      "Level": 147,
+      "GoalExp": 9232009,
+      "AccumExp": 251100164,
+      "BestItemType": 11
+    },
+    {
+      "Type": 451,
+      "DomainType": 2,
+      "Level": 148,
+      "GoalExp": 9610522,
+      "AccumExp": 260710685,
+      "BestItemType": 11
+    },
+    {
+      "Type": 452,
+      "DomainType": 2,
+      "Level": 149,
+      "GoalExp": 10004553,
+      "AccumExp": 270715238,
+      "BestItemType": 11
+    },
+    {
+      "Type": 453,
+      "DomainType": 2,
+      "Level": 150,
+      "GoalExp": 1729284762,
+      "AccumExp": 2000000000,
+      "BestItemType": 11
+    },
+    {
+      "Type": 454,
+      "DomainType": 3,
+      "Level": 0,
+      "GoalExp": 30,
+      "AccumExp": 30,
+      "BestItemType": 0
+    },
+    {
+      "Type": 455,
+      "DomainType": 3,
+      "Level": 1,
+      "GoalExp": 40,
+      "AccumExp": 70,
+      "BestItemType": 0
+    },
+    {
+      "Type": 456,
+      "DomainType": 3,
+      "Level": 2,
+      "GoalExp": 70,
+      "AccumExp": 140,
+      "BestItemType": 0
+    },
+    {
+      "Type": 457,
+      "DomainType": 3,
+      "Level": 3,
+      "GoalExp": 130,
+      "AccumExp": 270,
+      "BestItemType": 0
+    },
+    {
+      "Type": 458,
+      "DomainType": 3,
+      "Level": 4,
+      "GoalExp": 230,
+      "AccumExp": 500,
+      "BestItemType": 0
+    },
+    {
+      "Type": 459,
+      "DomainType": 3,
+      "Level": 5,
+      "GoalExp": 380,
+      "AccumExp": 880,
+      "BestItemType": 0
+    },
+    {
+      "Type": 460,
+      "DomainType": 3,
+      "Level": 6,
+      "GoalExp": 590,
+      "AccumExp": 1470,
+      "BestItemType": 0
+    },
+    {
+      "Type": 461,
+      "DomainType": 3,
+      "Level": 7,
+      "GoalExp": 870,
+      "AccumExp": 2340,
+      "BestItemType": 0
+    },
+    {
+      "Type": 462,
+      "DomainType": 3,
+      "Level": 8,
+      "GoalExp": 1230,
+      "AccumExp": 3570,
+      "BestItemType": 0
+    },
+    {
+      "Type": 463,
+      "DomainType": 3,
+      "Level": 9,
+      "GoalExp": 1680,
+      "AccumExp": 5250,
+      "BestItemType": 0
+    },
+    {
+      "Type": 464,
+      "DomainType": 3,
+      "Level": 10,
+      "GoalExp": 2230,
+      "AccumExp": 7480,
+      "BestItemType": 0
+    },
+    {
+      "Type": 465,
+      "DomainType": 3,
+      "Level": 11,
+      "GoalExp": 2890,
+      "AccumExp": 10370,
+      "BestItemType": 0
+    },
+    {
+      "Type": 466,
+      "DomainType": 3,
+      "Level": 12,
+      "GoalExp": 3670,
+      "AccumExp": 14040,
+      "BestItemType": 0
+    },
+    {
+      "Type": 467,
+      "DomainType": 3,
+      "Level": 13,
+      "GoalExp": 4580,
+      "AccumExp": 18620,
+      "BestItemType": 0
+    },
+    {
+      "Type": 468,
+      "DomainType": 3,
+      "Level": 14,
+      "GoalExp": 5630,
+      "AccumExp": 24250,
+      "BestItemType": 0
+    },
+    {
+      "Type": 469,
+      "DomainType": 3,
+      "Level": 15,
+      "GoalExp": 6830,
+      "AccumExp": 31080,
+      "BestItemType": 0
+    },
+    {
+      "Type": 470,
+      "DomainType": 3,
+      "Level": 16,
+      "GoalExp": 8190,
+      "AccumExp": 39270,
+      "BestItemType": 0
+    },
+    {
+      "Type": 471,
+      "DomainType": 3,
+      "Level": 17,
+      "GoalExp": 9720,
+      "AccumExp": 48990,
+      "BestItemType": 0
+    },
+    {
+      "Type": 472,
+      "DomainType": 3,
+      "Level": 18,
+      "GoalExp": 11430,
+      "AccumExp": 60420,
+      "BestItemType": 0
+    },
+    {
+      "Type": 473,
+      "DomainType": 3,
+      "Level": 19,
+      "GoalExp": 13330,
+      "AccumExp": 73750,
+      "BestItemType": 0
+    },
+    {
+      "Type": 474,
+      "DomainType": 3,
+      "Level": 20,
+      "GoalExp": 15430,
+      "AccumExp": 89180,
+      "BestItemType": 0
+    },
+    {
+      "Type": 475,
+      "DomainType": 3,
+      "Level": 21,
+      "GoalExp": 17740,
+      "AccumExp": 106920,
+      "BestItemType": 0
+    },
+    {
+      "Type": 476,
+      "DomainType": 3,
+      "Level": 22,
+      "GoalExp": 20270,
+      "AccumExp": 127190,
+      "BestItemType": 0
+    },
+    {
+      "Type": 477,
+      "DomainType": 3,
+      "Level": 23,
+      "GoalExp": 23030,
+      "AccumExp": 150220,
+      "BestItemType": 0
+    },
+    {
+      "Type": 478,
+      "DomainType": 3,
+      "Level": 24,
+      "GoalExp": 26030,
+      "AccumExp": 176250,
+      "BestItemType": 0
+    },
+    {
+      "Type": 479,
+      "DomainType": 3,
+      "Level": 25,
+      "GoalExp": 29280,
+      "AccumExp": 205530,
+      "BestItemType": 0
+    },
+    {
+      "Type": 480,
+      "DomainType": 3,
+      "Level": 26,
+      "GoalExp": 32790,
+      "AccumExp": 238320,
+      "BestItemType": 0
+    },
+    {
+      "Type": 481,
+      "DomainType": 3,
+      "Level": 27,
+      "GoalExp": 36570,
+      "AccumExp": 274890,
+      "BestItemType": 1
+    },
+    {
+      "Type": 482,
+      "DomainType": 3,
+      "Level": 28,
+      "GoalExp": 40630,
+      "AccumExp": 315520,
+      "BestItemType": 1
+    },
+    {
+      "Type": 483,
+      "DomainType": 3,
+      "Level": 29,
+      "GoalExp": 44980,
+      "AccumExp": 360500,
+      "BestItemType": 1
+    },
+    {
+      "Type": 484,
+      "DomainType": 3,
+      "Level": 30,
+      "GoalExp": 49630,
+      "AccumExp": 410130,
+      "BestItemType": 1
+    },
+    {
+      "Type": 485,
+      "DomainType": 3,
+      "Level": 31,
+      "GoalExp": 54590,
+      "AccumExp": 464720,
+      "BestItemType": 1
+    },
+    {
+      "Type": 486,
+      "DomainType": 3,
+      "Level": 32,
+      "GoalExp": 59870,
+      "AccumExp": 524590,
+      "BestItemType": 1
+    },
+    {
+      "Type": 487,
+      "DomainType": 3,
+      "Level": 33,
+      "GoalExp": 65480,
+      "AccumExp": 590070,
+      "BestItemType": 1
+    },
+    {
+      "Type": 488,
+      "DomainType": 3,
+      "Level": 34,
+      "GoalExp": 71430,
+      "AccumExp": 661500,
+      "BestItemType": 1
+    },
+    {
+      "Type": 489,
+      "DomainType": 3,
+      "Level": 35,
+      "GoalExp": 77730,
+      "AccumExp": 739230,
+      "BestItemType": 1
+    },
+    {
+      "Type": 490,
+      "DomainType": 3,
+      "Level": 36,
+      "GoalExp": 84390,
+      "AccumExp": 823620,
+      "BestItemType": 1
+    },
+    {
+      "Type": 491,
+      "DomainType": 3,
+      "Level": 37,
+      "GoalExp": 91420,
+      "AccumExp": 915040,
+      "BestItemType": 1
+    },
+    {
+      "Type": 492,
+      "DomainType": 3,
+      "Level": 38,
+      "GoalExp": 98830,
+      "AccumExp": 1013870,
+      "BestItemType": 1
+    },
+    {
+      "Type": 493,
+      "DomainType": 3,
+      "Level": 39,
+      "GoalExp": 106630,
+      "AccumExp": 1120500,
+      "BestItemType": 1
+    },
+    {
+      "Type": 494,
+      "DomainType": 3,
+      "Level": 40,
+      "GoalExp": 114830,
+      "AccumExp": 1235330,
+      "BestItemType": 2
+    },
+    {
+      "Type": 495,
+      "DomainType": 3,
+      "Level": 41,
+      "GoalExp": 123440,
+      "AccumExp": 1358770,
+      "BestItemType": 2
+    },
+    {
+      "Type": 496,
+      "DomainType": 3,
+      "Level": 42,
+      "GoalExp": 132470,
+      "AccumExp": 1491240,
+      "BestItemType": 2
+    },
+    {
+      "Type": 497,
+      "DomainType": 3,
+      "Level": 43,
+      "GoalExp": 141930,
+      "AccumExp": 1633170,
+      "BestItemType": 2
+    },
+    {
+      "Type": 498,
+      "DomainType": 3,
+      "Level": 44,
+      "GoalExp": 151830,
+      "AccumExp": 1785000,
+      "BestItemType": 2
+    },
+    {
+      "Type": 499,
+      "DomainType": 3,
+      "Level": 45,
+      "GoalExp": 162180,
+      "AccumExp": 1947180,
+      "BestItemType": 2
+    },
+    {
+      "Type": 500,
+      "DomainType": 3,
+      "Level": 46,
+      "GoalExp": 172990,
+      "AccumExp": 2120170,
+      "BestItemType": 2
+    },
+    {
+      "Type": 501,
+      "DomainType": 3,
+      "Level": 47,
+      "GoalExp": 184270,
+      "AccumExp": 2304440,
+      "BestItemType": 2
+    },
+    {
+      "Type": 502,
+      "DomainType": 3,
+      "Level": 48,
+      "GoalExp": 196030,
+      "AccumExp": 2500470,
+      "BestItemType": 2
+    },
+    {
+      "Type": 503,
+      "DomainType": 3,
+      "Level": 49,
+      "GoalExp": 208280,
+      "AccumExp": 2708750,
+      "BestItemType": 2
+    },
+    {
+      "Type": 504,
+      "DomainType": 3,
+      "Level": 50,
+      "GoalExp": 221030,
+      "AccumExp": 2929780,
+      "BestItemType": 2
+    },
+    {
+      "Type": 505,
+      "DomainType": 3,
+      "Level": 51,
+      "GoalExp": 234290,
+      "AccumExp": 3164070,
+      "BestItemType": 2
+    },
+    {
+      "Type": 506,
+      "DomainType": 3,
+      "Level": 52,
+      "GoalExp": 248070,
+      "AccumExp": 3412140,
+      "BestItemType": 2
+    },
+    {
+      "Type": 507,
+      "DomainType": 3,
+      "Level": 53,
+      "GoalExp": 262380,
+      "AccumExp": 3674520,
+      "BestItemType": 3
+    },
+    {
+      "Type": 508,
+      "DomainType": 3,
+      "Level": 54,
+      "GoalExp": 277230,
+      "AccumExp": 3951750,
+      "BestItemType": 3
+    },
+    {
+      "Type": 509,
+      "DomainType": 3,
+      "Level": 55,
+      "GoalExp": 292630,
+      "AccumExp": 4244380,
+      "BestItemType": 3
+    },
+    {
+      "Type": 510,
+      "DomainType": 3,
+      "Level": 56,
+      "GoalExp": 308590,
+      "AccumExp": 4552970,
+      "BestItemType": 3
+    },
+    {
+      "Type": 511,
+      "DomainType": 3,
+      "Level": 57,
+      "GoalExp": 325120,
+      "AccumExp": 4878090,
+      "BestItemType": 3
+    },
+    {
+      "Type": 512,
+      "DomainType": 3,
+      "Level": 58,
+      "GoalExp": 342230,
+      "AccumExp": 5220320,
+      "BestItemType": 3
+    },
+    {
+      "Type": 513,
+      "DomainType": 3,
+      "Level": 59,
+      "GoalExp": 359930,
+      "AccumExp": 5580250,
+      "BestItemType": 3
+    },
+    {
+      "Type": 514,
+      "DomainType": 3,
+      "Level": 60,
+      "GoalExp": 378230,
+      "AccumExp": 5958480,
+      "BestItemType": 3
+    },
+    {
+      "Type": 515,
+      "DomainType": 3,
+      "Level": 61,
+      "GoalExp": 397140,
+      "AccumExp": 6355620,
+      "BestItemType": 3
+    },
+    {
+      "Type": 516,
+      "DomainType": 3,
+      "Level": 62,
+      "GoalExp": 416670,
+      "AccumExp": 6772290,
+      "BestItemType": 3
+    },
+    {
+      "Type": 517,
+      "DomainType": 3,
+      "Level": 63,
+      "GoalExp": 436830,
+      "AccumExp": 7209120,
+      "BestItemType": 3
+    },
+    {
+      "Type": 518,
+      "DomainType": 3,
+      "Level": 64,
+      "GoalExp": 457630,
+      "AccumExp": 7666750,
+      "BestItemType": 3
+    },
+    {
+      "Type": 519,
+      "DomainType": 3,
+      "Level": 65,
+      "GoalExp": 479080,
+      "AccumExp": 8145830,
+      "BestItemType": 3
+    },
+    {
+      "Type": 520,
+      "DomainType": 3,
+      "Level": 66,
+      "GoalExp": 501190,
+      "AccumExp": 8647020,
+      "BestItemType": 4
+    },
+    {
+      "Type": 521,
+      "DomainType": 3,
+      "Level": 67,
+      "GoalExp": 523970,
+      "AccumExp": 9170990,
+      "BestItemType": 4
+    },
+    {
+      "Type": 522,
+      "DomainType": 3,
+      "Level": 68,
+      "GoalExp": 547430,
+      "AccumExp": 9718420,
+      "BestItemType": 4
+    },
+    {
+      "Type": 523,
+      "DomainType": 3,
+      "Level": 69,
+      "GoalExp": 571580,
+      "AccumExp": 10290000,
+      "BestItemType": 4
+    },
+    {
+      "Type": 524,
+      "DomainType": 3,
+      "Level": 70,
+      "GoalExp": 596430,
+      "AccumExp": 10886430,
+      "BestItemType": 4
+    },
+    {
+      "Type": 525,
+      "DomainType": 3,
+      "Level": 71,
+      "GoalExp": 621990,
+      "AccumExp": 11508420,
+      "BestItemType": 4
+    },
+    {
+      "Type": 526,
+      "DomainType": 3,
+      "Level": 72,
+      "GoalExp": 648270,
+      "AccumExp": 12156690,
+      "BestItemType": 4
+    },
+    {
+      "Type": 527,
+      "DomainType": 3,
+      "Level": 73,
+      "GoalExp": 675280,
+      "AccumExp": 12831970,
+      "BestItemType": 4
+    },
+    {
+      "Type": 528,
+      "DomainType": 3,
+      "Level": 74,
+      "GoalExp": 703030,
+      "AccumExp": 13535000,
+      "BestItemType": 4
+    },
+    {
+      "Type": 529,
+      "DomainType": 3,
+      "Level": 75,
+      "GoalExp": 731530,
+      "AccumExp": 14266530,
+      "BestItemType": 4
+    },
+    {
+      "Type": 530,
+      "DomainType": 3,
+      "Level": 76,
+      "GoalExp": 760790,
+      "AccumExp": 15027320,
+      "BestItemType": 4
+    },
+    {
+      "Type": 531,
+      "DomainType": 3,
+      "Level": 77,
+      "GoalExp": 790820,
+      "AccumExp": 15818140,
+      "BestItemType": 4
+    },
+    {
+      "Type": 532,
+      "DomainType": 3,
+      "Level": 78,
+      "GoalExp": 821630,
+      "AccumExp": 16639770,
+      "BestItemType": 4
+    },
+    {
+      "Type": 533,
+      "DomainType": 3,
+      "Level": 79,
+      "GoalExp": 853230,
+      "AccumExp": 17493000,
+      "BestItemType": 5
+    },
+    {
+      "Type": 534,
+      "DomainType": 3,
+      "Level": 80,
+      "GoalExp": 885630,
+      "AccumExp": 18378630,
+      "BestItemType": 5
+    },
+    {
+      "Type": 535,
+      "DomainType": 3,
+      "Level": 81,
+      "GoalExp": 918840,
+      "AccumExp": 19297470,
+      "BestItemType": 5
+    },
+    {
+      "Type": 536,
+      "DomainType": 3,
+      "Level": 82,
+      "GoalExp": 952870,
+      "AccumExp": 20250340,
+      "BestItemType": 5
+    },
+    {
+      "Type": 537,
+      "DomainType": 3,
+      "Level": 83,
+      "GoalExp": 987730,
+      "AccumExp": 21238070,
+      "BestItemType": 5
+    },
+    {
+      "Type": 538,
+      "DomainType": 3,
+      "Level": 84,
+      "GoalExp": 1023430,
+      "AccumExp": 22261500,
+      "BestItemType": 5
+    },
+    {
+      "Type": 539,
+      "DomainType": 3,
+      "Level": 85,
+      "GoalExp": 1059980,
+      "AccumExp": 23321480,
+      "BestItemType": 5
+    },
+    {
+      "Type": 540,
+      "DomainType": 3,
+      "Level": 86,
+      "GoalExp": 1097390,
+      "AccumExp": 24418870,
+      "BestItemType": 5
+    },
+    {
+      "Type": 541,
+      "DomainType": 3,
+      "Level": 87,
+      "GoalExp": 1135670,
+      "AccumExp": 25554540,
+      "BestItemType": 5
+    },
+    {
+      "Type": 542,
+      "DomainType": 3,
+      "Level": 88,
+      "GoalExp": 1174830,
+      "AccumExp": 26729370,
+      "BestItemType": 5
+    },
+    {
+      "Type": 543,
+      "DomainType": 3,
+      "Level": 89,
+      "GoalExp": 1214880,
+      "AccumExp": 27944250,
+      "BestItemType": 5
+    },
+    {
+      "Type": 544,
+      "DomainType": 3,
+      "Level": 90,
+      "GoalExp": 1255830,
+      "AccumExp": 29200080,
+      "BestItemType": 5
+    },
+    {
+      "Type": 545,
+      "DomainType": 3,
+      "Level": 91,
+      "GoalExp": 1297690,
+      "AccumExp": 30497770,
+      "BestItemType": 5
+    },
+    {
+      "Type": 546,
+      "DomainType": 3,
+      "Level": 92,
+      "GoalExp": 1340470,
+      "AccumExp": 31838240,
+      "BestItemType": 6
+    },
+    {
+      "Type": 547,
+      "DomainType": 3,
+      "Level": 93,
+      "GoalExp": 1384180,
+      "AccumExp": 33222420,
+      "BestItemType": 6
+    },
+    {
+      "Type": 548,
+      "DomainType": 3,
+      "Level": 94,
+      "GoalExp": 1428830,
+      "AccumExp": 34651250,
+      "BestItemType": 6
+    },
+    {
+      "Type": 549,
+      "DomainType": 3,
+      "Level": 95,
+      "GoalExp": 1474430,
+      "AccumExp": 36125680,
+      "BestItemType": 6
+    },
+    {
+      "Type": 550,
+      "DomainType": 3,
+      "Level": 96,
+      "GoalExp": 1520990,
+      "AccumExp": 37646670,
+      "BestItemType": 6
+    },
+    {
+      "Type": 551,
+      "DomainType": 3,
+      "Level": 97,
+      "GoalExp": 1568520,
+      "AccumExp": 39215190,
+      "BestItemType": 6
+    },
+    {
+      "Type": 552,
+      "DomainType": 3,
+      "Level": 98,
+      "GoalExp": 1617030,
+      "AccumExp": 40832220,
+      "BestItemType": 6
+    },
+    {
+      "Type": 553,
+      "DomainType": 3,
+      "Level": 99,
+      "GoalExp": 1666530,
+      "AccumExp": 42498750,
+      "BestItemType": 6
+    },
+    {
+      "Type": 554,
+      "DomainType": 3,
+      "Level": 100,
+      "GoalExp": 1719859,
+      "AccumExp": 44218609,
+      "BestItemType": 6
+    },
+    {
+      "Type": 555,
+      "DomainType": 3,
+      "Level": 101,
+      "GoalExp": 1774894,
+      "AccumExp": 45993503,
+      "BestItemType": 6
+    },
+    {
+      "Type": 556,
+      "DomainType": 3,
+      "Level": 102,
+      "GoalExp": 1831691,
+      "AccumExp": 47825194,
+      "BestItemType": 6
+    },
+    {
+      "Type": 557,
+      "DomainType": 3,
+      "Level": 103,
+      "GoalExp": 1890305,
+      "AccumExp": 49715500,
+      "BestItemType": 6
+    },
+    {
+      "Type": 558,
+      "DomainType": 3,
+      "Level": 104,
+      "GoalExp": 1950795,
+      "AccumExp": 51666295,
+      "BestItemType": 6
+    },
+    {
+      "Type": 559,
+      "DomainType": 3,
+      "Level": 105,
+      "GoalExp": 2015171,
+      "AccumExp": 53681466,
+      "BestItemType": 7
+    },
+    {
+      "Type": 560,
+      "DomainType": 3,
+      "Level": 106,
+      "GoalExp": 2081672,
+      "AccumExp": 55763138,
+      "BestItemType": 7
+    },
+    {
+      "Type": 561,
+      "DomainType": 3,
+      "Level": 107,
+      "GoalExp": 2150367,
+      "AccumExp": 57913505,
+      "BestItemType": 7
+    },
+    {
+      "Type": 562,
+      "DomainType": 3,
+      "Level": 108,
+      "GoalExp": 2221329,
+      "AccumExp": 60134834,
+      "BestItemType": 7
+    },
+    {
+      "Type": 563,
+      "DomainType": 3,
+      "Level": 109,
+      "GoalExp": 2294633,
+      "AccumExp": 62429467,
+      "BestItemType": 7
+    },
+    {
+      "Type": 564,
+      "DomainType": 3,
+      "Level": 110,
+      "GoalExp": 2372650,
+      "AccumExp": 64802117,
+      "BestItemType": 7
+    },
+    {
+      "Type": 565,
+      "DomainType": 3,
+      "Level": 111,
+      "GoalExp": 2453321,
+      "AccumExp": 67255438,
+      "BestItemType": 7
+    },
+    {
+      "Type": 566,
+      "DomainType": 3,
+      "Level": 112,
+      "GoalExp": 2536734,
+      "AccumExp": 69792171,
+      "BestItemType": 7
+    },
+    {
+      "Type": 567,
+      "DomainType": 3,
+      "Level": 113,
+      "GoalExp": 2622982,
+      "AccumExp": 72415154,
+      "BestItemType": 7
+    },
+    {
+      "Type": 568,
+      "DomainType": 3,
+      "Level": 114,
+      "GoalExp": 2712164,
+      "AccumExp": 75127318,
+      "BestItemType": 7
+    },
+    {
+      "Type": 569,
+      "DomainType": 3,
+      "Level": 115,
+      "GoalExp": 2807090,
+      "AccumExp": 77934407,
+      "BestItemType": 7
+    },
+    {
+      "Type": 570,
+      "DomainType": 3,
+      "Level": 116,
+      "GoalExp": 2905338,
+      "AccumExp": 80839745,
+      "BestItemType": 7
+    },
+    {
+      "Type": 571,
+      "DomainType": 3,
+      "Level": 117,
+      "GoalExp": 3007025,
+      "AccumExp": 83846769,
+      "BestItemType": 7
+    },
+    {
+      "Type": 572,
+      "DomainType": 3,
+      "Level": 118,
+      "GoalExp": 3112270,
+      "AccumExp": 86959040,
+      "BestItemType": 7
+    },
+    {
+      "Type": 573,
+      "DomainType": 3,
+      "Level": 119,
+      "GoalExp": 3221200,
+      "AccumExp": 90180240,
+      "BestItemType": 7
+    },
+    {
+      "Type": 574,
+      "DomainType": 3,
+      "Level": 120,
+      "GoalExp": 3337163,
+      "AccumExp": 93517403,
+      "BestItemType": 7
+    },
+    {
+      "Type": 575,
+      "DomainType": 3,
+      "Level": 121,
+      "GoalExp": 3457301,
+      "AccumExp": 96974704,
+      "BestItemType": 7
+    },
+    {
+      "Type": 576,
+      "DomainType": 3,
+      "Level": 122,
+      "GoalExp": 3581764,
+      "AccumExp": 100556468,
+      "BestItemType": 7
+    },
+    {
+      "Type": 577,
+      "DomainType": 3,
+      "Level": 123,
+      "GoalExp": 3710707,
+      "AccumExp": 104267175,
+      "BestItemType": 7
+    },
+    {
+      "Type": 578,
+      "DomainType": 3,
+      "Level": 124,
+      "GoalExp": 3844293,
+      "AccumExp": 108111468,
+      "BestItemType": 7
+    },
+    {
+      "Type": 579,
+      "DomainType": 3,
+      "Level": 125,
+      "GoalExp": 3986532,
+      "AccumExp": 112097999,
+      "BestItemType": 7
+    },
+    {
+      "Type": 580,
+      "DomainType": 3,
+      "Level": 126,
+      "GoalExp": 4134033,
+      "AccumExp": 116232032,
+      "BestItemType": 7
+    },
+    {
+      "Type": 581,
+      "DomainType": 3,
+      "Level": 127,
+      "GoalExp": 4286992,
+      "AccumExp": 120519025,
+      "BestItemType": 7
+    },
+    {
+      "Type": 582,
+      "DomainType": 3,
+      "Level": 128,
+      "GoalExp": 4445611,
+      "AccumExp": 124964636,
+      "BestItemType": 7
+    },
+    {
+      "Type": 583,
+      "DomainType": 3,
+      "Level": 129,
+      "GoalExp": 4610099,
+      "AccumExp": 129574735,
+      "BestItemType": 7
+    },
+    {
+      "Type": 584,
+      "DomainType": 3,
+      "Level": 130,
+      "GoalExp": 4785283,
+      "AccumExp": 134360017,
+      "BestItemType": 7
+    },
+    {
+      "Type": 585,
+      "DomainType": 3,
+      "Level": 131,
+      "GoalExp": 4967123,
+      "AccumExp": 139327141,
+      "BestItemType": 9
+    },
+    {
+      "Type": 586,
+      "DomainType": 3,
+      "Level": 132,
+      "GoalExp": 5155874,
+      "AccumExp": 144483015,
+      "BestItemType": 9
+    },
+    {
+      "Type": 587,
+      "DomainType": 3,
+      "Level": 133,
+      "GoalExp": 5351797,
+      "AccumExp": 149834812,
+      "BestItemType": 9
+    },
+    {
+      "Type": 588,
+      "DomainType": 3,
+      "Level": 134,
+      "GoalExp": 5555165,
+      "AccumExp": 155389977,
+      "BestItemType": 9
+    },
+    {
+      "Type": 589,
+      "DomainType": 3,
+      "Level": 135,
+      "GoalExp": 5771817,
+      "AccumExp": 161161794,
+      "BestItemType": 9
+    },
+    {
+      "Type": 590,
+      "DomainType": 3,
+      "Level": 136,
+      "GoalExp": 5996918,
+      "AccumExp": 167158712,
+      "BestItemType": 9
+    },
+    {
+      "Type": 591,
+      "DomainType": 3,
+      "Level": 137,
+      "GoalExp": 6230798,
+      "AccumExp": 173389509,
+      "BestItemType": 9
+    },
+    {
+      "Type": 592,
+      "DomainType": 3,
+      "Level": 138,
+      "GoalExp": 6473799,
+      "AccumExp": 179863308,
+      "BestItemType": 9
+    },
+    {
+      "Type": 593,
+      "DomainType": 3,
+      "Level": 139,
+      "GoalExp": 6726277,
+      "AccumExp": 186589585,
+      "BestItemType": 9
+    },
+    {
+      "Type": 594,
+      "DomainType": 3,
+      "Level": 140,
+      "GoalExp": 6995328,
+      "AccumExp": 193584913,
+      "BestItemType": 9
+    },
+    {
+      "Type": 595,
+      "DomainType": 3,
+      "Level": 141,
+      "GoalExp": 7275141,
+      "AccumExp": 200860054,
+      "BestItemType": 9
+    },
+    {
+      "Type": 596,
+      "DomainType": 3,
+      "Level": 142,
+      "GoalExp": 7566147,
+      "AccumExp": 208426200,
+      "BestItemType": 9
+    },
+    {
+      "Type": 597,
+      "DomainType": 3,
+      "Level": 143,
+      "GoalExp": 7868793,
+      "AccumExp": 216294993,
+      "BestItemType": 9
+    },
+    {
+      "Type": 598,
+      "DomainType": 3,
+      "Level": 144,
+      "GoalExp": 8183544,
+      "AccumExp": 224478537,
+      "BestItemType": 9
+    },
+    {
+      "Type": 599,
+      "DomainType": 3,
+      "Level": 145,
+      "GoalExp": 8519070,
+      "AccumExp": 232997607,
+      "BestItemType": 9
+    },
+    {
+      "Type": 600,
+      "DomainType": 3,
+      "Level": 146,
+      "GoalExp": 8868351,
+      "AccumExp": 241865958,
+      "BestItemType": 9
+    },
+    {
+      "Type": 601,
+      "DomainType": 3,
+      "Level": 147,
+      "GoalExp": 9231954,
+      "AccumExp": 251097912,
+      "BestItemType": 9
+    },
+    {
+      "Type": 602,
+      "DomainType": 3,
+      "Level": 148,
+      "GoalExp": 9610464,
+      "AccumExp": 260708376,
+      "BestItemType": 9
+    },
+    {
+      "Type": 603,
+      "DomainType": 3,
+      "Level": 149,
+      "GoalExp": 10004493,
+      "AccumExp": 270712869,
+      "BestItemType": 9
+    },
+    {
+      "Type": 604,
+      "DomainType": 3,
+      "Level": 150,
+      "GoalExp": 1729287131,
+      "AccumExp": 2000000000,
+      "BestItemType": 9
+    },
+    {
+      "Type": 605,
+      "DomainType": 4,
+      "Level": 0,
+      "GoalExp": 30,
+      "AccumExp": 30,
+      "BestItemType": 0
+    },
+    {
+      "Type": 606,
+      "DomainType": 4,
+      "Level": 1,
+      "GoalExp": 40,
+      "AccumExp": 70,
+      "BestItemType": 0
+    },
+    {
+      "Type": 607,
+      "DomainType": 4,
+      "Level": 2,
+      "GoalExp": 70,
+      "AccumExp": 140,
+      "BestItemType": 0
+    },
+    {
+      "Type": 608,
+      "DomainType": 4,
+      "Level": 3,
+      "GoalExp": 130,
+      "AccumExp": 270,
+      "BestItemType": 0
+    },
+    {
+      "Type": 609,
+      "DomainType": 4,
+      "Level": 4,
+      "GoalExp": 230,
+      "AccumExp": 500,
+      "BestItemType": 0
+    },
+    {
+      "Type": 610,
+      "DomainType": 4,
+      "Level": 5,
+      "GoalExp": 380,
+      "AccumExp": 880,
+      "BestItemType": 0
+    },
+    {
+      "Type": 611,
+      "DomainType": 4,
+      "Level": 6,
+      "GoalExp": 590,
+      "AccumExp": 1470,
+      "BestItemType": 0
+    },
+    {
+      "Type": 612,
+      "DomainType": 4,
+      "Level": 7,
+      "GoalExp": 870,
+      "AccumExp": 2340,
+      "BestItemType": 0
+    },
+    {
+      "Type": 613,
+      "DomainType": 4,
+      "Level": 8,
+      "GoalExp": 1230,
+      "AccumExp": 3570,
+      "BestItemType": 0
+    },
+    {
+      "Type": 614,
+      "DomainType": 4,
+      "Level": 9,
+      "GoalExp": 1680,
+      "AccumExp": 5250,
+      "BestItemType": 0
+    },
+    {
+      "Type": 615,
+      "DomainType": 4,
+      "Level": 10,
+      "GoalExp": 2230,
+      "AccumExp": 7480,
+      "BestItemType": 0
+    },
+    {
+      "Type": 616,
+      "DomainType": 4,
+      "Level": 11,
+      "GoalExp": 2890,
+      "AccumExp": 10370,
+      "BestItemType": 0
+    },
+    {
+      "Type": 617,
+      "DomainType": 4,
+      "Level": 12,
+      "GoalExp": 3670,
+      "AccumExp": 14040,
+      "BestItemType": 0
+    },
+    {
+      "Type": 618,
+      "DomainType": 4,
+      "Level": 13,
+      "GoalExp": 4580,
+      "AccumExp": 18620,
+      "BestItemType": 0
+    },
+    {
+      "Type": 619,
+      "DomainType": 4,
+      "Level": 14,
+      "GoalExp": 5630,
+      "AccumExp": 24250,
+      "BestItemType": 0
+    },
+    {
+      "Type": 620,
+      "DomainType": 4,
+      "Level": 15,
+      "GoalExp": 6830,
+      "AccumExp": 31080,
+      "BestItemType": 0
+    },
+    {
+      "Type": 621,
+      "DomainType": 4,
+      "Level": 16,
+      "GoalExp": 8190,
+      "AccumExp": 39270,
+      "BestItemType": 0
+    },
+    {
+      "Type": 622,
+      "DomainType": 4,
+      "Level": 17,
+      "GoalExp": 9720,
+      "AccumExp": 48990,
+      "BestItemType": 0
+    },
+    {
+      "Type": 623,
+      "DomainType": 4,
+      "Level": 18,
+      "GoalExp": 11430,
+      "AccumExp": 60420,
+      "BestItemType": 0
+    },
+    {
+      "Type": 624,
+      "DomainType": 4,
+      "Level": 19,
+      "GoalExp": 13330,
+      "AccumExp": 73750,
+      "BestItemType": 0
+    },
+    {
+      "Type": 625,
+      "DomainType": 4,
+      "Level": 20,
+      "GoalExp": 15430,
+      "AccumExp": 89180,
+      "BestItemType": 0
+    },
+    {
+      "Type": 626,
+      "DomainType": 4,
+      "Level": 21,
+      "GoalExp": 17740,
+      "AccumExp": 106920,
+      "BestItemType": 0
+    },
+    {
+      "Type": 627,
+      "DomainType": 4,
+      "Level": 22,
+      "GoalExp": 20270,
+      "AccumExp": 127190,
+      "BestItemType": 0
+    },
+    {
+      "Type": 628,
+      "DomainType": 4,
+      "Level": 23,
+      "GoalExp": 23030,
+      "AccumExp": 150220,
+      "BestItemType": 0
+    },
+    {
+      "Type": 629,
+      "DomainType": 4,
+      "Level": 24,
+      "GoalExp": 26030,
+      "AccumExp": 176250,
+      "BestItemType": 0
+    },
+    {
+      "Type": 630,
+      "DomainType": 4,
+      "Level": 25,
+      "GoalExp": 29280,
+      "AccumExp": 205530,
+      "BestItemType": 0
+    },
+    {
+      "Type": 631,
+      "DomainType": 4,
+      "Level": 26,
+      "GoalExp": 32790,
+      "AccumExp": 238320,
+      "BestItemType": 0
+    },
+    {
+      "Type": 632,
+      "DomainType": 4,
+      "Level": 27,
+      "GoalExp": 36570,
+      "AccumExp": 274890,
+      "BestItemType": 1
+    },
+    {
+      "Type": 633,
+      "DomainType": 4,
+      "Level": 28,
+      "GoalExp": 40630,
+      "AccumExp": 315520,
+      "BestItemType": 1
+    },
+    {
+      "Type": 634,
+      "DomainType": 4,
+      "Level": 29,
+      "GoalExp": 44980,
+      "AccumExp": 360500,
+      "BestItemType": 1
+    },
+    {
+      "Type": 635,
+      "DomainType": 4,
+      "Level": 30,
+      "GoalExp": 49630,
+      "AccumExp": 410130,
+      "BestItemType": 1
+    },
+    {
+      "Type": 636,
+      "DomainType": 4,
+      "Level": 31,
+      "GoalExp": 54590,
+      "AccumExp": 464720,
+      "BestItemType": 1
+    },
+    {
+      "Type": 637,
+      "DomainType": 4,
+      "Level": 32,
+      "GoalExp": 59870,
+      "AccumExp": 524590,
+      "BestItemType": 1
+    },
+    {
+      "Type": 638,
+      "DomainType": 4,
+      "Level": 33,
+      "GoalExp": 65480,
+      "AccumExp": 590070,
+      "BestItemType": 1
+    },
+    {
+      "Type": 639,
+      "DomainType": 4,
+      "Level": 34,
+      "GoalExp": 71430,
+      "AccumExp": 661500,
+      "BestItemType": 1
+    },
+    {
+      "Type": 640,
+      "DomainType": 4,
+      "Level": 35,
+      "GoalExp": 77730,
+      "AccumExp": 739230,
+      "BestItemType": 1
+    },
+    {
+      "Type": 641,
+      "DomainType": 4,
+      "Level": 36,
+      "GoalExp": 84390,
+      "AccumExp": 823620,
+      "BestItemType": 1
+    },
+    {
+      "Type": 642,
+      "DomainType": 4,
+      "Level": 37,
+      "GoalExp": 91420,
+      "AccumExp": 915040,
+      "BestItemType": 1
+    },
+    {
+      "Type": 643,
+      "DomainType": 4,
+      "Level": 38,
+      "GoalExp": 98830,
+      "AccumExp": 1013870,
+      "BestItemType": 1
+    },
+    {
+      "Type": 644,
+      "DomainType": 4,
+      "Level": 39,
+      "GoalExp": 106630,
+      "AccumExp": 1120500,
+      "BestItemType": 1
+    },
+    {
+      "Type": 645,
+      "DomainType": 4,
+      "Level": 40,
+      "GoalExp": 114830,
+      "AccumExp": 1235330,
+      "BestItemType": 2
+    },
+    {
+      "Type": 646,
+      "DomainType": 4,
+      "Level": 41,
+      "GoalExp": 123440,
+      "AccumExp": 1358770,
+      "BestItemType": 2
+    },
+    {
+      "Type": 647,
+      "DomainType": 4,
+      "Level": 42,
+      "GoalExp": 132470,
+      "AccumExp": 1491240,
+      "BestItemType": 2
+    },
+    {
+      "Type": 648,
+      "DomainType": 4,
+      "Level": 43,
+      "GoalExp": 141930,
+      "AccumExp": 1633170,
+      "BestItemType": 2
+    },
+    {
+      "Type": 649,
+      "DomainType": 4,
+      "Level": 44,
+      "GoalExp": 151830,
+      "AccumExp": 1785000,
+      "BestItemType": 2
+    },
+    {
+      "Type": 650,
+      "DomainType": 4,
+      "Level": 45,
+      "GoalExp": 162180,
+      "AccumExp": 1947180,
+      "BestItemType": 2
+    },
+    {
+      "Type": 651,
+      "DomainType": 4,
+      "Level": 46,
+      "GoalExp": 172990,
+      "AccumExp": 2120170,
+      "BestItemType": 2
+    },
+    {
+      "Type": 652,
+      "DomainType": 4,
+      "Level": 47,
+      "GoalExp": 184270,
+      "AccumExp": 2304440,
+      "BestItemType": 2
+    },
+    {
+      "Type": 653,
+      "DomainType": 4,
+      "Level": 48,
+      "GoalExp": 196030,
+      "AccumExp": 2500470,
+      "BestItemType": 2
+    },
+    {
+      "Type": 654,
+      "DomainType": 4,
+      "Level": 49,
+      "GoalExp": 208280,
+      "AccumExp": 2708750,
+      "BestItemType": 2
+    },
+    {
+      "Type": 655,
+      "DomainType": 4,
+      "Level": 50,
+      "GoalExp": 221030,
+      "AccumExp": 2929780,
+      "BestItemType": 2
+    },
+    {
+      "Type": 656,
+      "DomainType": 4,
+      "Level": 51,
+      "GoalExp": 234290,
+      "AccumExp": 3164070,
+      "BestItemType": 2
+    },
+    {
+      "Type": 657,
+      "DomainType": 4,
+      "Level": 52,
+      "GoalExp": 248070,
+      "AccumExp": 3412140,
+      "BestItemType": 2
+    },
+    {
+      "Type": 658,
+      "DomainType": 4,
+      "Level": 53,
+      "GoalExp": 262380,
+      "AccumExp": 3674520,
+      "BestItemType": 3
+    },
+    {
+      "Type": 659,
+      "DomainType": 4,
+      "Level": 54,
+      "GoalExp": 277230,
+      "AccumExp": 3951750,
+      "BestItemType": 3
+    },
+    {
+      "Type": 660,
+      "DomainType": 4,
+      "Level": 55,
+      "GoalExp": 292630,
+      "AccumExp": 4244380,
+      "BestItemType": 3
+    },
+    {
+      "Type": 661,
+      "DomainType": 4,
+      "Level": 56,
+      "GoalExp": 308590,
+      "AccumExp": 4552970,
+      "BestItemType": 3
+    },
+    {
+      "Type": 662,
+      "DomainType": 4,
+      "Level": 57,
+      "GoalExp": 325120,
+      "AccumExp": 4878090,
+      "BestItemType": 3
+    },
+    {
+      "Type": 663,
+      "DomainType": 4,
+      "Level": 58,
+      "GoalExp": 342230,
+      "AccumExp": 5220320,
+      "BestItemType": 3
+    },
+    {
+      "Type": 664,
+      "DomainType": 4,
+      "Level": 59,
+      "GoalExp": 359930,
+      "AccumExp": 5580250,
+      "BestItemType": 3
+    },
+    {
+      "Type": 665,
+      "DomainType": 4,
+      "Level": 60,
+      "GoalExp": 378230,
+      "AccumExp": 5958480,
+      "BestItemType": 3
+    },
+    {
+      "Type": 666,
+      "DomainType": 4,
+      "Level": 61,
+      "GoalExp": 397140,
+      "AccumExp": 6355620,
+      "BestItemType": 3
+    },
+    {
+      "Type": 667,
+      "DomainType": 4,
+      "Level": 62,
+      "GoalExp": 416670,
+      "AccumExp": 6772290,
+      "BestItemType": 3
+    },
+    {
+      "Type": 668,
+      "DomainType": 4,
+      "Level": 63,
+      "GoalExp": 436830,
+      "AccumExp": 7209120,
+      "BestItemType": 3
+    },
+    {
+      "Type": 669,
+      "DomainType": 4,
+      "Level": 64,
+      "GoalExp": 457630,
+      "AccumExp": 7666750,
+      "BestItemType": 3
+    },
+    {
+      "Type": 670,
+      "DomainType": 4,
+      "Level": 65,
+      "GoalExp": 479080,
+      "AccumExp": 8145830,
+      "BestItemType": 3
+    },
+    {
+      "Type": 671,
+      "DomainType": 4,
+      "Level": 66,
+      "GoalExp": 501190,
+      "AccumExp": 8647020,
+      "BestItemType": 4
+    },
+    {
+      "Type": 672,
+      "DomainType": 4,
+      "Level": 67,
+      "GoalExp": 523970,
+      "AccumExp": 9170990,
+      "BestItemType": 4
+    },
+    {
+      "Type": 673,
+      "DomainType": 4,
+      "Level": 68,
+      "GoalExp": 547430,
+      "AccumExp": 9718420,
+      "BestItemType": 4
+    },
+    {
+      "Type": 674,
+      "DomainType": 4,
+      "Level": 69,
+      "GoalExp": 571580,
+      "AccumExp": 10290000,
+      "BestItemType": 4
+    },
+    {
+      "Type": 675,
+      "DomainType": 4,
+      "Level": 70,
+      "GoalExp": 596430,
+      "AccumExp": 10886430,
+      "BestItemType": 4
+    },
+    {
+      "Type": 676,
+      "DomainType": 4,
+      "Level": 71,
+      "GoalExp": 621990,
+      "AccumExp": 11508420,
+      "BestItemType": 4
+    },
+    {
+      "Type": 677,
+      "DomainType": 4,
+      "Level": 72,
+      "GoalExp": 648270,
+      "AccumExp": 12156690,
+      "BestItemType": 4
+    },
+    {
+      "Type": 678,
+      "DomainType": 4,
+      "Level": 73,
+      "GoalExp": 675280,
+      "AccumExp": 12831970,
+      "BestItemType": 4
+    },
+    {
+      "Type": 679,
+      "DomainType": 4,
+      "Level": 74,
+      "GoalExp": 703030,
+      "AccumExp": 13535000,
+      "BestItemType": 4
+    },
+    {
+      "Type": 680,
+      "DomainType": 4,
+      "Level": 75,
+      "GoalExp": 731530,
+      "AccumExp": 14266530,
+      "BestItemType": 4
+    },
+    {
+      "Type": 681,
+      "DomainType": 4,
+      "Level": 76,
+      "GoalExp": 760790,
+      "AccumExp": 15027320,
+      "BestItemType": 4
+    },
+    {
+      "Type": 682,
+      "DomainType": 4,
+      "Level": 77,
+      "GoalExp": 790820,
+      "AccumExp": 15818140,
+      "BestItemType": 4
+    },
+    {
+      "Type": 683,
+      "DomainType": 4,
+      "Level": 78,
+      "GoalExp": 821630,
+      "AccumExp": 16639770,
+      "BestItemType": 4
+    },
+    {
+      "Type": 684,
+      "DomainType": 4,
+      "Level": 79,
+      "GoalExp": 853230,
+      "AccumExp": 17493000,
+      "BestItemType": 5
+    },
+    {
+      "Type": 685,
+      "DomainType": 4,
+      "Level": 80,
+      "GoalExp": 885630,
+      "AccumExp": 18378630,
+      "BestItemType": 5
+    },
+    {
+      "Type": 686,
+      "DomainType": 4,
+      "Level": 81,
+      "GoalExp": 918840,
+      "AccumExp": 19297470,
+      "BestItemType": 5
+    },
+    {
+      "Type": 687,
+      "DomainType": 4,
+      "Level": 82,
+      "GoalExp": 952870,
+      "AccumExp": 20250340,
+      "BestItemType": 5
+    },
+    {
+      "Type": 688,
+      "DomainType": 4,
+      "Level": 83,
+      "GoalExp": 987730,
+      "AccumExp": 21238070,
+      "BestItemType": 5
+    },
+    {
+      "Type": 689,
+      "DomainType": 4,
+      "Level": 84,
+      "GoalExp": 1023430,
+      "AccumExp": 22261500,
+      "BestItemType": 5
+    },
+    {
+      "Type": 690,
+      "DomainType": 4,
+      "Level": 85,
+      "GoalExp": 1059980,
+      "AccumExp": 23321480,
+      "BestItemType": 5
+    },
+    {
+      "Type": 691,
+      "DomainType": 4,
+      "Level": 86,
+      "GoalExp": 1097390,
+      "AccumExp": 24418870,
+      "BestItemType": 5
+    },
+    {
+      "Type": 692,
+      "DomainType": 4,
+      "Level": 87,
+      "GoalExp": 1135670,
+      "AccumExp": 25554540,
+      "BestItemType": 5
+    },
+    {
+      "Type": 693,
+      "DomainType": 4,
+      "Level": 88,
+      "GoalExp": 1174830,
+      "AccumExp": 26729370,
+      "BestItemType": 5
+    },
+    {
+      "Type": 694,
+      "DomainType": 4,
+      "Level": 89,
+      "GoalExp": 1214880,
+      "AccumExp": 27944250,
+      "BestItemType": 5
+    },
+    {
+      "Type": 695,
+      "DomainType": 4,
+      "Level": 90,
+      "GoalExp": 1255830,
+      "AccumExp": 29200080,
+      "BestItemType": 5
+    },
+    {
+      "Type": 696,
+      "DomainType": 4,
+      "Level": 91,
+      "GoalExp": 1297690,
+      "AccumExp": 30497770,
+      "BestItemType": 5
+    },
+    {
+      "Type": 697,
+      "DomainType": 4,
+      "Level": 92,
+      "GoalExp": 1340470,
+      "AccumExp": 31838240,
+      "BestItemType": 6
+    },
+    {
+      "Type": 698,
+      "DomainType": 4,
+      "Level": 93,
+      "GoalExp": 1384180,
+      "AccumExp": 33222420,
+      "BestItemType": 6
+    },
+    {
+      "Type": 699,
+      "DomainType": 4,
+      "Level": 94,
+      "GoalExp": 1428830,
+      "AccumExp": 34651250,
+      "BestItemType": 6
+    },
+    {
+      "Type": 700,
+      "DomainType": 4,
+      "Level": 95,
+      "GoalExp": 1474430,
+      "AccumExp": 36125680,
+      "BestItemType": 6
+    },
+    {
+      "Type": 701,
+      "DomainType": 4,
+      "Level": 96,
+      "GoalExp": 1520990,
+      "AccumExp": 37646670,
+      "BestItemType": 6
+    },
+    {
+      "Type": 702,
+      "DomainType": 4,
+      "Level": 97,
+      "GoalExp": 1568520,
+      "AccumExp": 39215190,
+      "BestItemType": 6
+    },
+    {
+      "Type": 703,
+      "DomainType": 4,
+      "Level": 98,
+      "GoalExp": 1617030,
+      "AccumExp": 40832220,
+      "BestItemType": 6
+    },
+    {
+      "Type": 704,
+      "DomainType": 4,
+      "Level": 99,
+      "GoalExp": 1666530,
+      "AccumExp": 42498750,
+      "BestItemType": 6
+    },
+    {
+      "Type": 705,
+      "DomainType": 4,
+      "Level": 100,
+      "GoalExp": 1719859,
+      "AccumExp": 44218609,
+      "BestItemType": 6
+    },
+    {
+      "Type": 706,
+      "DomainType": 4,
+      "Level": 101,
+      "GoalExp": 1774894,
+      "AccumExp": 45993503,
+      "BestItemType": 6
+    },
+    {
+      "Type": 707,
+      "DomainType": 4,
+      "Level": 102,
+      "GoalExp": 1831691,
+      "AccumExp": 47825194,
+      "BestItemType": 6
+    },
+    {
+      "Type": 708,
+      "DomainType": 4,
+      "Level": 103,
+      "GoalExp": 1890305,
+      "AccumExp": 49715500,
+      "BestItemType": 6
+    },
+    {
+      "Type": 709,
+      "DomainType": 4,
+      "Level": 104,
+      "GoalExp": 1950795,
+      "AccumExp": 51666295,
+      "BestItemType": 6
+    },
+    {
+      "Type": 710,
+      "DomainType": 4,
+      "Level": 105,
+      "GoalExp": 2015171,
+      "AccumExp": 53681466,
+      "BestItemType": 7
+    },
+    {
+      "Type": 711,
+      "DomainType": 4,
+      "Level": 106,
+      "GoalExp": 2081672,
+      "AccumExp": 55763138,
+      "BestItemType": 7
+    },
+    {
+      "Type": 712,
+      "DomainType": 4,
+      "Level": 107,
+      "GoalExp": 2150367,
+      "AccumExp": 57913505,
+      "BestItemType": 7
+    },
+    {
+      "Type": 713,
+      "DomainType": 4,
+      "Level": 108,
+      "GoalExp": 2221329,
+      "AccumExp": 60134834,
+      "BestItemType": 7
+    },
+    {
+      "Type": 714,
+      "DomainType": 4,
+      "Level": 109,
+      "GoalExp": 2294633,
+      "AccumExp": 62429467,
+      "BestItemType": 7
+    },
+    {
+      "Type": 715,
+      "DomainType": 4,
+      "Level": 110,
+      "GoalExp": 2372650,
+      "AccumExp": 64802117,
+      "BestItemType": 7
+    },
+    {
+      "Type": 716,
+      "DomainType": 4,
+      "Level": 111,
+      "GoalExp": 2453321,
+      "AccumExp": 67255438,
+      "BestItemType": 7
+    },
+    {
+      "Type": 717,
+      "DomainType": 4,
+      "Level": 112,
+      "GoalExp": 2536734,
+      "AccumExp": 69792171,
+      "BestItemType": 7
+    },
+    {
+      "Type": 718,
+      "DomainType": 4,
+      "Level": 113,
+      "GoalExp": 2622982,
+      "AccumExp": 72415154,
+      "BestItemType": 7
+    },
+    {
+      "Type": 719,
+      "DomainType": 4,
+      "Level": 114,
+      "GoalExp": 2712164,
+      "AccumExp": 75127318,
+      "BestItemType": 7
+    },
+    {
+      "Type": 720,
+      "DomainType": 4,
+      "Level": 115,
+      "GoalExp": 2807090,
+      "AccumExp": 77934407,
+      "BestItemType": 7
+    },
+    {
+      "Type": 721,
+      "DomainType": 4,
+      "Level": 116,
+      "GoalExp": 2905338,
+      "AccumExp": 80839745,
+      "BestItemType": 7
+    },
+    {
+      "Type": 722,
+      "DomainType": 4,
+      "Level": 117,
+      "GoalExp": 3007025,
+      "AccumExp": 83846769,
+      "BestItemType": 7
+    },
+    {
+      "Type": 723,
+      "DomainType": 4,
+      "Level": 118,
+      "GoalExp": 3112270,
+      "AccumExp": 86959040,
+      "BestItemType": 7
+    },
+    {
+      "Type": 724,
+      "DomainType": 4,
+      "Level": 119,
+      "GoalExp": 3221200,
+      "AccumExp": 90180240,
+      "BestItemType": 7
+    },
+    {
+      "Type": 725,
+      "DomainType": 4,
+      "Level": 120,
+      "GoalExp": 3337163,
+      "AccumExp": 93517403,
+      "BestItemType": 7
+    },
+    {
+      "Type": 726,
+      "DomainType": 4,
+      "Level": 121,
+      "GoalExp": 3457301,
+      "AccumExp": 96974704,
+      "BestItemType": 7
+    },
+    {
+      "Type": 727,
+      "DomainType": 4,
+      "Level": 122,
+      "GoalExp": 3581764,
+      "AccumExp": 100556468,
+      "BestItemType": 7
+    },
+    {
+      "Type": 728,
+      "DomainType": 4,
+      "Level": 123,
+      "GoalExp": 3710707,
+      "AccumExp": 104267175,
+      "BestItemType": 7
+    },
+    {
+      "Type": 729,
+      "DomainType": 4,
+      "Level": 124,
+      "GoalExp": 3844293,
+      "AccumExp": 108111468,
+      "BestItemType": 7
+    },
+    {
+      "Type": 730,
+      "DomainType": 4,
+      "Level": 125,
+      "GoalExp": 3986532,
+      "AccumExp": 112097999,
+      "BestItemType": 7
+    },
+    {
+      "Type": 731,
+      "DomainType": 4,
+      "Level": 126,
+      "GoalExp": 4134033,
+      "AccumExp": 116232032,
+      "BestItemType": 7
+    },
+    {
+      "Type": 732,
+      "DomainType": 4,
+      "Level": 127,
+      "GoalExp": 4286992,
+      "AccumExp": 120519025,
+      "BestItemType": 7
+    },
+    {
+      "Type": 733,
+      "DomainType": 4,
+      "Level": 128,
+      "GoalExp": 4445611,
+      "AccumExp": 124964636,
+      "BestItemType": 7
+    },
+    {
+      "Type": 734,
+      "DomainType": 4,
+      "Level": 129,
+      "GoalExp": 4610099,
+      "AccumExp": 129574735,
+      "BestItemType": 7
+    },
+    {
+      "Type": 735,
+      "DomainType": 4,
+      "Level": 130,
+      "GoalExp": 4785283,
+      "AccumExp": 134360017,
+      "BestItemType": 7
+    },
+    {
+      "Type": 736,
+      "DomainType": 4,
+      "Level": 131,
+      "GoalExp": 4967123,
+      "AccumExp": 139327141,
+      "BestItemType": 9
+    },
+    {
+      "Type": 737,
+      "DomainType": 4,
+      "Level": 132,
+      "GoalExp": 5155874,
+      "AccumExp": 144483015,
+      "BestItemType": 9
+    },
+    {
+      "Type": 738,
+      "DomainType": 4,
+      "Level": 133,
+      "GoalExp": 5351797,
+      "AccumExp": 149834812,
+      "BestItemType": 9
+    },
+    {
+      "Type": 739,
+      "DomainType": 4,
+      "Level": 134,
+      "GoalExp": 5555165,
+      "AccumExp": 155389977,
+      "BestItemType": 9
+    },
+    {
+      "Type": 740,
+      "DomainType": 4,
+      "Level": 135,
+      "GoalExp": 5771817,
+      "AccumExp": 161161794,
+      "BestItemType": 9
+    },
+    {
+      "Type": 741,
+      "DomainType": 4,
+      "Level": 136,
+      "GoalExp": 5996918,
+      "AccumExp": 167158712,
+      "BestItemType": 9
+    },
+    {
+      "Type": 742,
+      "DomainType": 4,
+      "Level": 137,
+      "GoalExp": 6230798,
+      "AccumExp": 173389509,
+      "BestItemType": 9
+    },
+    {
+      "Type": 743,
+      "DomainType": 4,
+      "Level": 138,
+      "GoalExp": 6473799,
+      "AccumExp": 179863308,
+      "BestItemType": 9
+    },
+    {
+      "Type": 744,
+      "DomainType": 4,
+      "Level": 139,
+      "GoalExp": 6726277,
+      "AccumExp": 186589585,
+      "BestItemType": 9
+    },
+    {
+      "Type": 745,
+      "DomainType": 4,
+      "Level": 140,
+      "GoalExp": 6995328,
+      "AccumExp": 193584913,
+      "BestItemType": 9
+    },
+    {
+      "Type": 746,
+      "DomainType": 4,
+      "Level": 141,
+      "GoalExp": 7275141,
+      "AccumExp": 200860054,
+      "BestItemType": 9
+    },
+    {
+      "Type": 747,
+      "DomainType": 4,
+      "Level": 142,
+      "GoalExp": 7566147,
+      "AccumExp": 208426200,
+      "BestItemType": 9
+    },
+    {
+      "Type": 748,
+      "DomainType": 4,
+      "Level": 143,
+      "GoalExp": 7868793,
+      "AccumExp": 216294993,
+      "BestItemType": 9
+    },
+    {
+      "Type": 749,
+      "DomainType": 4,
+      "Level": 144,
+      "GoalExp": 8183544,
+      "AccumExp": 224478537,
+      "BestItemType": 9
+    },
+    {
+      "Type": 750,
+      "DomainType": 4,
+      "Level": 145,
+      "GoalExp": 8519070,
+      "AccumExp": 232997607,
+      "BestItemType": 9
+    },
+    {
+      "Type": 751,
+      "DomainType": 4,
+      "Level": 146,
+      "GoalExp": 8868351,
+      "AccumExp": 241865958,
+      "BestItemType": 9
+    },
+    {
+      "Type": 752,
+      "DomainType": 4,
+      "Level": 147,
+      "GoalExp": 9231954,
+      "AccumExp": 251097912,
+      "BestItemType": 9
+    },
+    {
+      "Type": 753,
+      "DomainType": 4,
+      "Level": 148,
+      "GoalExp": 9610464,
+      "AccumExp": 260708376,
+      "BestItemType": 9
+    },
+    {
+      "Type": 754,
+      "DomainType": 4,
+      "Level": 149,
+      "GoalExp": 10004493,
+      "AccumExp": 270712869,
+      "BestItemType": 9
+    },
+    {
+      "Type": 755,
+      "DomainType": 4,
+      "Level": 150,
+      "GoalExp": 1729287131,
+      "AccumExp": 2000000000,
+      "BestItemType": 9
+    },
+    {
+      "Type": 756,
+      "DomainType": 5,
+      "Level": 0,
+      "GoalExp": 0,
+      "AccumExp": 0,
+      "BestItemType": 0
+    },
+    {
+      "Type": 757,
+      "DomainType": 5,
+      "Level": 1,
+      "GoalExp": 300,
+      "AccumExp": 300,
+      "BestItemType": 0
+    },
+    {
+      "Type": 758,
+      "DomainType": 5,
+      "Level": 2,
+      "GoalExp": 345,
+      "AccumExp": 645,
+      "BestItemType": 0
+    },
+    {
+      "Type": 759,
+      "DomainType": 5,
+      "Level": 3,
+      "GoalExp": 397,
+      "AccumExp": 1042,
+      "BestItemType": 0
+    },
+    {
+      "Type": 760,
+      "DomainType": 5,
+      "Level": 4,
+      "GoalExp": 456,
+      "AccumExp": 1498,
+      "BestItemType": 0
+    },
+    {
+      "Type": 761,
+      "DomainType": 5,
+      "Level": 5,
+      "GoalExp": 525,
+      "AccumExp": 2023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 762,
+      "DomainType": 5,
+      "Level": 6,
+      "GoalExp": 603,
+      "AccumExp": 2626,
+      "BestItemType": 0
+    },
+    {
+      "Type": 763,
+      "DomainType": 5,
+      "Level": 7,
+      "GoalExp": 694,
+      "AccumExp": 3320,
+      "BestItemType": 0
+    },
+    {
+      "Type": 764,
+      "DomainType": 5,
+      "Level": 8,
+      "GoalExp": 798,
+      "AccumExp": 4118,
+      "BestItemType": 0
+    },
+    {
+      "Type": 765,
+      "DomainType": 5,
+      "Level": 9,
+      "GoalExp": 918,
+      "AccumExp": 5036,
+      "BestItemType": 0
+    },
+    {
+      "Type": 766,
+      "DomainType": 5,
+      "Level": 10,
+      "GoalExp": 1055,
+      "AccumExp": 6091,
+      "BestItemType": 0
+    },
+    {
+      "Type": 767,
+      "DomainType": 5,
+      "Level": 11,
+      "GoalExp": 1214,
+      "AccumExp": 7305,
+      "BestItemType": 0
+    },
+    {
+      "Type": 768,
+      "DomainType": 5,
+      "Level": 12,
+      "GoalExp": 1396,
+      "AccumExp": 8701,
+      "BestItemType": 0
+    },
+    {
+      "Type": 769,
+      "DomainType": 5,
+      "Level": 13,
+      "GoalExp": 1605,
+      "AccumExp": 10306,
+      "BestItemType": 0
+    },
+    {
+      "Type": 770,
+      "DomainType": 5,
+      "Level": 14,
+      "GoalExp": 1846,
+      "AccumExp": 12151,
+      "BestItemType": 0
+    },
+    {
+      "Type": 771,
+      "DomainType": 5,
+      "Level": 15,
+      "GoalExp": 2123,
+      "AccumExp": 14274,
+      "BestItemType": 0
+    },
+    {
+      "Type": 772,
+      "DomainType": 5,
+      "Level": 16,
+      "GoalExp": 2441,
+      "AccumExp": 16715,
+      "BestItemType": 0
+    },
+    {
+      "Type": 773,
+      "DomainType": 5,
+      "Level": 17,
+      "GoalExp": 2807,
+      "AccumExp": 19523,
+      "BestItemType": 0
+    },
+    {
+      "Type": 774,
+      "DomainType": 5,
+      "Level": 18,
+      "GoalExp": 3228,
+      "AccumExp": 22751,
+      "BestItemType": 0
+    },
+    {
+      "Type": 775,
+      "DomainType": 5,
+      "Level": 19,
+      "GoalExp": 3713,
+      "AccumExp": 26464,
+      "BestItemType": 0
+    },
+    {
+      "Type": 776,
+      "DomainType": 5,
+      "Level": 20,
+      "GoalExp": 4270,
+      "AccumExp": 30733,
+      "BestItemType": 0
+    },
+    {
+      "Type": 777,
+      "DomainType": 5,
+      "Level": 21,
+      "GoalExp": 4910,
+      "AccumExp": 35643,
+      "BestItemType": 0
+    },
+    {
+      "Type": 778,
+      "DomainType": 5,
+      "Level": 22,
+      "GoalExp": 5646,
+      "AccumExp": 41289,
+      "BestItemType": 0
+    },
+    {
+      "Type": 779,
+      "DomainType": 5,
+      "Level": 23,
+      "GoalExp": 6493,
+      "AccumExp": 47783,
+      "BestItemType": 0
+    },
+    {
+      "Type": 780,
+      "DomainType": 5,
+      "Level": 24,
+      "GoalExp": 7467,
+      "AccumExp": 55250,
+      "BestItemType": 0
+    },
+    {
+      "Type": 781,
+      "DomainType": 5,
+      "Level": 25,
+      "GoalExp": 8588,
+      "AccumExp": 63838,
+      "BestItemType": 0
+    },
+    {
+      "Type": 782,
+      "DomainType": 5,
+      "Level": 26,
+      "GoalExp": 9876,
+      "AccumExp": 73714,
+      "BestItemType": 0
+    },
+    {
+      "Type": 783,
+      "DomainType": 5,
+      "Level": 27,
+      "GoalExp": 11357,
+      "AccumExp": 85071,
+      "BestItemType": 0
+    },
+    {
+      "Type": 784,
+      "DomainType": 5,
+      "Level": 28,
+      "GoalExp": 13061,
+      "AccumExp": 98131,
+      "BestItemType": 0
+    },
+    {
+      "Type": 785,
+      "DomainType": 5,
+      "Level": 29,
+      "GoalExp": 15020,
+      "AccumExp": 113151,
+      "BestItemType": 0
+    },
+    {
+      "Type": 786,
+      "DomainType": 5,
+      "Level": 30,
+      "GoalExp": 17273,
+      "AccumExp": 130424,
+      "BestItemType": 0
+    },
+    {
+      "Type": 787,
+      "DomainType": 5,
+      "Level": 31,
+      "GoalExp": 19864,
+      "AccumExp": 150287,
+      "BestItemType": 0
+    },
+    {
+      "Type": 788,
+      "DomainType": 5,
+      "Level": 32,
+      "GoalExp": 22843,
+      "AccumExp": 173130,
+      "BestItemType": 0
+    },
+    {
+      "Type": 789,
+      "DomainType": 5,
+      "Level": 33,
+      "GoalExp": 26270,
+      "AccumExp": 199400,
+      "BestItemType": 0
+    },
+    {
+      "Type": 790,
+      "DomainType": 5,
+      "Level": 34,
+      "GoalExp": 30210,
+      "AccumExp": 229610,
+      "BestItemType": 0
+    },
+    {
+      "Type": 791,
+      "DomainType": 5,
+      "Level": 35,
+      "GoalExp": 34741,
+      "AccumExp": 264351,
+      "BestItemType": 0
+    },
+    {
+      "Type": 792,
+      "DomainType": 5,
+      "Level": 36,
+      "GoalExp": 39953,
+      "AccumExp": 304304,
+      "BestItemType": 0
+    },
+    {
+      "Type": 793,
+      "DomainType": 5,
+      "Level": 37,
+      "GoalExp": 45946,
+      "AccumExp": 350249,
+      "BestItemType": 0
+    },
+    {
+      "Type": 794,
+      "DomainType": 5,
+      "Level": 38,
+      "GoalExp": 52837,
+      "AccumExp": 403087,
+      "BestItemType": 0
+    },
+    {
+      "Type": 795,
+      "DomainType": 5,
+      "Level": 39,
+      "GoalExp": 60763,
+      "AccumExp": 463850,
+      "BestItemType": 0
+    },
+    {
+      "Type": 796,
+      "DomainType": 5,
+      "Level": 40,
+      "GoalExp": 69877,
+      "AccumExp": 533727,
+      "BestItemType": 0
+    },
+    {
+      "Type": 797,
+      "DomainType": 5,
+      "Level": 41,
+      "GoalExp": 80359,
+      "AccumExp": 614086,
+      "BestItemType": 0
+    },
+    {
+      "Type": 798,
+      "DomainType": 5,
+      "Level": 42,
+      "GoalExp": 92413,
+      "AccumExp": 706499,
+      "BestItemType": 0
+    },
+    {
+      "Type": 799,
+      "DomainType": 5,
+      "Level": 43,
+      "GoalExp": 106275,
+      "AccumExp": 812774,
+      "BestItemType": 0
+    },
+    {
+      "Type": 800,
+      "DomainType": 5,
+      "Level": 44,
+      "GoalExp": 122216,
+      "AccumExp": 934990,
+      "BestItemType": 0
+    },
+    {
+      "Type": 801,
+      "DomainType": 5,
+      "Level": 45,
+      "GoalExp": 140549,
+      "AccumExp": 1075539,
+      "BestItemType": 0
+    },
+    {
+      "Type": 802,
+      "DomainType": 5,
+      "Level": 46,
+      "GoalExp": 161631,
+      "AccumExp": 1237169,
+      "BestItemType": 0
+    },
+    {
+      "Type": 803,
+      "DomainType": 5,
+      "Level": 47,
+      "GoalExp": 185875,
+      "AccumExp": 1423045,
+      "BestItemType": 0
+    },
+    {
+      "Type": 804,
+      "DomainType": 5,
+      "Level": 48,
+      "GoalExp": 213757,
+      "AccumExp": 1636801,
+      "BestItemType": 0
+    },
+    {
+      "Type": 805,
+      "DomainType": 5,
+      "Level": 49,
+      "GoalExp": 245820,
+      "AccumExp": 1882622,
+      "BestItemType": 0
+    },
+    {
+      "Type": 806,
+      "DomainType": 5,
+      "Level": 50,
+      "GoalExp": 282693,
+      "AccumExp": 2165315,
+      "BestItemType": 0
+    },
+    {
+      "Type": 807,
+      "DomainType": 5,
+      "Level": 51,
+      "GoalExp": 325097,
+      "AccumExp": 2490412,
+      "BestItemType": 0
+    },
+    {
+      "Type": 808,
+      "DomainType": 5,
+      "Level": 52,
+      "GoalExp": 373862,
+      "AccumExp": 2864274,
+      "BestItemType": 0
+    },
+    {
+      "Type": 809,
+      "DomainType": 5,
+      "Level": 53,
+      "GoalExp": 429941,
+      "AccumExp": 3294215,
+      "BestItemType": 0
+    },
+    {
+      "Type": 810,
+      "DomainType": 5,
+      "Level": 54,
+      "GoalExp": 494432,
+      "AccumExp": 3788647,
+      "BestItemType": 0
+    },
+    {
+      "Type": 811,
+      "DomainType": 5,
+      "Level": 55,
+      "GoalExp": 568597,
+      "AccumExp": 4357244,
+      "BestItemType": 0
+    },
+    {
+      "Type": 812,
+      "DomainType": 5,
+      "Level": 56,
+      "GoalExp": 653887,
+      "AccumExp": 5011131,
+      "BestItemType": 0
+    },
+    {
+      "Type": 813,
+      "DomainType": 5,
+      "Level": 57,
+      "GoalExp": 751970,
+      "AccumExp": 5763101,
+      "BestItemType": 0
+    },
+    {
+      "Type": 814,
+      "DomainType": 5,
+      "Level": 58,
+      "GoalExp": 864765,
+      "AccumExp": 6627866,
+      "BestItemType": 0
+    },
+    {
+      "Type": 815,
+      "DomainType": 5,
+      "Level": 59,
+      "GoalExp": 994480,
+      "AccumExp": 7622346,
+      "BestItemType": 0
+    },
+    {
+      "Type": 816,
+      "DomainType": 5,
+      "Level": 60,
+      "GoalExp": 1143652,
+      "AccumExp": 8765997,
+      "BestItemType": 0
+    },
+    {
+      "Type": 817,
+      "DomainType": 5,
+      "Level": 61,
+      "GoalExp": 1315200,
+      "AccumExp": 10081197,
+      "BestItemType": 0
+    },
+    {
+      "Type": 818,
+      "DomainType": 5,
+      "Level": 62,
+      "GoalExp": 1512480,
+      "AccumExp": 11593677,
+      "BestItemType": 0
+    },
+    {
+      "Type": 819,
+      "DomainType": 5,
+      "Level": 63,
+      "GoalExp": 1739352,
+      "AccumExp": 13333028,
+      "BestItemType": 0
+    },
+    {
+      "Type": 820,
+      "DomainType": 5,
+      "Level": 64,
+      "GoalExp": 2000254,
+      "AccumExp": 15333282,
+      "BestItemType": 0
+    },
+    {
+      "Type": 821,
+      "DomainType": 5,
+      "Level": 65,
+      "GoalExp": 2300292,
+      "AccumExp": 17633575,
+      "BestItemType": 0
+    },
+    {
+      "Type": 822,
+      "DomainType": 5,
+      "Level": 66,
+      "GoalExp": 2645336,
+      "AccumExp": 20278911,
+      "BestItemType": 0
+    },
+    {
+      "Type": 823,
+      "DomainType": 5,
+      "Level": 67,
+      "GoalExp": 3042137,
+      "AccumExp": 23321048,
+      "BestItemType": 0
+    },
+    {
+      "Type": 824,
+      "DomainType": 5,
+      "Level": 68,
+      "GoalExp": 3498457,
+      "AccumExp": 26819505,
+      "BestItemType": 0
+    },
+    {
+      "Type": 825,
+      "DomainType": 5,
+      "Level": 69,
+      "GoalExp": 4023226,
+      "AccumExp": 30842731,
+      "BestItemType": 0
+    },
+    {
+      "Type": 826,
+      "DomainType": 5,
+      "Level": 70,
+      "GoalExp": 4626710,
+      "AccumExp": 35469440,
+      "BestItemType": 0
+    },
+    {
+      "Type": 827,
+      "DomainType": 5,
+      "Level": 71,
+      "GoalExp": 5320716,
+      "AccumExp": 40790156,
+      "BestItemType": 0
+    },
+    {
+      "Type": 828,
+      "DomainType": 5,
+      "Level": 72,
+      "GoalExp": 6118823,
+      "AccumExp": 46908980,
+      "BestItemType": 0
+    },
+    {
+      "Type": 829,
+      "DomainType": 5,
+      "Level": 73,
+      "GoalExp": 7036647,
+      "AccumExp": 53945626,
+      "BestItemType": 0
+    },
+    {
+      "Type": 830,
+      "DomainType": 5,
+      "Level": 74,
+      "GoalExp": 8092144,
+      "AccumExp": 62037770,
+      "BestItemType": 0
+    },
+    {
+      "Type": 831,
+      "DomainType": 5,
+      "Level": 75,
+      "GoalExp": 9305966,
+      "AccumExp": 71343736,
+      "BestItemType": 0
+    },
+    {
+      "Type": 832,
+      "DomainType": 5,
+      "Level": 76,
+      "GoalExp": 10701860,
+      "AccumExp": 82045596,
+      "BestItemType": 0
+    },
+    {
+      "Type": 833,
+      "DomainType": 5,
+      "Level": 77,
+      "GoalExp": 12307139,
+      "AccumExp": 94352736,
+      "BestItemType": 0
+    },
+    {
+      "Type": 834,
+      "DomainType": 5,
+      "Level": 78,
+      "GoalExp": 14153210,
+      "AccumExp": 108505946,
+      "BestItemType": 0
+    },
+    {
+      "Type": 835,
+      "DomainType": 5,
+      "Level": 79,
+      "GoalExp": 16276192,
+      "AccumExp": 124782138,
+      "BestItemType": 0
+    },
+    {
+      "Type": 836,
+      "DomainType": 5,
+      "Level": 80,
+      "GoalExp": 18717621,
+      "AccumExp": 143499759,
+      "BestItemType": 0
+    },
+    {
+      "Type": 837,
+      "DomainType": 5,
+      "Level": 81,
+      "GoalExp": 21525264,
+      "AccumExp": 165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 838,
+      "DomainType": 5,
+      "Level": 82,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 839,
+      "DomainType": 5,
+      "Level": 83,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 840,
+      "DomainType": 5,
+      "Level": 84,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 841,
+      "DomainType": 5,
+      "Level": 85,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 842,
+      "DomainType": 5,
+      "Level": 86,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 843,
+      "DomainType": 5,
+      "Level": 87,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 844,
+      "DomainType": 5,
+      "Level": 88,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 845,
+      "DomainType": 5,
+      "Level": 89,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 846,
+      "DomainType": 5,
+      "Level": 90,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 847,
+      "DomainType": 5,
+      "Level": 91,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 848,
+      "DomainType": 5,
+      "Level": 92,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 849,
+      "DomainType": 5,
+      "Level": 93,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 850,
+      "DomainType": 5,
+      "Level": 94,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 851,
+      "DomainType": 5,
+      "Level": 95,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 852,
+      "DomainType": 5,
+      "Level": 96,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 853,
+      "DomainType": 5,
+      "Level": 97,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 854,
+      "DomainType": 5,
+      "Level": 98,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 855,
+      "DomainType": 5,
+      "Level": 99,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 856,
+      "DomainType": 5,
+      "Level": 100,
+      "GoalExp": 110000000,
+      "AccumExp": 1165025023,
+      "BestItemType": 0
+    },
+    {
+      "Type": 857,
+      "DomainType": 6,
+      "Level": 0,
+      "GoalExp": 125,
+      "AccumExp": 125,
+      "BestItemType": 0
+    },
+    {
+      "Type": 858,
+      "DomainType": 6,
+      "Level": 1,
+      "GoalExp": 163,
+      "AccumExp": 288,
+      "BestItemType": 0
+    },
+    {
+      "Type": 859,
+      "DomainType": 6,
+      "Level": 2,
+      "GoalExp": 211,
+      "AccumExp": 499,
+      "BestItemType": 0
+    },
+    {
+      "Type": 860,
+      "DomainType": 6,
+      "Level": 3,
+      "GoalExp": 275,
+      "AccumExp": 774,
+      "BestItemType": 0
+    },
+    {
+      "Type": 861,
+      "DomainType": 6,
+      "Level": 4,
+      "GoalExp": 357,
+      "AccumExp": 1131,
+      "BestItemType": 0
+    },
+    {
+      "Type": 862,
+      "DomainType": 6,
+      "Level": 5,
+      "GoalExp": 464,
+      "AccumExp": 1595,
+      "BestItemType": 0
+    },
+    {
+      "Type": 863,
+      "DomainType": 6,
+      "Level": 6,
+      "GoalExp": 603,
+      "AccumExp": 2198,
+      "BestItemType": 0
+    },
+    {
+      "Type": 864,
+      "DomainType": 6,
+      "Level": 7,
+      "GoalExp": 784,
+      "AccumExp": 2982,
+      "BestItemType": 0
+    },
+    {
+      "Type": 865,
+      "DomainType": 6,
+      "Level": 8,
+      "GoalExp": 1020,
+      "AccumExp": 4002,
+      "BestItemType": 0
+    },
+    {
+      "Type": 866,
+      "DomainType": 6,
+      "Level": 9,
+      "GoalExp": 1326,
+      "AccumExp": 5328,
+      "BestItemType": 0
+    },
+    {
+      "Type": 867,
+      "DomainType": 6,
+      "Level": 10,
+      "GoalExp": 1723,
+      "AccumExp": 7051,
+      "BestItemType": 0
+    },
+    {
+      "Type": 868,
+      "DomainType": 6,
+      "Level": 11,
+      "GoalExp": 2240,
+      "AccumExp": 9291,
+      "BestItemType": 0
+    },
+    {
+      "Type": 869,
+      "DomainType": 6,
+      "Level": 12,
+      "GoalExp": 2912,
+      "AccumExp": 12203,
+      "BestItemType": 0
+    },
+    {
+      "Type": 870,
+      "DomainType": 6,
+      "Level": 13,
+      "GoalExp": 3786,
+      "AccumExp": 15989,
+      "BestItemType": 0
+    },
+    {
+      "Type": 871,
+      "DomainType": 6,
+      "Level": 14,
+      "GoalExp": 4922,
+      "AccumExp": 20911,
+      "BestItemType": 0
+    },
+    {
+      "Type": 872,
+      "DomainType": 6,
+      "Level": 15,
+      "GoalExp": 6398,
+      "AccumExp": 27309,
+      "BestItemType": 0
+    },
+    {
+      "Type": 873,
+      "DomainType": 6,
+      "Level": 16,
+      "GoalExp": 8318,
+      "AccumExp": 35627,
+      "BestItemType": 0
+    },
+    {
+      "Type": 874,
+      "DomainType": 6,
+      "Level": 17,
+      "GoalExp": 10813,
+      "AccumExp": 46440,
+      "BestItemType": 0
+    },
+    {
+      "Type": 875,
+      "DomainType": 6,
+      "Level": 18,
+      "GoalExp": 14057,
+      "AccumExp": 60497,
+      "BestItemType": 0
+    },
+    {
+      "Type": 876,
+      "DomainType": 6,
+      "Level": 19,
+      "GoalExp": 18274,
+      "AccumExp": 78771,
+      "BestItemType": 0
+    },
+    {
+      "Type": 877,
+      "DomainType": 6,
+      "Level": 20,
+      "GoalExp": 22843,
+      "AccumExp": 101614,
+      "BestItemType": 0
+    },
+    {
+      "Type": 878,
+      "DomainType": 6,
+      "Level": 21,
+      "GoalExp": 28553,
+      "AccumExp": 130167,
+      "BestItemType": 0
+    },
+    {
+      "Type": 879,
+      "DomainType": 6,
+      "Level": 22,
+      "GoalExp": 35691,
+      "AccumExp": 165858,
+      "BestItemType": 0
+    },
+    {
+      "Type": 880,
+      "DomainType": 6,
+      "Level": 23,
+      "GoalExp": 44614,
+      "AccumExp": 210472,
+      "BestItemType": 0
+    },
+    {
+      "Type": 881,
+      "DomainType": 6,
+      "Level": 24,
+      "GoalExp": 55768,
+      "AccumExp": 266240,
+      "BestItemType": 0
+    },
+    {
+      "Type": 882,
+      "DomainType": 6,
+      "Level": 25,
+      "GoalExp": 69710,
+      "AccumExp": 335950,
+      "BestItemType": 0
+    },
+    {
+      "Type": 883,
+      "DomainType": 6,
+      "Level": 26,
+      "GoalExp": 87137,
+      "AccumExp": 423087,
+      "BestItemType": 0
+    },
+    {
+      "Type": 884,
+      "DomainType": 6,
+      "Level": 27,
+      "GoalExp": 108922,
+      "AccumExp": 532009,
+      "BestItemType": 0
+    },
+    {
+      "Type": 885,
+      "DomainType": 6,
+      "Level": 28,
+      "GoalExp": 136152,
+      "AccumExp": 668161,
+      "BestItemType": 0
+    },
+    {
+      "Type": 886,
+      "DomainType": 6,
+      "Level": 29,
+      "GoalExp": 156575,
+      "AccumExp": 824736,
+      "BestItemType": 0
+    },
+    {
+      "Type": 887,
+      "DomainType": 6,
+      "Level": 30,
+      "GoalExp": 179720,
+      "AccumExp": 1004456,
+      "BestItemType": 0
+    },
+    {
+      "Type": 888,
+      "DomainType": 6,
+      "Level": 31,
+      "GoalExp": 206679,
+      "AccumExp": 1211135,
+      "BestItemType": 0
+    },
+    {
+      "Type": 889,
+      "DomainType": 6,
+      "Level": 32,
+      "GoalExp": 237680,
+      "AccumExp": 1448815,
+      "BestItemType": 0
+    },
+    {
+      "Type": 890,
+      "DomainType": 6,
+      "Level": 33,
+      "GoalExp": 265878,
+      "AccumExp": 1714693,
+      "BestItemType": 0
+    },
+    {
+      "Type": 891,
+      "DomainType": 6,
+      "Level": 34,
+      "GoalExp": 297783,
+      "AccumExp": 2012476,
+      "BestItemType": 0
+    },
+    {
+      "Type": 892,
+      "DomainType": 6,
+      "Level": 35,
+      "GoalExp": 333517,
+      "AccumExp": 2345993,
+      "BestItemType": 0
+    },
+    {
+      "Type": 893,
+      "DomainType": 6,
+      "Level": 36,
+      "GoalExp": 373539,
+      "AccumExp": 2719532,
+      "BestItemType": 0
+    },
+    {
+      "Type": 894,
+      "DomainType": 6,
+      "Level": 37,
+      "GoalExp": 418365,
+      "AccumExp": 3137897,
+      "BestItemType": 0
+    },
+    {
+      "Type": 895,
+      "DomainType": 6,
+      "Level": 38,
+      "GoalExp": 468568,
+      "AccumExp": 3606465,
+      "BestItemType": 0
+    },
+    {
+      "Type": 896,
+      "DomainType": 6,
+      "Level": 39,
+      "GoalExp": 524796,
+      "AccumExp": 4131261,
+      "BestItemType": 0
+    },
+    {
+      "Type": 897,
+      "DomainType": 6,
+      "Level": 40,
+      "GoalExp": 587771,
+      "AccumExp": 4719032,
+      "BestItemType": 0
+    },
+    {
+      "Type": 898,
+      "DomainType": 6,
+      "Level": 41,
+      "GoalExp": 646549,
+      "AccumExp": 5365581,
+      "BestItemType": 0
+    },
+    {
+      "Type": 899,
+      "DomainType": 6,
+      "Level": 42,
+      "GoalExp": 711203,
+      "AccumExp": 6076784,
+      "BestItemType": 0
+    },
+    {
+      "Type": 900,
+      "DomainType": 6,
+      "Level": 43,
+      "GoalExp": 782324,
+      "AccumExp": 6859108,
+      "BestItemType": 0
+    },
+    {
+      "Type": 901,
+      "DomainType": 6,
+      "Level": 44,
+      "GoalExp": 860556,
+      "AccumExp": 7719664,
+      "BestItemType": 0
+    },
+    {
+      "Type": 902,
+      "DomainType": 6,
+      "Level": 45,
+      "GoalExp": 946612,
+      "AccumExp": 8666276,
+      "BestItemType": 0
+    },
+    {
+      "Type": 903,
+      "DomainType": 6,
+      "Level": 46,
+      "GoalExp": 1041273,
+      "AccumExp": 9707549,
+      "BestItemType": 0
+    },
+    {
+      "Type": 904,
+      "DomainType": 6,
+      "Level": 47,
+      "GoalExp": 1145401,
+      "AccumExp": 10852950,
+      "BestItemType": 0
+    },
+    {
+      "Type": 905,
+      "DomainType": 6,
+      "Level": 48,
+      "GoalExp": 1259940,
+      "AccumExp": 12112890,
+      "BestItemType": 0
+    },
+    {
+      "Type": 906,
+      "DomainType": 6,
+      "Level": 49,
+      "GoalExp": 1392411,
+      "AccumExp": 13505301,
+      "BestItemType": 0
+    },
+    {
+      "Type": 907,
+      "DomainType": 6,
+      "Level": 50,
+      "GoalExp": 1424792,
+      "AccumExp": 14930093,
+      "BestItemType": 0
+    },
+    {
+      "Type": 908,
+      "DomainType": 6,
+      "Level": 51,
+      "GoalExp": 1453288,
+      "AccumExp": 16383381,
+      "BestItemType": 0
+    },
+    {
+      "Type": 909,
+      "DomainType": 6,
+      "Level": 52,
+      "GoalExp": 1482354,
+      "AccumExp": 17865735,
+      "BestItemType": 0
+    },
+    {
+      "Type": 910,
+      "DomainType": 6,
+      "Level": 53,
+      "GoalExp": 1512001,
+      "AccumExp": 19377736,
+      "BestItemType": 0
+    },
+    {
+      "Type": 911,
+      "DomainType": 6,
+      "Level": 54,
+      "GoalExp": 1542241,
+      "AccumExp": 20919977,
+      "BestItemType": 0
+    },
+    {
+      "Type": 912,
+      "DomainType": 6,
+      "Level": 55,
+      "GoalExp": 1573086,
+      "AccumExp": 22493063,
+      "BestItemType": 0
+    },
+    {
+      "Type": 913,
+      "DomainType": 6,
+      "Level": 56,
+      "GoalExp": 1604548,
+      "AccumExp": 24097611,
+      "BestItemType": 0
+    },
+    {
+      "Type": 914,
+      "DomainType": 6,
+      "Level": 57,
+      "GoalExp": 1636639,
+      "AccumExp": 25734250,
+      "BestItemType": 0
+    },
+    {
+      "Type": 915,
+      "DomainType": 6,
+      "Level": 58,
+      "GoalExp": 1669371,
+      "AccumExp": 27403621,
+      "BestItemType": 0
+    },
+    {
+      "Type": 916,
+      "DomainType": 6,
+      "Level": 59,
+      "GoalExp": 1702759,
+      "AccumExp": 29106380,
+      "BestItemType": 0
+    },
+    {
+      "Type": 917,
+      "DomainType": 6,
+      "Level": 60,
+      "GoalExp": 1736814,
+      "AccumExp": 30843194,
+      "BestItemType": 0
+    },
+    {
+      "Type": 918,
+      "DomainType": 6,
+      "Level": 61,
+      "GoalExp": 1771550,
+      "AccumExp": 32614744,
+      "BestItemType": 0
+    },
+    {
+      "Type": 919,
+      "DomainType": 6,
+      "Level": 62,
+      "GoalExp": 1806981,
+      "AccumExp": 34421725,
+      "BestItemType": 0
+    },
+    {
+      "Type": 920,
+      "DomainType": 6,
+      "Level": 63,
+      "GoalExp": 1843121,
+      "AccumExp": 36264846,
+      "BestItemType": 0
+    },
+    {
+      "Type": 921,
+      "DomainType": 6,
+      "Level": 64,
+      "GoalExp": 1879983,
+      "AccumExp": 38144829,
+      "BestItemType": 0
+    },
+    {
+      "Type": 922,
+      "DomainType": 6,
+      "Level": 65,
+      "GoalExp": 1917583,
+      "AccumExp": 40062412,
+      "BestItemType": 0
+    },
+    {
+      "Type": 923,
+      "DomainType": 6,
+      "Level": 66,
+      "GoalExp": 1955935,
+      "AccumExp": 42018347,
+      "BestItemType": 0
+    },
+    {
+      "Type": 924,
+      "DomainType": 6,
+      "Level": 67,
+      "GoalExp": 1995053,
+      "AccumExp": 44013400,
+      "BestItemType": 0
+    },
+    {
+      "Type": 925,
+      "DomainType": 6,
+      "Level": 68,
+      "GoalExp": 2034954,
+      "AccumExp": 46048354,
+      "BestItemType": 0
+    },
+    {
+      "Type": 926,
+      "DomainType": 6,
+      "Level": 69,
+      "GoalExp": 2075654,
+      "AccumExp": 48124008,
+      "BestItemType": 0
+    },
+    {
+      "Type": 927,
+      "DomainType": 6,
+      "Level": 70,
+      "GoalExp": 2100561,
+      "AccumExp": 50224569,
+      "BestItemType": 0
+    },
+    {
+      "Type": 928,
+      "DomainType": 6,
+      "Level": 71,
+      "GoalExp": 2125768,
+      "AccumExp": 52350337,
+      "BestItemType": 0
+    },
+    {
+      "Type": 929,
+      "DomainType": 6,
+      "Level": 72,
+      "GoalExp": 2151277,
+      "AccumExp": 54501614,
+      "BestItemType": 0
+    },
+    {
+      "Type": 930,
+      "DomainType": 6,
+      "Level": 73,
+      "GoalExp": 2177093,
+      "AccumExp": 56678707,
+      "BestItemType": 0
+    },
+    {
+      "Type": 931,
+      "DomainType": 6,
+      "Level": 74,
+      "GoalExp": 2203218,
+      "AccumExp": 58881925,
+      "BestItemType": 0
+    },
+    {
+      "Type": 932,
+      "DomainType": 6,
+      "Level": 75,
+      "GoalExp": 2229656,
+      "AccumExp": 61111581,
+      "BestItemType": 0
+    },
+    {
+      "Type": 933,
+      "DomainType": 6,
+      "Level": 76,
+      "GoalExp": 2256412,
+      "AccumExp": 63367993,
+      "BestItemType": 0
+    },
+    {
+      "Type": 934,
+      "DomainType": 6,
+      "Level": 77,
+      "GoalExp": 2283489,
+      "AccumExp": 65651482,
+      "BestItemType": 0
+    },
+    {
+      "Type": 935,
+      "DomainType": 6,
+      "Level": 78,
+      "GoalExp": 2310891,
+      "AccumExp": 67962373,
+      "BestItemType": 0
+    },
+    {
+      "Type": 936,
+      "DomainType": 6,
+      "Level": 79,
+      "GoalExp": 2338622,
+      "AccumExp": 70300995,
+      "BestItemType": 0
+    },
+    {
+      "Type": 937,
+      "DomainType": 6,
+      "Level": 80,
+      "GoalExp": 2366685,
+      "AccumExp": 72667680,
+      "BestItemType": 0
+    },
+    {
+      "Type": 938,
+      "DomainType": 6,
+      "Level": 81,
+      "GoalExp": 2395085,
+      "AccumExp": 75062765,
+      "BestItemType": 0
+    },
+    {
+      "Type": 939,
+      "DomainType": 6,
+      "Level": 82,
+      "GoalExp": 2423826,
+      "AccumExp": 77486591,
+      "BestItemType": 0
+    },
+    {
+      "Type": 940,
+      "DomainType": 6,
+      "Level": 83,
+      "GoalExp": 2452912,
+      "AccumExp": 79939503,
+      "BestItemType": 0
+    },
+    {
+      "Type": 941,
+      "DomainType": 6,
+      "Level": 84,
+      "GoalExp": 2482347,
+      "AccumExp": 82421850,
+      "BestItemType": 0
+    },
+    {
+      "Type": 942,
+      "DomainType": 6,
+      "Level": 85,
+      "GoalExp": 2512136,
+      "AccumExp": 84933986,
+      "BestItemType": 0
+    },
+    {
+      "Type": 943,
+      "DomainType": 6,
+      "Level": 86,
+      "GoalExp": 2542281,
+      "AccumExp": 87476267,
+      "BestItemType": 0
+    },
+    {
+      "Type": 944,
+      "DomainType": 6,
+      "Level": 87,
+      "GoalExp": 2572789,
+      "AccumExp": 90049056,
+      "BestItemType": 0
+    },
+    {
+      "Type": 945,
+      "DomainType": 6,
+      "Level": 88,
+      "GoalExp": 2603662,
+      "AccumExp": 92652718,
+      "BestItemType": 0
+    },
+    {
+      "Type": 946,
+      "DomainType": 6,
+      "Level": 89,
+      "GoalExp": 2634906,
+      "AccumExp": 95287624,
+      "BestItemType": 0
+    },
+    {
+      "Type": 947,
+      "DomainType": 6,
+      "Level": 90,
+      "GoalExp": 2666525,
+      "AccumExp": 97954149,
+      "BestItemType": 0
+    },
+    {
+      "Type": 948,
+      "DomainType": 6,
+      "Level": 91,
+      "GoalExp": 2698523,
+      "AccumExp": 100652672,
+      "BestItemType": 0
+    },
+    {
+      "Type": 949,
+      "DomainType": 6,
+      "Level": 92,
+      "GoalExp": 2730905,
+      "AccumExp": 103383577,
+      "BestItemType": 0
+    },
+    {
+      "Type": 950,
+      "DomainType": 6,
+      "Level": 93,
+      "GoalExp": 2763676,
+      "AccumExp": 106147253,
+      "BestItemType": 0
+    },
+    {
+      "Type": 951,
+      "DomainType": 6,
+      "Level": 94,
+      "GoalExp": 2796840,
+      "AccumExp": 108944093,
+      "BestItemType": 0
+    },
+    {
+      "Type": 952,
+      "DomainType": 6,
+      "Level": 95,
+      "GoalExp": 2830402,
+      "AccumExp": 111774495,
+      "BestItemType": 0
+    },
+    {
+      "Type": 953,
+      "DomainType": 6,
+      "Level": 96,
+      "GoalExp": 2858706,
+      "AccumExp": 114633201,
+      "BestItemType": 0
+    },
+    {
+      "Type": 954,
+      "DomainType": 6,
+      "Level": 97,
+      "GoalExp": 2887294,
+      "AccumExp": 117520495,
+      "BestItemType": 0
+    },
+    {
+      "Type": 955,
+      "DomainType": 6,
+      "Level": 98,
+      "GoalExp": 2916166,
+      "AccumExp": 120436661,
+      "BestItemType": 0
+    },
+    {
+      "Type": 956,
+      "DomainType": 6,
+      "Level": 99,
+      "GoalExp": 2945328,
+      "AccumExp": 123381989,
+      "BestItemType": 0
+    },
+    {
+      "Type": 957,
+      "DomainType": 6,
+      "Level": 100,
+      "GoalExp": 3048414,
+      "AccumExp": 126430403,
+      "BestItemType": 0
+    },
+    {
+      "Type": 958,
+      "DomainType": 6,
+      "Level": 101,
+      "GoalExp": 3155109,
+      "AccumExp": 129585512,
+      "BestItemType": 0
+    },
+    {
+      "Type": 959,
+      "DomainType": 6,
+      "Level": 102,
+      "GoalExp": 3265538,
+      "AccumExp": 132851050,
+      "BestItemType": 0
+    },
+    {
+      "Type": 960,
+      "DomainType": 6,
+      "Level": 103,
+      "GoalExp": 3379832,
+      "AccumExp": 136230882,
+      "BestItemType": 0
+    },
+    {
+      "Type": 961,
+      "DomainType": 6,
+      "Level": 104,
+      "GoalExp": 3498126,
+      "AccumExp": 139729008,
+      "BestItemType": 0
+    },
+    {
+      "Type": 962,
+      "DomainType": 6,
+      "Level": 105,
+      "GoalExp": 3655541,
+      "AccumExp": 143384549,
+      "BestItemType": 0
+    },
+    {
+      "Type": 963,
+      "DomainType": 6,
+      "Level": 106,
+      "GoalExp": 3820041,
+      "AccumExp": 147204590,
+      "BestItemType": 0
+    },
+    {
+      "Type": 964,
+      "DomainType": 6,
+      "Level": 107,
+      "GoalExp": 3991943,
+      "AccumExp": 151196532,
+      "BestItemType": 0
+    },
+    {
+      "Type": 965,
+      "DomainType": 6,
+      "Level": 108,
+      "GoalExp": 4171580,
+      "AccumExp": 155368112,
+      "BestItemType": 0
+    },
+    {
+      "Type": 966,
+      "DomainType": 6,
+      "Level": 109,
+      "GoalExp": 4359301,
+      "AccumExp": 159727413,
+      "BestItemType": 0
+    },
+    {
+      "Type": 967,
+      "DomainType": 6,
+      "Level": 110,
+      "GoalExp": 4599063,
+      "AccumExp": 164326476,
+      "BestItemType": 0
+    },
+    {
+      "Type": 968,
+      "DomainType": 6,
+      "Level": 111,
+      "GoalExp": 4852011,
+      "AccumExp": 169178487,
+      "BestItemType": 0
+    },
+    {
+      "Type": 969,
+      "DomainType": 6,
+      "Level": 112,
+      "GoalExp": 5118872,
+      "AccumExp": 174297359,
+      "BestItemType": 0
+    },
+    {
+      "Type": 970,
+      "DomainType": 6,
+      "Level": 113,
+      "GoalExp": 5400410,
+      "AccumExp": 179697769,
+      "BestItemType": 0
+    },
+    {
+      "Type": 971,
+      "DomainType": 6,
+      "Level": 114,
+      "GoalExp": 5697432,
+      "AccumExp": 185395201,
+      "BestItemType": 0
+    },
+    {
+      "Type": 972,
+      "DomainType": 6,
+      "Level": 115,
+      "GoalExp": 6067765,
+      "AccumExp": 191462966,
+      "BestItemType": 0
+    },
+    {
+      "Type": 973,
+      "DomainType": 6,
+      "Level": 116,
+      "GoalExp": 6462170,
+      "AccumExp": 197925136,
+      "BestItemType": 0
+    },
+    {
+      "Type": 974,
+      "DomainType": 6,
+      "Level": 117,
+      "GoalExp": 6882211,
+      "AccumExp": 204807347,
+      "BestItemType": 0
+    },
+    {
+      "Type": 975,
+      "DomainType": 6,
+      "Level": 118,
+      "GoalExp": 7329555,
+      "AccumExp": 212136902,
+      "BestItemType": 0
+    },
+    {
+      "Type": 976,
+      "DomainType": 6,
+      "Level": 119,
+      "GoalExp": 7805976,
+      "AccumExp": 219942878,
+      "BestItemType": 0
+    },
+    {
+      "Type": 977,
+      "DomainType": 6,
+      "Level": 120,
+      "GoalExp": 8391424,
+      "AccumExp": 228334302,
+      "BestItemType": 0
+    },
+    {
+      "Type": 978,
+      "DomainType": 6,
+      "Level": 121,
+      "GoalExp": 9020781,
+      "AccumExp": 237355083,
+      "BestItemType": 0
+    },
+    {
+      "Type": 979,
+      "DomainType": 6,
+      "Level": 122,
+      "GoalExp": 9697339,
+      "AccumExp": 247052422,
+      "BestItemType": 0
+    },
+    {
+      "Type": 980,
+      "DomainType": 6,
+      "Level": 123,
+      "GoalExp": 10424640,
+      "AccumExp": 257477062,
+      "BestItemType": 0
+    },
+    {
+      "Type": 981,
+      "DomainType": 6,
+      "Level": 124,
+      "GoalExp": 11206488,
+      "AccumExp": 268683550,
+      "BestItemType": 0
+    },
+    {
+      "Type": 982,
+      "DomainType": 6,
+      "Level": 125,
+      "GoalExp": 12159039,
+      "AccumExp": 280842589,
+      "BestItemType": 0
+    },
+    {
+      "Type": 983,
+      "DomainType": 6,
+      "Level": 126,
+      "GoalExp": 13192558,
+      "AccumExp": 294035147,
+      "BestItemType": 0
+    },
+    {
+      "Type": 984,
+      "DomainType": 6,
+      "Level": 127,
+      "GoalExp": 14313925,
+      "AccumExp": 308349072,
+      "BestItemType": 0
+    },
+    {
+      "Type": 985,
+      "DomainType": 6,
+      "Level": 128,
+      "GoalExp": 15530609,
+      "AccumExp": 323879681,
+      "BestItemType": 0
+    },
+    {
+      "Type": 986,
+      "DomainType": 6,
+      "Level": 129,
+      "GoalExp": 16850710,
+      "AccumExp": 340730391,
+      "BestItemType": 0
+    },
+    {
+      "Type": 987,
+      "DomainType": 6,
+      "Level": 130,
+      "GoalExp": 18451528,
+      "AccumExp": 359181919,
+      "BestItemType": 0
+    },
+    {
+      "Type": 988,
+      "DomainType": 6,
+      "Level": 131,
+      "GoalExp": 20204423,
+      "AccumExp": 379386342,
+      "BestItemType": 0
+    },
+    {
+      "Type": 989,
+      "DomainType": 6,
+      "Level": 132,
+      "GoalExp": 22123843,
+      "AccumExp": 401510186,
+      "BestItemType": 0
+    },
+    {
+      "Type": 990,
+      "DomainType": 6,
+      "Level": 133,
+      "GoalExp": 24225608,
+      "AccumExp": 425735794,
+      "BestItemType": 0
+    },
+    {
+      "Type": 991,
+      "DomainType": 6,
+      "Level": 134,
+      "GoalExp": 26527041,
+      "AccumExp": 452262835,
+      "BestItemType": 0
+    },
+    {
+      "Type": 992,
+      "DomainType": 6,
+      "Level": 135,
+      "GoalExp": 29312381,
+      "AccumExp": 481575216,
+      "BestItemType": 0
+    },
+    {
+      "Type": 993,
+      "DomainType": 6,
+      "Level": 136,
+      "GoalExp": 32390181,
+      "AccumExp": 513965396,
+      "BestItemType": 0
+    },
+    {
+      "Type": 994,
+      "DomainType": 6,
+      "Level": 137,
+      "GoalExp": 35791149,
+      "AccumExp": 549756546,
+      "BestItemType": 0
+    },
+    {
+      "Type": 995,
+      "DomainType": 6,
+      "Level": 138,
+      "GoalExp": 39549220,
+      "AccumExp": 589305766,
+      "BestItemType": 0
+    },
+    {
+      "Type": 996,
+      "DomainType": 6,
+      "Level": 139,
+      "GoalExp": 43701888,
+      "AccumExp": 633007654,
+      "BestItemType": 0
+    },
+    {
+      "Type": 997,
+      "DomainType": 6,
+      "Level": 140,
+      "GoalExp": 48727605,
+      "AccumExp": 681735260,
+      "BestItemType": 0
+    },
+    {
+      "Type": 998,
+      "DomainType": 6,
+      "Level": 141,
+      "GoalExp": 54331280,
+      "AccumExp": 736066540,
+      "BestItemType": 0
+    },
+    {
+      "Type": 999,
+      "DomainType": 6,
+      "Level": 142,
+      "GoalExp": 60579377,
+      "AccumExp": 796645917,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1000,
+      "DomainType": 6,
+      "Level": 143,
+      "GoalExp": 67546006,
+      "AccumExp": 864191923,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1001,
+      "DomainType": 6,
+      "Level": 144,
+      "GoalExp": 75313796,
+      "AccumExp": 939505719,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1002,
+      "DomainType": 6,
+      "Level": 145,
+      "GoalExp": 84728021,
+      "AccumExp": 1024233740,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1003,
+      "DomainType": 6,
+      "Level": 146,
+      "GoalExp": 95319023,
+      "AccumExp": 1119552763,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1004,
+      "DomainType": 6,
+      "Level": 147,
+      "GoalExp": 107233901,
+      "AccumExp": 1226786665,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1005,
+      "DomainType": 6,
+      "Level": 148,
+      "GoalExp": 120638139,
+      "AccumExp": 1347424804,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1006,
+      "DomainType": 6,
+      "Level": 149,
+      "GoalExp": 135717906,
+      "AccumExp": 1483142710,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1007,
+      "DomainType": 7,
+      "Level": 0,
+      "GoalExp": 125,
+      "AccumExp": 125,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1008,
+      "DomainType": 7,
+      "Level": 1,
+      "GoalExp": 163,
+      "AccumExp": 288,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1009,
+      "DomainType": 7,
+      "Level": 2,
+      "GoalExp": 211,
+      "AccumExp": 499,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1010,
+      "DomainType": 7,
+      "Level": 3,
+      "GoalExp": 275,
+      "AccumExp": 774,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1011,
+      "DomainType": 7,
+      "Level": 4,
+      "GoalExp": 357,
+      "AccumExp": 1131,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1012,
+      "DomainType": 7,
+      "Level": 5,
+      "GoalExp": 464,
+      "AccumExp": 1595,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1013,
+      "DomainType": 7,
+      "Level": 6,
+      "GoalExp": 603,
+      "AccumExp": 2198,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1014,
+      "DomainType": 7,
+      "Level": 7,
+      "GoalExp": 784,
+      "AccumExp": 2982,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1015,
+      "DomainType": 7,
+      "Level": 8,
+      "GoalExp": 1020,
+      "AccumExp": 4002,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1016,
+      "DomainType": 7,
+      "Level": 9,
+      "GoalExp": 1326,
+      "AccumExp": 5328,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1017,
+      "DomainType": 7,
+      "Level": 10,
+      "GoalExp": 1723,
+      "AccumExp": 7051,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1018,
+      "DomainType": 7,
+      "Level": 11,
+      "GoalExp": 2240,
+      "AccumExp": 9291,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1019,
+      "DomainType": 7,
+      "Level": 12,
+      "GoalExp": 2912,
+      "AccumExp": 12203,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1020,
+      "DomainType": 7,
+      "Level": 13,
+      "GoalExp": 3786,
+      "AccumExp": 15989,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1021,
+      "DomainType": 7,
+      "Level": 14,
+      "GoalExp": 4922,
+      "AccumExp": 20911,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1022,
+      "DomainType": 7,
+      "Level": 15,
+      "GoalExp": 6398,
+      "AccumExp": 27309,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1023,
+      "DomainType": 7,
+      "Level": 16,
+      "GoalExp": 8318,
+      "AccumExp": 35627,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1024,
+      "DomainType": 7,
+      "Level": 17,
+      "GoalExp": 10813,
+      "AccumExp": 46440,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1025,
+      "DomainType": 7,
+      "Level": 18,
+      "GoalExp": 14057,
+      "AccumExp": 60497,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1026,
+      "DomainType": 7,
+      "Level": 19,
+      "GoalExp": 18274,
+      "AccumExp": 78771,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1027,
+      "DomainType": 7,
+      "Level": 20,
+      "GoalExp": 22843,
+      "AccumExp": 101614,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1028,
+      "DomainType": 7,
+      "Level": 21,
+      "GoalExp": 28553,
+      "AccumExp": 130167,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1029,
+      "DomainType": 7,
+      "Level": 22,
+      "GoalExp": 35691,
+      "AccumExp": 165858,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1030,
+      "DomainType": 7,
+      "Level": 23,
+      "GoalExp": 44614,
+      "AccumExp": 210472,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1031,
+      "DomainType": 7,
+      "Level": 24,
+      "GoalExp": 55768,
+      "AccumExp": 266240,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1032,
+      "DomainType": 7,
+      "Level": 25,
+      "GoalExp": 69710,
+      "AccumExp": 335950,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1033,
+      "DomainType": 7,
+      "Level": 26,
+      "GoalExp": 87137,
+      "AccumExp": 423087,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1034,
+      "DomainType": 7,
+      "Level": 27,
+      "GoalExp": 108922,
+      "AccumExp": 532009,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1035,
+      "DomainType": 7,
+      "Level": 28,
+      "GoalExp": 136152,
+      "AccumExp": 668161,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1036,
+      "DomainType": 7,
+      "Level": 29,
+      "GoalExp": 156575,
+      "AccumExp": 824736,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1037,
+      "DomainType": 7,
+      "Level": 30,
+      "GoalExp": 179720,
+      "AccumExp": 1004456,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1038,
+      "DomainType": 7,
+      "Level": 31,
+      "GoalExp": 206679,
+      "AccumExp": 1211135,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1039,
+      "DomainType": 7,
+      "Level": 32,
+      "GoalExp": 237680,
+      "AccumExp": 1448815,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1040,
+      "DomainType": 7,
+      "Level": 33,
+      "GoalExp": 265878,
+      "AccumExp": 1714693,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1041,
+      "DomainType": 7,
+      "Level": 34,
+      "GoalExp": 297783,
+      "AccumExp": 2012476,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1042,
+      "DomainType": 7,
+      "Level": 35,
+      "GoalExp": 333517,
+      "AccumExp": 2345993,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1043,
+      "DomainType": 7,
+      "Level": 36,
+      "GoalExp": 373539,
+      "AccumExp": 2719532,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1044,
+      "DomainType": 7,
+      "Level": 37,
+      "GoalExp": 418365,
+      "AccumExp": 3137897,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1045,
+      "DomainType": 7,
+      "Level": 38,
+      "GoalExp": 468568,
+      "AccumExp": 3606465,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1046,
+      "DomainType": 7,
+      "Level": 39,
+      "GoalExp": 524796,
+      "AccumExp": 4131261,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1047,
+      "DomainType": 7,
+      "Level": 40,
+      "GoalExp": 587771,
+      "AccumExp": 4719032,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1048,
+      "DomainType": 7,
+      "Level": 41,
+      "GoalExp": 646549,
+      "AccumExp": 5365581,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1049,
+      "DomainType": 7,
+      "Level": 42,
+      "GoalExp": 711203,
+      "AccumExp": 6076784,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1050,
+      "DomainType": 7,
+      "Level": 43,
+      "GoalExp": 782324,
+      "AccumExp": 6859108,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1051,
+      "DomainType": 7,
+      "Level": 44,
+      "GoalExp": 860556,
+      "AccumExp": 7719664,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1052,
+      "DomainType": 7,
+      "Level": 45,
+      "GoalExp": 946612,
+      "AccumExp": 8666276,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1053,
+      "DomainType": 7,
+      "Level": 46,
+      "GoalExp": 1041273,
+      "AccumExp": 9707549,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1054,
+      "DomainType": 7,
+      "Level": 47,
+      "GoalExp": 1145401,
+      "AccumExp": 10852950,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1055,
+      "DomainType": 7,
+      "Level": 48,
+      "GoalExp": 1259940,
+      "AccumExp": 12112890,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1056,
+      "DomainType": 7,
+      "Level": 49,
+      "GoalExp": 1392411,
+      "AccumExp": 13505301,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1057,
+      "DomainType": 7,
+      "Level": 50,
+      "GoalExp": 1424792,
+      "AccumExp": 14930093,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1058,
+      "DomainType": 7,
+      "Level": 51,
+      "GoalExp": 1453288,
+      "AccumExp": 16383381,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1059,
+      "DomainType": 7,
+      "Level": 52,
+      "GoalExp": 1482354,
+      "AccumExp": 17865735,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1060,
+      "DomainType": 7,
+      "Level": 53,
+      "GoalExp": 1512001,
+      "AccumExp": 19377736,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1061,
+      "DomainType": 7,
+      "Level": 54,
+      "GoalExp": 1542241,
+      "AccumExp": 20919977,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1062,
+      "DomainType": 7,
+      "Level": 55,
+      "GoalExp": 1573086,
+      "AccumExp": 22493063,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1063,
+      "DomainType": 7,
+      "Level": 56,
+      "GoalExp": 1604548,
+      "AccumExp": 24097611,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1064,
+      "DomainType": 7,
+      "Level": 57,
+      "GoalExp": 1636639,
+      "AccumExp": 25734250,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1065,
+      "DomainType": 7,
+      "Level": 58,
+      "GoalExp": 1669371,
+      "AccumExp": 27403621,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1066,
+      "DomainType": 7,
+      "Level": 59,
+      "GoalExp": 1702759,
+      "AccumExp": 29106380,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1067,
+      "DomainType": 7,
+      "Level": 60,
+      "GoalExp": 1736814,
+      "AccumExp": 30843194,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1068,
+      "DomainType": 7,
+      "Level": 61,
+      "GoalExp": 1771550,
+      "AccumExp": 32614744,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1069,
+      "DomainType": 7,
+      "Level": 62,
+      "GoalExp": 1806981,
+      "AccumExp": 34421725,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1070,
+      "DomainType": 7,
+      "Level": 63,
+      "GoalExp": 1843121,
+      "AccumExp": 36264846,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1071,
+      "DomainType": 7,
+      "Level": 64,
+      "GoalExp": 1879983,
+      "AccumExp": 38144829,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1072,
+      "DomainType": 7,
+      "Level": 65,
+      "GoalExp": 1917583,
+      "AccumExp": 40062412,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1073,
+      "DomainType": 7,
+      "Level": 66,
+      "GoalExp": 1955935,
+      "AccumExp": 42018347,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1074,
+      "DomainType": 7,
+      "Level": 67,
+      "GoalExp": 1995053,
+      "AccumExp": 44013400,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1075,
+      "DomainType": 7,
+      "Level": 68,
+      "GoalExp": 2034954,
+      "AccumExp": 46048354,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1076,
+      "DomainType": 7,
+      "Level": 69,
+      "GoalExp": 2075654,
+      "AccumExp": 48124008,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1077,
+      "DomainType": 7,
+      "Level": 70,
+      "GoalExp": 2100561,
+      "AccumExp": 50224569,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1078,
+      "DomainType": 7,
+      "Level": 71,
+      "GoalExp": 2125768,
+      "AccumExp": 52350337,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1079,
+      "DomainType": 7,
+      "Level": 72,
+      "GoalExp": 2151277,
+      "AccumExp": 54501614,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1080,
+      "DomainType": 7,
+      "Level": 73,
+      "GoalExp": 2177093,
+      "AccumExp": 56678707,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1081,
+      "DomainType": 7,
+      "Level": 74,
+      "GoalExp": 2203218,
+      "AccumExp": 58881925,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1082,
+      "DomainType": 7,
+      "Level": 75,
+      "GoalExp": 2229656,
+      "AccumExp": 61111581,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1083,
+      "DomainType": 7,
+      "Level": 76,
+      "GoalExp": 2256412,
+      "AccumExp": 63367993,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1084,
+      "DomainType": 7,
+      "Level": 77,
+      "GoalExp": 2283489,
+      "AccumExp": 65651482,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1085,
+      "DomainType": 7,
+      "Level": 78,
+      "GoalExp": 2310891,
+      "AccumExp": 67962373,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1086,
+      "DomainType": 7,
+      "Level": 79,
+      "GoalExp": 2338622,
+      "AccumExp": 70300995,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1087,
+      "DomainType": 7,
+      "Level": 80,
+      "GoalExp": 2366685,
+      "AccumExp": 72667680,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1088,
+      "DomainType": 7,
+      "Level": 81,
+      "GoalExp": 2395085,
+      "AccumExp": 75062765,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1089,
+      "DomainType": 7,
+      "Level": 82,
+      "GoalExp": 2423826,
+      "AccumExp": 77486591,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1090,
+      "DomainType": 7,
+      "Level": 83,
+      "GoalExp": 2452912,
+      "AccumExp": 79939503,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1091,
+      "DomainType": 7,
+      "Level": 84,
+      "GoalExp": 2482347,
+      "AccumExp": 82421850,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1092,
+      "DomainType": 7,
+      "Level": 85,
+      "GoalExp": 2512136,
+      "AccumExp": 84933986,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1093,
+      "DomainType": 7,
+      "Level": 86,
+      "GoalExp": 2542281,
+      "AccumExp": 87476267,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1094,
+      "DomainType": 7,
+      "Level": 87,
+      "GoalExp": 2572789,
+      "AccumExp": 90049056,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1095,
+      "DomainType": 7,
+      "Level": 88,
+      "GoalExp": 2603662,
+      "AccumExp": 92652718,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1096,
+      "DomainType": 7,
+      "Level": 89,
+      "GoalExp": 2634906,
+      "AccumExp": 95287624,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1097,
+      "DomainType": 7,
+      "Level": 90,
+      "GoalExp": 2666525,
+      "AccumExp": 97954149,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1098,
+      "DomainType": 7,
+      "Level": 91,
+      "GoalExp": 2698523,
+      "AccumExp": 100652672,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1099,
+      "DomainType": 7,
+      "Level": 92,
+      "GoalExp": 2730905,
+      "AccumExp": 103383577,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1100,
+      "DomainType": 7,
+      "Level": 93,
+      "GoalExp": 2763676,
+      "AccumExp": 106147253,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1101,
+      "DomainType": 7,
+      "Level": 94,
+      "GoalExp": 2796840,
+      "AccumExp": 108944093,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1102,
+      "DomainType": 7,
+      "Level": 95,
+      "GoalExp": 2830402,
+      "AccumExp": 111774495,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1103,
+      "DomainType": 7,
+      "Level": 96,
+      "GoalExp": 2858706,
+      "AccumExp": 114633201,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1104,
+      "DomainType": 7,
+      "Level": 97,
+      "GoalExp": 2887294,
+      "AccumExp": 117520495,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1105,
+      "DomainType": 7,
+      "Level": 98,
+      "GoalExp": 2916166,
+      "AccumExp": 120436661,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1106,
+      "DomainType": 7,
+      "Level": 99,
+      "GoalExp": 2945328,
+      "AccumExp": 123381989,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1107,
+      "DomainType": 7,
+      "Level": 100,
+      "GoalExp": 3048414,
+      "AccumExp": 126430403,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1108,
+      "DomainType": 7,
+      "Level": 101,
+      "GoalExp": 3155109,
+      "AccumExp": 129585512,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1109,
+      "DomainType": 7,
+      "Level": 102,
+      "GoalExp": 3265538,
+      "AccumExp": 132851050,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1110,
+      "DomainType": 7,
+      "Level": 103,
+      "GoalExp": 3379832,
+      "AccumExp": 136230882,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1111,
+      "DomainType": 7,
+      "Level": 104,
+      "GoalExp": 3498126,
+      "AccumExp": 139729008,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1112,
+      "DomainType": 7,
+      "Level": 105,
+      "GoalExp": 3655541,
+      "AccumExp": 143384549,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1113,
+      "DomainType": 7,
+      "Level": 106,
+      "GoalExp": 3820041,
+      "AccumExp": 147204590,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1114,
+      "DomainType": 7,
+      "Level": 107,
+      "GoalExp": 3991943,
+      "AccumExp": 151196532,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1115,
+      "DomainType": 7,
+      "Level": 108,
+      "GoalExp": 4171580,
+      "AccumExp": 155368112,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1116,
+      "DomainType": 7,
+      "Level": 109,
+      "GoalExp": 4359301,
+      "AccumExp": 159727413,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1117,
+      "DomainType": 7,
+      "Level": 110,
+      "GoalExp": 4599063,
+      "AccumExp": 164326476,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1118,
+      "DomainType": 7,
+      "Level": 111,
+      "GoalExp": 4852011,
+      "AccumExp": 169178487,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1119,
+      "DomainType": 7,
+      "Level": 112,
+      "GoalExp": 5118872,
+      "AccumExp": 174297359,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1120,
+      "DomainType": 7,
+      "Level": 113,
+      "GoalExp": 5400410,
+      "AccumExp": 179697769,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1121,
+      "DomainType": 7,
+      "Level": 114,
+      "GoalExp": 5697432,
+      "AccumExp": 185395201,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1122,
+      "DomainType": 7,
+      "Level": 115,
+      "GoalExp": 6067765,
+      "AccumExp": 191462966,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1123,
+      "DomainType": 7,
+      "Level": 116,
+      "GoalExp": 6462170,
+      "AccumExp": 197925136,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1124,
+      "DomainType": 7,
+      "Level": 117,
+      "GoalExp": 6882211,
+      "AccumExp": 204807347,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1125,
+      "DomainType": 7,
+      "Level": 118,
+      "GoalExp": 7329555,
+      "AccumExp": 212136902,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1126,
+      "DomainType": 7,
+      "Level": 119,
+      "GoalExp": 7805976,
+      "AccumExp": 219942878,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1127,
+      "DomainType": 7,
+      "Level": 120,
+      "GoalExp": 8391424,
+      "AccumExp": 228334302,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1128,
+      "DomainType": 7,
+      "Level": 121,
+      "GoalExp": 9020781,
+      "AccumExp": 237355083,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1129,
+      "DomainType": 7,
+      "Level": 122,
+      "GoalExp": 9697339,
+      "AccumExp": 247052422,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1130,
+      "DomainType": 7,
+      "Level": 123,
+      "GoalExp": 10424640,
+      "AccumExp": 257477062,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1131,
+      "DomainType": 7,
+      "Level": 124,
+      "GoalExp": 11206488,
+      "AccumExp": 268683550,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1132,
+      "DomainType": 7,
+      "Level": 125,
+      "GoalExp": 12159039,
+      "AccumExp": 280842589,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1133,
+      "DomainType": 7,
+      "Level": 126,
+      "GoalExp": 13192558,
+      "AccumExp": 294035147,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1134,
+      "DomainType": 7,
+      "Level": 127,
+      "GoalExp": 14313925,
+      "AccumExp": 308349072,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1135,
+      "DomainType": 7,
+      "Level": 128,
+      "GoalExp": 15530609,
+      "AccumExp": 323879681,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1136,
+      "DomainType": 7,
+      "Level": 129,
+      "GoalExp": 16850710,
+      "AccumExp": 340730391,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1137,
+      "DomainType": 7,
+      "Level": 130,
+      "GoalExp": 18451528,
+      "AccumExp": 359181919,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1138,
+      "DomainType": 7,
+      "Level": 131,
+      "GoalExp": 20204423,
+      "AccumExp": 379386342,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1139,
+      "DomainType": 7,
+      "Level": 132,
+      "GoalExp": 22123843,
+      "AccumExp": 401510186,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1140,
+      "DomainType": 7,
+      "Level": 133,
+      "GoalExp": 24225608,
+      "AccumExp": 425735794,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1141,
+      "DomainType": 7,
+      "Level": 134,
+      "GoalExp": 26527041,
+      "AccumExp": 452262835,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1142,
+      "DomainType": 7,
+      "Level": 135,
+      "GoalExp": 29312381,
+      "AccumExp": 481575216,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1143,
+      "DomainType": 7,
+      "Level": 136,
+      "GoalExp": 32390181,
+      "AccumExp": 513965396,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1144,
+      "DomainType": 7,
+      "Level": 137,
+      "GoalExp": 35791149,
+      "AccumExp": 549756546,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1145,
+      "DomainType": 7,
+      "Level": 138,
+      "GoalExp": 39549220,
+      "AccumExp": 589305766,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1146,
+      "DomainType": 7,
+      "Level": 139,
+      "GoalExp": 43701888,
+      "AccumExp": 633007654,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1147,
+      "DomainType": 7,
+      "Level": 140,
+      "GoalExp": 48727605,
+      "AccumExp": 681735260,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1148,
+      "DomainType": 7,
+      "Level": 141,
+      "GoalExp": 54331280,
+      "AccumExp": 736066540,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1149,
+      "DomainType": 7,
+      "Level": 142,
+      "GoalExp": 60579377,
+      "AccumExp": 796645917,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1150,
+      "DomainType": 7,
+      "Level": 143,
+      "GoalExp": 67546006,
+      "AccumExp": 864191923,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1151,
+      "DomainType": 7,
+      "Level": 144,
+      "GoalExp": 75313796,
+      "AccumExp": 939505719,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1152,
+      "DomainType": 7,
+      "Level": 145,
+      "GoalExp": 84728021,
+      "AccumExp": 1024233740,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1153,
+      "DomainType": 7,
+      "Level": 146,
+      "GoalExp": 95319023,
+      "AccumExp": 1119552763,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1154,
+      "DomainType": 7,
+      "Level": 147,
+      "GoalExp": 107233901,
+      "AccumExp": 1226786665,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1155,
+      "DomainType": 7,
+      "Level": 148,
+      "GoalExp": 120638139,
+      "AccumExp": 1347424804,
+      "BestItemType": 0
+    },
+    {
+      "Type": 1156,
+      "DomainType": 7,
+      "Level": 149,
+      "GoalExp": 135717906,
+      "AccumExp": 1483142710,
+      "BestItemType": 0
+    }
+  ]
+}

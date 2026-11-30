@@ -1,0 +1,556 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "SkillTreeInfo",
+  "primary_key": [],
+  "deployable": false,
+  "upsert_key": [],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "SkillType",
+    "Parent"
+  ],
+  "rows": [
+    {
+      "SkillType": 5,
+      "Parent": 0
+    },
+    {
+      "SkillType": 6,
+      "Parent": 5
+    },
+    {
+      "SkillType": 7,
+      "Parent": 5
+    },
+    {
+      "SkillType": 8,
+      "Parent": 6
+    },
+    {
+      "SkillType": 8,
+      "Parent": 7
+    },
+    {
+      "SkillType": 9,
+      "Parent": 6
+    },
+    {
+      "SkillType": 9,
+      "Parent": 7
+    },
+    {
+      "SkillType": 10,
+      "Parent": 8
+    },
+    {
+      "SkillType": 11,
+      "Parent": 8
+    },
+    {
+      "SkillType": 12,
+      "Parent": 9
+    },
+    {
+      "SkillType": 13,
+      "Parent": 9
+    },
+    {
+      "SkillType": 14,
+      "Parent": 10
+    },
+    {
+      "SkillType": 14,
+      "Parent": 11
+    },
+    {
+      "SkillType": 14,
+      "Parent": 12
+    },
+    {
+      "SkillType": 14,
+      "Parent": 13
+    },
+    {
+      "SkillType": 15,
+      "Parent": 10
+    },
+    {
+      "SkillType": 15,
+      "Parent": 11
+    },
+    {
+      "SkillType": 15,
+      "Parent": 12
+    },
+    {
+      "SkillType": 15,
+      "Parent": 13
+    },
+    {
+      "SkillType": 16,
+      "Parent": 10
+    },
+    {
+      "SkillType": 16,
+      "Parent": 11
+    },
+    {
+      "SkillType": 16,
+      "Parent": 12
+    },
+    {
+      "SkillType": 16,
+      "Parent": 13
+    },
+    {
+      "SkillType": 17,
+      "Parent": 14
+    },
+    {
+      "SkillType": 18,
+      "Parent": 14
+    },
+    {
+      "SkillType": 18,
+      "Parent": 15
+    },
+    {
+      "SkillType": 21,
+      "Parent": 15
+    },
+    {
+      "SkillType": 21,
+      "Parent": 16
+    },
+    {
+      "SkillType": 23,
+      "Parent": 16
+    },
+    {
+      "SkillType": 19,
+      "Parent": 17
+    },
+    {
+      "SkillType": 19,
+      "Parent": 18
+    },
+    {
+      "SkillType": 20,
+      "Parent": 17
+    },
+    {
+      "SkillType": 20,
+      "Parent": 18
+    },
+    {
+      "SkillType": 20,
+      "Parent": 21
+    },
+    {
+      "SkillType": 22,
+      "Parent": 18
+    },
+    {
+      "SkillType": 22,
+      "Parent": 21
+    },
+    {
+      "SkillType": 22,
+      "Parent": 23
+    },
+    {
+      "SkillType": 24,
+      "Parent": 21
+    },
+    {
+      "SkillType": 24,
+      "Parent": 23
+    },
+    {
+      "SkillType": 25,
+      "Parent": 19
+    },
+    {
+      "SkillType": 25,
+      "Parent": 20
+    },
+    {
+      "SkillType": 26,
+      "Parent": 22
+    },
+    {
+      "SkillType": 26,
+      "Parent": 24
+    },
+    {
+      "SkillType": 27,
+      "Parent": 0
+    },
+    {
+      "SkillType": 28,
+      "Parent": 27
+    },
+    {
+      "SkillType": 30,
+      "Parent": 27
+    },
+    {
+      "SkillType": 29,
+      "Parent": 28
+    },
+    {
+      "SkillType": 31,
+      "Parent": 30
+    },
+    {
+      "SkillType": 32,
+      "Parent": 29
+    },
+    {
+      "SkillType": 32,
+      "Parent": 31
+    },
+    {
+      "SkillType": 33,
+      "Parent": 29
+    },
+    {
+      "SkillType": 33,
+      "Parent": 31
+    },
+    {
+      "SkillType": 34,
+      "Parent": 29
+    },
+    {
+      "SkillType": 34,
+      "Parent": 31
+    },
+    {
+      "SkillType": 35,
+      "Parent": 32
+    },
+    {
+      "SkillType": 37,
+      "Parent": 32
+    },
+    {
+      "SkillType": 37,
+      "Parent": 33
+    },
+    {
+      "SkillType": 39,
+      "Parent": 33
+    },
+    {
+      "SkillType": 39,
+      "Parent": 34
+    },
+    {
+      "SkillType": 41,
+      "Parent": 34
+    },
+    {
+      "SkillType": 36,
+      "Parent": 35
+    },
+    {
+      "SkillType": 36,
+      "Parent": 37
+    },
+    {
+      "SkillType": 38,
+      "Parent": 35
+    },
+    {
+      "SkillType": 38,
+      "Parent": 37
+    },
+    {
+      "SkillType": 38,
+      "Parent": 39
+    },
+    {
+      "SkillType": 40,
+      "Parent": 37
+    },
+    {
+      "SkillType": 40,
+      "Parent": 39
+    },
+    {
+      "SkillType": 40,
+      "Parent": 41
+    },
+    {
+      "SkillType": 42,
+      "Parent": 39
+    },
+    {
+      "SkillType": 42,
+      "Parent": 41
+    },
+    {
+      "SkillType": 43,
+      "Parent": 36
+    },
+    {
+      "SkillType": 43,
+      "Parent": 38
+    },
+    {
+      "SkillType": 44,
+      "Parent": 40
+    },
+    {
+      "SkillType": 44,
+      "Parent": 42
+    },
+    {
+      "SkillType": 45,
+      "Parent": 0
+    },
+    {
+      "SkillType": 46,
+      "Parent": 0
+    },
+    {
+      "SkillType": 47,
+      "Parent": 45
+    },
+    {
+      "SkillType": 47,
+      "Parent": 46
+    },
+    {
+      "SkillType": 48,
+      "Parent": 49
+    },
+    {
+      "SkillType": 49,
+      "Parent": 50
+    },
+    {
+      "SkillType": 50,
+      "Parent": 47
+    },
+    {
+      "SkillType": 51,
+      "Parent": 48
+    },
+    {
+      "SkillType": 53,
+      "Parent": 51
+    },
+    {
+      "SkillType": 52,
+      "Parent": 51
+    },
+    {
+      "SkillType": 54,
+      "Parent": 52
+    },
+    {
+      "SkillType": 54,
+      "Parent": 53
+    },
+    {
+      "SkillType": 55,
+      "Parent": 54
+    },
+    {
+      "SkillType": 67,
+      "Parent": 0
+    },
+    {
+      "SkillType": 56,
+      "Parent": 67
+    },
+    {
+      "SkillType": 57,
+      "Parent": 56
+    },
+    {
+      "SkillType": 68,
+      "Parent": 57
+    },
+    {
+      "SkillType": 70,
+      "Parent": 68
+    },
+    {
+      "SkillType": 58,
+      "Parent": 70
+    },
+    {
+      "SkillType": 72,
+      "Parent": 58
+    },
+    {
+      "SkillType": 69,
+      "Parent": 72
+    },
+    {
+      "SkillType": 59,
+      "Parent": 69
+    },
+    {
+      "SkillType": 60,
+      "Parent": 59
+    },
+    {
+      "SkillType": 61,
+      "Parent": 60
+    },
+    {
+      "SkillType": 62,
+      "Parent": 61
+    },
+    {
+      "SkillType": 63,
+      "Parent": 62
+    },
+    {
+      "SkillType": 64,
+      "Parent": 63
+    },
+    {
+      "SkillType": 65,
+      "Parent": 64
+    },
+    {
+      "SkillType": 66,
+      "Parent": 65
+    },
+    {
+      "SkillType": 76,
+      "Parent": 0
+    },
+    {
+      "SkillType": 75,
+      "Parent": 76
+    },
+    {
+      "SkillType": 77,
+      "Parent": 75
+    },
+    {
+      "SkillType": 78,
+      "Parent": 77
+    },
+    {
+      "SkillType": 79,
+      "Parent": 78
+    },
+    {
+      "SkillType": 80,
+      "Parent": 79
+    },
+    {
+      "SkillType": 81,
+      "Parent": 80
+    },
+    {
+      "SkillType": 73,
+      "Parent": 81
+    },
+    {
+      "SkillType": 74,
+      "Parent": 73
+    },
+    {
+      "SkillType": 83,
+      "Parent": 74
+    },
+    {
+      "SkillType": 82,
+      "Parent": 83
+    },
+    {
+      "SkillType": 104,
+      "Parent": 0
+    },
+    {
+      "SkillType": 85,
+      "Parent": 104
+    },
+    {
+      "SkillType": 86,
+      "Parent": 85
+    },
+    {
+      "SkillType": 95,
+      "Parent": 86
+    },
+    {
+      "SkillType": 87,
+      "Parent": 95
+    },
+    {
+      "SkillType": 91,
+      "Parent": 87
+    },
+    {
+      "SkillType": 89,
+      "Parent": 91
+    },
+    {
+      "SkillType": 96,
+      "Parent": 89
+    },
+    {
+      "SkillType": 92,
+      "Parent": 96
+    },
+    {
+      "SkillType": 88,
+      "Parent": 92
+    },
+    {
+      "SkillType": 93,
+      "Parent": 88
+    },
+    {
+      "SkillType": 105,
+      "Parent": 93
+    },
+    {
+      "SkillType": 90,
+      "Parent": 106
+    },
+    {
+      "SkillType": 97,
+      "Parent": 90
+    },
+    {
+      "SkillType": 94,
+      "Parent": 97
+    },
+    {
+      "SkillType": 98,
+      "Parent": 94
+    },
+    {
+      "SkillType": 99,
+      "Parent": 98
+    },
+    {
+      "SkillType": 100,
+      "Parent": 99
+    },
+    {
+      "SkillType": 101,
+      "Parent": 100
+    },
+    {
+      "SkillType": 102,
+      "Parent": 101
+    },
+    {
+      "SkillType": 103,
+      "Parent": 102
+    }
+  ]
+}

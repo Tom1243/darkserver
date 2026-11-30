@@ -1,0 +1,60 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "VampireETCInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "ReqAbility",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "´Á´ë¹ßÅé",
+      "EName": "Wolf Claw",
+      "Price": 800,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ReqAbility": "(LEV,32)",
+      "Race": 2
+    },
+    {
+      "ItemType": 1,
+      "Name": "¹ÚÁã³¯°³",
+      "EName": "Bat Wing",
+      "Price": 1600,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ReqAbility": "(LEV,20)",
+      "Race": 2
+    },
+    {
+      "ItemType": 2,
+      "Name": "1È¸¿ë ¹ø¿ª±â",
+      "EName": "Slayer Translator",
+      "Price": 2000000,
+      "Volume": 5,
+      "Weight": 1,
+      "Ratio": 0,
+      "ReqAbility": "",
+      "Race": 2
+    }
+  ]
+}

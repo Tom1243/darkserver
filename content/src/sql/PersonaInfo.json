@@ -1,0 +1,79 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "PersonaInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "NextItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "Durability",
+    "Defense",
+    "Protection",
+    "ReqAbility",
+    "ItemLevel",
+    "DefaultOption",
+    "UpgradeCrashPercent",
+    "UpgradeRatio",
+    "NextOptionRatio",
+    "DowngradeRatio",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "NextItemType": 1,
+      "Name": "Ô¹ÁéÃæ¾ß",
+      "EName": "Crafty Veil",
+      "Price": 5000000,
+      "Volume": 5,
+      "Weight": 2,
+      "Ratio": 0,
+      "Durability": 10000,
+      "Defense": 30,
+      "Protection": 20,
+      "ReqAbility": "(ADV,1)",
+      "ItemLevel": 0,
+      "DefaultOption": "",
+      "UpgradeCrashPercent": 0,
+      "UpgradeRatio": 0,
+      "NextOptionRatio": 0,
+      "DowngradeRatio": 0,
+      "Race": 2
+    },
+    {
+      "ItemType": 1,
+      "NextItemType": 2,
+      "Name": "Chaotic Moral",
+      "EName": "Chaotic Moral",
+      "Price": 5500000,
+      "Volume": 5,
+      "Weight": 2,
+      "Ratio": 0,
+      "Durability": 10000,
+      "Defense": 34,
+      "Protection": 22,
+      "ReqAbility": "(ADV,11)",
+      "ItemLevel": 1,
+      "DefaultOption": "",
+      "UpgradeCrashPercent": 0,
+      "UpgradeRatio": 0,
+      "NextOptionRatio": 0,
+      "DowngradeRatio": 0,
+      "Race": 2
+    }
+  ]
+}

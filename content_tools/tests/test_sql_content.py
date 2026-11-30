@@ -1,0 +1,102 @@
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from content_tools.sql_content import (DEPLOYABLE_TABLES, SqlContentError, compile_sources,
+                                      parse_schema, parse_seed_rows, verify_seed_roundtrip)
+
+
+class SqlContentTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.seed = self.root / "seed.sql"
+        self.seed.write_text(
+            "CREATE TABLE `MonsterInfo` (\n"
+            "  `MType` int(11) NOT NULL,\n"
+            "  `Name` varchar(30) NOT NULL DEFAULT '',\n"
+            "  PRIMARY KEY (`MType`)\n"
+            ") ENGINE=InnoDB DEFAULT CHARSET=latin1;\n"
+            "INSERT INTO `MonsterInfo` VALUES (1,'Alpha');\n"
+            "CREATE TABLE `Player` (`ID` int(11) NOT NULL, PRIMARY KEY (`ID`)) ENGINE=InnoDB;\n"
+            "INSERT INTO `Player` VALUES (1);\n",
+            encoding="utf-8")
+        self.seed_hash = hashlib.sha256(self.seed.read_bytes()).hexdigest()
+        self.schema = parse_schema(self.seed.read_text(encoding="utf-8"))
+        self.schema["tables"]["MonsterInfo"]["deployable"] = True
+        self.schema["tables"]["Player"]["deployable"] = False
+        self.schema_path = self.root / "schema.json"
+        self.schema_path.write_text(json.dumps(self.schema), encoding="utf-8")
+        self.source = self.root / "source"
+        self.source.mkdir()
+        self.doc = {"format": "darkeden-sql-table", "version": 1, "database": "DARKEDEN",
+                    "table": "MonsterInfo", "primary_key": ["MType"], "upsert_key": ["MType"],
+                    "deployable": True, "seed_sha256": self.seed_hash,
+                    "columns": ["MType", "Name"], "rows": [{"MType": 1, "Name": "Alpha"}]}
+        self.write_doc("MonsterInfo", self.doc)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write_doc(self, name, doc):
+        (self.source / f"{name}.json").write_text(json.dumps(doc), encoding="utf-8")
+
+    def test_unchanged_seed_compiles_to_no_updates(self):
+        out = self.root / "definitions.sql"
+        tables, rows = compile_sources(self.source, self.schema_path, out, self.seed)
+        self.assertEqual((tables, rows), (1, 0))
+        self.assertNotIn("INSERT INTO", out.read_text(encoding="utf-8"))
+
+    def test_edit_compiles_to_only_keyed_upsert(self):
+        edited = json.loads(json.dumps(self.doc))
+        edited["rows"][0]["Name"] = "Alpha II"
+        self.write_doc("MonsterInfo", edited)
+        out = self.root / "definitions.sql"
+        self.assertEqual(compile_sources(self.source, self.schema_path, out, self.seed), (1, 1))
+        sql = out.read_text(encoding="utf-8")
+        self.assertEqual(parse_seed_rows(sql, "MonsterInfo"), [[1, "Alpha II"]])
+        second = self.root / "definitions-again.sql"
+        compile_sources(self.source, self.schema_path, second, self.seed)
+        self.assertEqual(out.read_bytes(), second.read_bytes())
+        executable = "\n".join(line for line in sql.splitlines() if not line.lstrip().startswith("--"))
+        for forbidden in ("DELETE ", "TRUNCATE", "DROP TABLE", "CREATE TABLE"):
+            self.assertNotIn(forbidden, executable.upper())
+
+    def test_duplicate_keys_and_deletions_are_rejected(self):
+        duplicate = json.loads(json.dumps(self.doc))
+        duplicate["rows"].append(dict(duplicate["rows"][0]))
+        self.write_doc("MonsterInfo", duplicate)
+        with self.assertRaisesRegex(SqlContentError, "duplicate upsert identity"):
+            compile_sources(self.source, self.schema_path, self.root / "out.sql", self.seed)
+        self.write_doc("MonsterInfo", self.doc)
+        deleted = json.loads(json.dumps(self.doc))
+        deleted["rows"] = []
+        self.write_doc("MonsterInfo", deleted)
+        with self.assertRaisesRegex(SqlContentError, "rows were removed"):
+            compile_sources(self.source, self.schema_path, self.root / "out.sql", self.seed)
+
+    def test_player_data_cannot_be_deployed(self):
+        player_meta = self.schema["tables"]["Player"]
+        player = {"format": "darkeden-sql-table", "version": 1, "database": "DARKEDEN",
+                  "table": "Player", "primary_key": ["ID"], "upsert_key": ["ID"],
+                  "deployable": False, "seed_sha256": self.seed_hash,
+                  "columns": ["ID"], "rows": [{"ID": 1}]}
+        self.write_doc("Player", player)
+        out = self.root / "out.sql"
+        compile_sources(self.source, self.schema_path, out, self.seed)
+        self.assertNotIn("INSERT INTO `Player`", out.read_text(encoding="utf-8"))
+
+    def test_checked_in_seed_round_trips(self):
+        repo = Path(__file__).resolve().parents[2]
+        tables, rows = verify_seed_roundtrip(
+            repo / "initdb" / "DARKEDEN.sql",
+            repo / "content" / "src" / "sql",
+            repo / "content" / "schema" / "sql-content-tables.json")
+        self.assertEqual(tables, 71)
+        self.assertGreater(rows, 3000)
+
+
+if __name__ == "__main__":
+    unittest.main()

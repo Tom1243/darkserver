@@ -1,0 +1,148 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "OustersSummonItemInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "MaxCharge",
+    "Effect",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "½ÇÇÁ ¼­¸ó Áª",
+      "EName": "Sylph Summon Gem",
+      "Price": 80000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 10,
+      "Effect": 245,
+      "Race": 4
+    },
+    {
+      "ItemType": 1,
+      "Name": "½Ç¶óÆä ¼­¸ó Áª",
+      "EName": "Sylaphe Summon Gem",
+      "Price": 400000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 30,
+      "Effect": 245,
+      "Race": 4
+    },
+    {
+      "ItemType": 2,
+      "Name": "½Ç¶óÀÌ·Ð ¼­¸ó Áª",
+      "EName": "Sylairon Summon Gem",
+      "Price": 1200000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 50,
+      "Effect": 245,
+      "Race": 4
+    },
+    {
+      "ItemType": 3,
+      "Name": "±×¸° ¼­¸ó ÀÓÇÁ Áª",
+      "EName": "Green Summon Imp Gem",
+      "Price": 3000000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 50,
+      "Effect": 333,
+      "Race": 4
+    },
+    {
+      "ItemType": 4,
+      "Name": "¿À·»Áö ¼­¸ó ÀÓÇÁ Áª",
+      "EName": "Orange Summon Imp Gem",
+      "Price": 3000000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 50,
+      "Effect": 334,
+      "Race": 4
+    },
+    {
+      "ItemType": 5,
+      "Name": "·¹µå ¼­¸ó ÀÓÇÁ Áª",
+      "EName": "Red Summon Imp Gem",
+      "Price": 3000000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 50,
+      "Effect": 335,
+      "Race": 4
+    },
+    {
+      "ItemType": 6,
+      "Name": "¿»·Î¿ì ¼­¸ó ÀÓÇÁ Áª",
+      "EName": "Yellow Summon Imp Gem",
+      "Price": 3000000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 50,
+      "Effect": 336,
+      "Race": 4
+    },
+    {
+      "ItemType": 7,
+      "Name": "È­ÀÌÆ® ¼­¸ó ÀÓÇÁ Áª",
+      "EName": "White Summon Imp Gem",
+      "Price": 3000000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 50,
+      "Effect": 337,
+      "Race": 4
+    },
+    {
+      "ItemType": 8,
+      "Name": "ºê¶ó¿î ¼­¸ó ÀÓÇÁ Áª",
+      "EName": "Brown Summon Imp Gem",
+      "Price": 3000000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 50,
+      "Effect": 338,
+      "Race": 4
+    },
+    {
+      "ItemType": 9,
+      "Name": "¶óÀÏ¶ô ¼­¸ó ÀÓÇÁ Áª",
+      "EName": "Lilac Summon Imp Gem",
+      "Price": 3000000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 50,
+      "Effect": 339,
+      "Race": 4
+    },
+    {
+      "ItemType": 10,
+      "Name": "ºí·¢ ¼­¸ó ÀÓÇÁ Áª",
+      "EName": "Black Summon Imp Gem",
+      "Price": 3000000,
+      "Volume": 2,
+      "Weight": 1,
+      "MaxCharge": 50,
+      "Effect": 340,
+      "Race": 4
+    }
+  ]
+}

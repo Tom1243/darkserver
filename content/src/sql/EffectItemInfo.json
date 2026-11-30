@@ -1,0 +1,159 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "EffectItemInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "ItemLevel",
+    "EffectClass",
+    "TimeSec",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "È®¼º±â 1",
+      "EName": "Megaphone 1",
+      "Price": 800000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "EffectClass": 258,
+      "TimeSec": 600,
+      "Race": 7
+    },
+    {
+      "ItemType": 1,
+      "Name": "È®¼º±â 2",
+      "EName": "Megaphone 2",
+      "Price": 800000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "EffectClass": 258,
+      "TimeSec": 1800,
+      "Race": 7
+    },
+    {
+      "ItemType": 2,
+      "Name": "È®¼º±â 3",
+      "EName": "Megaphone 3",
+      "Price": 800000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "EffectClass": 258,
+      "TimeSec": 3600,
+      "Race": 7
+    },
+    {
+      "ItemType": 3,
+      "Name": "¹ø¿ª±â",
+      "EName": "Translator",
+      "Price": 2000000,
+      "Volume": 5,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "EffectClass": 231,
+      "TimeSec": 600,
+      "Race": 7
+    },
+    {
+      "ItemType": 4,
+      "Name": "ÇÏ±Þ ¸ð·¡½Ã°è",
+      "EName": "L-grade Hourglass",
+      "Price": 1,
+      "Volume": 2,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "EffectClass": 456,
+      "TimeSec": 600,
+      "Race": 7
+    },
+    {
+      "ItemType": 5,
+      "Name": "Áß±Þ ¸ð·¡½Ã°è",
+      "EName": "M-grade Hourglass",
+      "Price": 1,
+      "Volume": 2,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "EffectClass": 456,
+      "TimeSec": 1800,
+      "Race": 7
+    },
+    {
+      "ItemType": 6,
+      "Name": "»ó±Þ ¸ð·¡½Ã°è",
+      "EName": "S-grade Hourglass",
+      "Price": 1,
+      "Volume": 2,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "EffectClass": 456,
+      "TimeSec": 3600,
+      "Race": 7
+    },
+    {
+      "ItemType": 7,
+      "Name": "º£È÷¸ð½º Æ÷½º ½ºÅ©·Ñ",
+      "EName": "Behemoth Force Scroll",
+      "Price": 1,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "EffectClass": 465,
+      "TimeSec": 720,
+      "Race": 7
+    },
+    {
+      "ItemType": 8,
+      "Name": "¼¼ÀÌÇÁ Æ÷½º ½ºÅ©·Ñ",
+      "EName": "Safe Force Scroll",
+      "Price": 1,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "EffectClass": 466,
+      "TimeSec": 720,
+      "Race": 7
+    },
+    {
+      "ItemType": 9,
+      "Name": "Ä«³Ú¸®¾ð Æ÷½º ½ºÅ©·Ñ",
+      "EName": "Carnelian Force Scroll",
+      "Price": 1,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "EffectClass": 467,
+      "TimeSec": 720,
+      "Race": 7
+    }
+  ]
+}

@@ -9,6 +9,12 @@ The Python toolkit is build-time only. It writes legacy `.bin` files into a
 staging directory. The gameserver continues to read its existing binary format
 and does not need Python or JSON support.
 
+The first SQL game-definition authoring foundation is documented in
+[`SQL_GAME_DEFINITION_FOUNDATION.md`](SQL_GAME_DEFINITION_FOUNDATION.md). It
+exports selected keyed definitions from the `DARKEDEN` seed into JSON and
+generates changed-row-only MySQL upserts for review. It never connects to a
+database; persistent player/account tables are excluded from deployment.
+
 ## Layout
 
 - `src/treasure/<resource stem>.json`: authoritative editable table.

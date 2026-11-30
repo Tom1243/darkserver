@@ -1,0 +1,384 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "ItemClass",
+  "primary_key": [
+    "ItemClass"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemClass"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemClass",
+    "Name"
+  ],
+  "rows": [
+    {
+      "ItemClass": 0,
+      "Name": "MOTORCYCLE"
+    },
+    {
+      "ItemClass": 1,
+      "Name": "POTION"
+    },
+    {
+      "ItemClass": 2,
+      "Name": "WATER"
+    },
+    {
+      "ItemClass": 3,
+      "Name": "HOLYWATER"
+    },
+    {
+      "ItemClass": 4,
+      "Name": "MAGAZINE"
+    },
+    {
+      "ItemClass": 5,
+      "Name": "BOMB_MATERIAL"
+    },
+    {
+      "ItemClass": 6,
+      "Name": "ETC"
+    },
+    {
+      "ItemClass": 7,
+      "Name": "KEY"
+    },
+    {
+      "ItemClass": 8,
+      "Name": "RING"
+    },
+    {
+      "ItemClass": 9,
+      "Name": "BRACELET"
+    },
+    {
+      "ItemClass": 10,
+      "Name": "NECKLACE"
+    },
+    {
+      "ItemClass": 11,
+      "Name": "COAT"
+    },
+    {
+      "ItemClass": 12,
+      "Name": "TROUSER"
+    },
+    {
+      "ItemClass": 13,
+      "Name": "SHOES"
+    },
+    {
+      "ItemClass": 14,
+      "Name": "SWORD"
+    },
+    {
+      "ItemClass": 15,
+      "Name": "BLADE"
+    },
+    {
+      "ItemClass": 16,
+      "Name": "SHIELD"
+    },
+    {
+      "ItemClass": 17,
+      "Name": "CROSS"
+    },
+    {
+      "ItemClass": 18,
+      "Name": "GLOVE"
+    },
+    {
+      "ItemClass": 19,
+      "Name": "HELM"
+    },
+    {
+      "ItemClass": 20,
+      "Name": "SG"
+    },
+    {
+      "ItemClass": 21,
+      "Name": "SMG"
+    },
+    {
+      "ItemClass": 22,
+      "Name": "AR"
+    },
+    {
+      "ItemClass": 23,
+      "Name": "SR"
+    },
+    {
+      "ItemClass": 24,
+      "Name": "BOMB"
+    },
+    {
+      "ItemClass": 25,
+      "Name": "MINE"
+    },
+    {
+      "ItemClass": 26,
+      "Name": "BELT"
+    },
+    {
+      "ItemClass": 27,
+      "Name": "LEARNINGITEM"
+    },
+    {
+      "ItemClass": 28,
+      "Name": "MONEY"
+    },
+    {
+      "ItemClass": 29,
+      "Name": "CORPSE"
+    },
+    {
+      "ItemClass": 30,
+      "Name": "VAMPIRE_RING"
+    },
+    {
+      "ItemClass": 31,
+      "Name": "VAMPIRE_BRACELET"
+    },
+    {
+      "ItemClass": 32,
+      "Name": "VAMPIRE_NECKLACE"
+    },
+    {
+      "ItemClass": 33,
+      "Name": "VAMPIRE_COAT"
+    },
+    {
+      "ItemClass": 34,
+      "Name": "SKULL"
+    },
+    {
+      "ItemClass": 35,
+      "Name": "MACE"
+    },
+    {
+      "ItemClass": 36,
+      "Name": "SERUM"
+    },
+    {
+      "ItemClass": 37,
+      "Name": "VAMPIRE_ETC"
+    },
+    {
+      "ItemClass": 38,
+      "Name": "SLAYER_PORTAL_ITEM"
+    },
+    {
+      "ItemClass": 39,
+      "Name": "VAMPIRE_PORTAL_ITEM"
+    },
+    {
+      "ItemClass": 40,
+      "Name": "EVENT_GIFT_BOX"
+    },
+    {
+      "ItemClass": 41,
+      "Name": "EVENT_STAR"
+    },
+    {
+      "ItemClass": 42,
+      "Name": "VAMPIRE_EARRING"
+    },
+    {
+      "ItemClass": 43,
+      "Name": "RELIC"
+    },
+    {
+      "ItemClass": 44,
+      "Name": "VAMPIRE_WEAPON"
+    },
+    {
+      "ItemClass": 45,
+      "Name": "VAMPIRE_AMULET"
+    },
+    {
+      "ItemClass": 46,
+      "Name": "QUEST_ITEM"
+    },
+    {
+      "ItemClass": 47,
+      "Name": "EVENT_TREE"
+    },
+    {
+      "ItemClass": 48,
+      "Name": "EVENT_ETC"
+    },
+    {
+      "ItemClass": 49,
+      "Name": "BLOOD_BIBLE"
+    },
+    {
+      "ItemClass": 50,
+      "Name": "CASTLE_SYMBOL"
+    },
+    {
+      "ItemClass": 51,
+      "Name": "COUPLE_RING"
+    },
+    {
+      "ItemClass": 52,
+      "Name": "VAMPIRE_COUPLE_RING"
+    },
+    {
+      "ItemClass": 53,
+      "Name": "EVENT_ITEM"
+    },
+    {
+      "ItemClass": 54,
+      "Name": "DYE_POTION"
+    },
+    {
+      "ItemClass": 55,
+      "Name": "RESURRECT_ITEM"
+    },
+    {
+      "ItemClass": 56,
+      "Name": "MIXING_ITEM"
+    },
+    {
+      "ItemClass": 57,
+      "Name": "OUSTERS_ARMSBAND"
+    },
+    {
+      "ItemClass": 58,
+      "Name": "OUSTERS_BOOTS"
+    },
+    {
+      "ItemClass": 59,
+      "Name": "OUSTERS_CHAKRAM"
+    },
+    {
+      "ItemClass": 60,
+      "Name": "OUSTERS_CIRCLET"
+    },
+    {
+      "ItemClass": 61,
+      "Name": "OUSTERS_COAT"
+    },
+    {
+      "ItemClass": 62,
+      "Name": "OUSTERS_PENDENT"
+    },
+    {
+      "ItemClass": 63,
+      "Name": "OUSTERS_RING"
+    },
+    {
+      "ItemClass": 64,
+      "Name": "OUSTERS_STONE"
+    },
+    {
+      "ItemClass": 65,
+      "Name": "OUSTERS_WRISTLET"
+    },
+    {
+      "ItemClass": 66,
+      "Name": "LARVA"
+    },
+    {
+      "ItemClass": 67,
+      "Name": "PUPA"
+    },
+    {
+      "ItemClass": 68,
+      "Name": "COMPOS_MEI"
+    },
+    {
+      "ItemClass": 69,
+      "Name": "OUSTERS_SUMMON_ITEM"
+    },
+    {
+      "ItemClass": 70,
+      "Name": "EFFECT_ITEM"
+    },
+    {
+      "ItemClass": 71,
+      "Name": "CODE_SHEET"
+    },
+    {
+      "ItemClass": 72,
+      "Name": "MOON_CARD"
+    },
+    {
+      "ItemClass": 73,
+      "Name": "SWEEPER"
+    },
+    {
+      "ItemClass": 74,
+      "Name": "PET_ITEM"
+    },
+    {
+      "ItemClass": 75,
+      "Name": "PET_FOOD"
+    },
+    {
+      "ItemClass": 76,
+      "Name": "PET_ENCHANT_ITEM"
+    },
+    {
+      "ItemClass": 77,
+      "Name": "LUCKY_BAG"
+    },
+    {
+      "ItemClass": 78,
+      "Name": "SMS_ITEM"
+    },
+    {
+      "ItemClass": 79,
+      "Name": "CORE_ZAP"
+    },
+    {
+      "ItemClass": 80,
+      "Name": "GQUEST_ITEM"
+    },
+    {
+      "ItemClass": 81,
+      "Name": "TRAP_ITEM"
+    },
+    {
+      "ItemClass": 82,
+      "Name": "BLOOD_BIBLE_SIGN"
+    },
+    {
+      "ItemClass": 83,
+      "Name": "WAR_ITEM"
+    },
+    {
+      "ItemClass": 84,
+      "Name": "CARRYING_RECEIVER"
+    },
+    {
+      "ItemClass": 85,
+      "Name": "SHOULDER_ARMOR"
+    },
+    {
+      "ItemClass": 86,
+      "Name": "DERMIS"
+    },
+    {
+      "ItemClass": 87,
+      "Name": "PERSONA"
+    },
+    {
+      "ItemClass": 88,
+      "Name": "FASCIA"
+    },
+    {
+      "ItemClass": 89,
+      "Name": "MITTEN"
+    },
+    {
+      "ItemClass": 90,
+      "Name": "SUB_INVENTORY"
+    }
+  ]
+}

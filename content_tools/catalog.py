@@ -109,18 +109,27 @@ def _rows(sql: str, table: str) -> Iterator[list[str | None]]:
 def make_catalog(sql_path: Path) -> dict:
     raw = sql_path.read_bytes()
     sql = raw.decode("latin1")
+    records = {}
+    for table in set(TREASURE_ITEM_TABLES.values()) | {"OptionInfo"}:
+        columns = _table_columns(sql, table)
+        records[table] = [dict(zip(columns, row)) for row in _rows(sql, table)]
+    return make_catalog_from_records(records, f"{sql_path.name}; sha256={hashlib.sha256(raw).hexdigest()}")
+
+
+def make_catalog_from_records(records: dict[str, list[dict]], provenance: str) -> dict:
+    """Build treasure reference IDs from either seed rows or authored row overlays."""
     item_labels: dict[str, dict[str, str]] = {}
     item_ids: dict[str, list[int]] = {}
     for class_id, table in TREASURE_ITEM_TABLES.items():
-        columns = _table_columns(sql, table)
+        rows = records.get(table, [])
+        columns = list(rows[0]) if rows else []
         if "ItemType" not in columns:
             raise ValueError(f"{table} has no ItemType column")
-        id_index = columns.index("ItemType")
-        label_index = columns.index("EName") if "EName" in columns else columns.index("Name")
+        label_column = "EName" if "EName" in columns else "Name"
         entries: dict[str, str] = {}
-        for row in _rows(sql, table):
-            type_id = int(row[id_index] or "0")
-            label = row[label_index]
+        for row in rows:
+            type_id = int(row.get("ItemType") or "0")
+            label = row.get(label_column)
             if label:
                 entries[str(type_id)] = label
             else:
@@ -128,20 +137,21 @@ def make_catalog(sql_path: Path) -> dict:
         item_ids[str(class_id)] = sorted(int(value) for value in entries)
         item_labels[str(class_id)] = {key: value for key, value in entries.items() if value}
 
-    option_columns = _table_columns(sql, "OptionInfo")
-    option_id_index = option_columns.index("OptionType")
-    option_label_index = option_columns.index("Nickname")
+    option_rows = records.get("OptionInfo", [])
+    option_columns = list(option_rows[0]) if option_rows else []
+    if "OptionType" not in option_columns or "Nickname" not in option_columns:
+        raise ValueError("OptionInfo must include OptionType and Nickname columns")
     options = {}
-    for row in _rows(sql, "OptionInfo"):
-        option_id = int(row[option_id_index] or "0")
-        label = row[option_label_index]
+    for row in option_rows:
+        option_id = int(row.get("OptionType") or "0")
+        label = row.get("Nickname")
         if label:
             options[str(option_id)] = label
         else:
             options.setdefault(str(option_id), "")
     return {
         "catalog_version": 1,
-        "provenance": f"Extracted from {sql_path.name}; sha256={hashlib.sha256(raw).hexdigest()}",
+        "provenance": f"Extracted from {provenance}",
         "item_classes": {str(i): name for i, name in enumerate(CLASS_NAMES)},
         "items_by_class": item_ids,
         "item_labels_by_class": item_labels,

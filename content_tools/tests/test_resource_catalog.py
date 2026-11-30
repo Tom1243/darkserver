@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 import tempfile
+import json
 from pathlib import Path
 
 from content_tools.maps import (decode_client_map, decode_smp, decode_ssi, encode_client_map,
@@ -69,6 +70,18 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         map_entity = self.catalog["entities"]["file:server:data/adam_new_c.smp"]
         self.assertEqual("verified", map_entity["map_model"]["decode_status"])
         self.assertGreater(map_entity["map_model"]["portal_count"], 0)
+
+    def test_catalog_can_overlay_validated_authored_sql_sources(self) -> None:
+        source_dir = Path(self.install_tmp.name) / "authored-sql"
+        source_dir.mkdir()
+        doc = json.loads((ROOT / "content" / "src" / "sql" / "MonsterInfo.json").read_text(encoding="utf-8"))
+        next(row for row in doc["rows"] if row["MType"] == 4)["EName"] = "Authored test name"
+        (source_dir / "MonsterInfo.json").write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+        catalog = build_resource_catalog(ROOT, [self.source_root, self.install_root], source_dir)
+        self.assertEqual("Authored test name", catalog["entities"]["db:MonsterInfo:4"]["data"]["EName"])
+        self.assertEqual("server:content/src/sql/MonsterInfo.json",
+                         catalog["entities"]["db:MonsterInfo:4"]["source"])
+        self.assertIn("authored_sql_sources", catalog["generated_from"])
 
     def test_quest_models_preserve_active_and_dormant_definitions(self) -> None:
         catalog = self.catalog["quest_catalog"]

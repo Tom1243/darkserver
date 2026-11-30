@@ -1,0 +1,58 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "FasciaInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "NextItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "Durability",
+    "Defense",
+    "Protection",
+    "ReqAbility",
+    "ItemLevel",
+    "DefaultOption",
+    "UpgradeCrashPercent",
+    "UpgradeRatio",
+    "NextOptionRatio",
+    "DowngradeRatio",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "NextItemType": 0,
+      "Name": "ÆÈ¸¶ ÆäÀÌ»þ",
+      "EName": "Palma Fascia",
+      "Price": 5000000,
+      "Volume": 5,
+      "Weight": 2,
+      "Ratio": 0,
+      "Durability": 0,
+      "Defense": 5,
+      "Protection": 2,
+      "ReqAbility": "(ADV,1)",
+      "ItemLevel": 0,
+      "DefaultOption": "",
+      "UpgradeCrashPercent": 0,
+      "UpgradeRatio": 0,
+      "NextOptionRatio": 0,
+      "DowngradeRatio": 0,
+      "Race": 4
+    }
+  ]
+}

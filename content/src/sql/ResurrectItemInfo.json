@@ -1,0 +1,52 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "ResurrectItemInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "ItemLevel",
+    "ResurrectType",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "ºÎÈ° ½ºÅ©·Ñ",
+      "EName": "Resurrection Scroll",
+      "Price": 800000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "ResurrectType": 0,
+      "Race": 7
+    },
+    {
+      "ItemType": 1,
+      "Name": "¿¤¸¯¼­ ½ºÅ©·Ñ",
+      "EName": "Elixir Scroll",
+      "Price": 1600000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "ResurrectType": 1,
+      "Race": 7
+    }
+  ]
+}

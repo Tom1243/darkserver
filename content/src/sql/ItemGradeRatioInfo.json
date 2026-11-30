@@ -1,0 +1,82 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "ItemGradeRatioInfo",
+  "primary_key": [
+    "Grade"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "Grade"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "Grade",
+    "Ratio",
+    "GambleRatio",
+    "BeadRatio"
+  ],
+  "rows": [
+    {
+      "Grade": 1,
+      "Ratio": 6000,
+      "GambleRatio": 3000,
+      "BeadRatio": 1000
+    },
+    {
+      "Grade": 2,
+      "Ratio": 13000,
+      "GambleRatio": 14000,
+      "BeadRatio": 5000
+    },
+    {
+      "Grade": 3,
+      "Ratio": 29000,
+      "GambleRatio": 36000,
+      "BeadRatio": 36000
+    },
+    {
+      "Grade": 4,
+      "Ratio": 33000,
+      "GambleRatio": 43000,
+      "BeadRatio": 38500
+    },
+    {
+      "Grade": 5,
+      "Ratio": 11000,
+      "GambleRatio": 3600,
+      "BeadRatio": 13000
+    },
+    {
+      "Grade": 6,
+      "Ratio": 4490,
+      "GambleRatio": 400,
+      "BeadRatio": 6000
+    },
+    {
+      "Grade": 7,
+      "Ratio": 2150,
+      "GambleRatio": 0,
+      "BeadRatio": 500
+    },
+    {
+      "Grade": 8,
+      "Ratio": 1080,
+      "GambleRatio": 0,
+      "BeadRatio": 0
+    },
+    {
+      "Grade": 9,
+      "Ratio": 210,
+      "GambleRatio": 0,
+      "BeadRatio": 0
+    },
+    {
+      "Grade": 10,
+      "Ratio": 70,
+      "GambleRatio": 0,
+      "BeadRatio": 0
+    }
+  ]
+}

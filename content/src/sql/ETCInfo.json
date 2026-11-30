@@ -1,0 +1,46 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "ETCInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "ÅøÅ¶",
+      "EName": "Tool Kit",
+      "Price": 5000,
+      "Volume": 5,
+      "Weight": 5,
+      "Ratio": 0,
+      "Race": 1
+    },
+    {
+      "ItemType": 1,
+      "Name": "1È¸¿ë ¹ø¿ª±â",
+      "EName": "Vampire Translator",
+      "Price": 2000000,
+      "Volume": 5,
+      "Weight": 1,
+      "Ratio": 0,
+      "Race": 1
+    }
+  ]
+}

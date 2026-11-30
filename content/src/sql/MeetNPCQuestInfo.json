@@ -1,0 +1,28 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "MeetNPCQuestInfo",
+  "primary_key": [
+    "QuestID"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "QuestID"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "QuestID",
+    "NPC",
+    "TargetNPCID",
+    "SecondNPCID",
+    "TimeLimitSec",
+    "Race",
+    "MinGrade",
+    "MaxGrade",
+    "RewardClass",
+    "EventQuest",
+    "QuestLevel"
+  ],
+  "rows": []
+}

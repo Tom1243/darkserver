@@ -1,0 +1,196 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "KeyInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "OptionType",
+    "TargetType",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "±æÆ® Å°",
+      "EName": "Gilt Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 0,
+      "TargetType": 1,
+      "Race": 1
+    },
+    {
+      "ItemType": 1,
+      "Name": "°ñµå Å°",
+      "EName": "Gold Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 0,
+      "TargetType": 2,
+      "Race": 1
+    },
+    {
+      "ItemType": 2,
+      "Name": "½ºÄÝÇÇ¿Â Å°",
+      "EName": "Scorpion Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 0,
+      "TargetType": 0,
+      "Race": 1
+    },
+    {
+      "ItemType": 3,
+      "Name": "½ºÆä¼È Å°",
+      "EName": "Special Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 0,
+      "TargetType": 3,
+      "Race": 1
+    },
+    {
+      "ItemType": 4,
+      "Name": "±×¸° ·çºñ¾Æ¶¼ Å°",
+      "EName": "Green Rubiate Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 10,
+      "TargetType": 5,
+      "Race": 1
+    },
+    {
+      "ItemType": 5,
+      "Name": "ºí·ç ·çºñ¾Æ¶¼ Å°",
+      "EName": "Blue Rubiate Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 20,
+      "TargetType": 5,
+      "Race": 1
+    },
+    {
+      "ItemType": 6,
+      "Name": "·¹µå ·çºñ¾Æ¶¼ Å°",
+      "EName": "Red Rubiate Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 5,
+      "TargetType": 5,
+      "Race": 1
+    },
+    {
+      "ItemType": 7,
+      "Name": "¿»·Î¿ì ·çºñ¾Æ¶¼ Å°",
+      "EName": "Yellow Rubiate Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 31,
+      "TargetType": 5,
+      "Race": 1
+    },
+    {
+      "ItemType": 8,
+      "Name": "¿À·»Áö ·çºñ¾Æ¶¼ Å°",
+      "EName": "Orange Rubiate Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 161,
+      "TargetType": 5,
+      "Race": 1
+    },
+    {
+      "ItemType": 9,
+      "Name": "½ºÄ«ÀÌ ·çºñ¾Æ¶¼ Å°",
+      "EName": "Sky Rubiate Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 35,
+      "TargetType": 5,
+      "Race": 1
+    },
+    {
+      "ItemType": 10,
+      "Name": "¶óÀÏ¶ô ·çºñ¾Æ¶¼ Å°",
+      "EName": "Lilac Rubiate Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 174,
+      "TargetType": 5,
+      "Race": 1
+    },
+    {
+      "ItemType": 11,
+      "Name": "ºí·¢ ·çºñ¾Æ¶¼ Å°",
+      "EName": "Black Rubiate Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 50,
+      "TargetType": 5,
+      "Race": 1
+    },
+    {
+      "ItemType": 12,
+      "Name": "B2-¸ó½ºÅÍ Å°",
+      "EName": "B2-Monster Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 0,
+      "TargetType": 6,
+      "Race": 1
+    },
+    {
+      "ItemType": 13,
+      "Name": "D-Åä¸¶È£Å© Å°",
+      "EName": "D-Tomahawk Key",
+      "Price": 0,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "OptionType": 0,
+      "TargetType": 7,
+      "Race": 1
+    }
+  ]
+}

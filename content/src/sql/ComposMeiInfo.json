@@ -1,0 +1,82 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "ComposMeiInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "Effect",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "±×¸° ¸ÞÀÌ",
+      "EName": "Green Mei",
+      "Price": 100,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 70000,
+      "Effect": "(MP,20,2,2)",
+      "Race": 4
+    },
+    {
+      "ItemType": 1,
+      "Name": "ÇÁ·¹½¬ ¸ÞÀÌ",
+      "EName": "Fresh Mei",
+      "Price": 250,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 50000,
+      "Effect": "(MP,40,2,3)",
+      "Race": 4
+    },
+    {
+      "ItemType": 2,
+      "Name": "¾Öµð? ¸ÞÀÌ",
+      "EName": "Adequate Mei",
+      "Price": 1300,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 30000,
+      "Effect": "(MP,100,2,5)",
+      "Race": 4
+    },
+    {
+      "ItemType": 3,
+      "Name": "¾ÚÇÃ ¸ÞÀÌ",
+      "EName": "Ample Mei",
+      "Price": 6000,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 10000,
+      "Effect": "(MP,200,2,7)",
+      "Race": 4
+    },
+    {
+      "ItemType": 4,
+      "Name": "½ºÀ£ ¸ÞÀÌ",
+      "EName": "Swell Mei",
+      "Price": 15000,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 5000,
+      "Effect": "(MP,400,2,9)",
+      "Race": 4
+    }
+  ]
+}

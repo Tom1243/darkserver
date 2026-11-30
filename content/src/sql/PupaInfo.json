@@ -1,0 +1,93 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "PupaInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "Effect",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "±×¸° ÇªÆÄ",
+      "EName": "Green Pupa",
+      "Price": 80,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 70000,
+      "Effect": "(HP,20,2,1)",
+      "Race": 4
+    },
+    {
+      "ItemType": 1,
+      "Name": "ÇÁ·¹½¬ ÇªÆÄ",
+      "EName": "Fresh Pupa",
+      "Price": 200,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 50000,
+      "Effect": "(HP,40,2,2)",
+      "Race": 4
+    },
+    {
+      "ItemType": 2,
+      "Name": "¾Öµð? ÇªÆÄ",
+      "EName": "Adequate Pupa",
+      "Price": 600,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 30000,
+      "Effect": "(HP,100,2,3)",
+      "Race": 4
+    },
+    {
+      "ItemType": 3,
+      "Name": "¾ÚÇÃ ÇªÆÄ",
+      "EName": "Ample Pupa",
+      "Price": 2500,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 10000,
+      "Effect": "(HP,200,2,4)",
+      "Race": 4
+    },
+    {
+      "ItemType": 4,
+      "Name": "½ºÀ£ ÇªÆÄ",
+      "EName": "Swell Pupa",
+      "Price": 8500,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 5000,
+      "Effect": "(HP,400,2,5)",
+      "Race": 4
+    },
+    {
+      "ItemType": 5,
+      "Name": "³ì»ö »çÅÁ",
+      "EName": "Green Candy",
+      "Price": 8500,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 100,
+      "Effect": "(HP,1000,1,1000)(MP,1000,1,1000)",
+      "Race": 4
+    }
+  ]
+}

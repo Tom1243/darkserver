@@ -1,0 +1,79 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "RegenZonePosition",
+  "primary_key": [
+    "ID"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ID"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ID",
+    "ZoneID",
+    "ZoneX",
+    "ZoneY",
+    "Owner"
+  ],
+  "rows": [
+    {
+      "ID": 0,
+      "ZoneID": 72,
+      "ZoneX": 18,
+      "ZoneY": 21,
+      "Owner": 3
+    },
+    {
+      "ID": 1,
+      "ZoneID": 72,
+      "ZoneX": 18,
+      "ZoneY": 235,
+      "Owner": 3
+    },
+    {
+      "ID": 2,
+      "ZoneID": 72,
+      "ZoneX": 110,
+      "ZoneY": 233,
+      "Owner": 3
+    },
+    {
+      "ID": 3,
+      "ZoneID": 72,
+      "ZoneX": 112,
+      "ZoneY": 35,
+      "Owner": 3
+    },
+    {
+      "ID": 4,
+      "ZoneID": 71,
+      "ZoneX": 80,
+      "ZoneY": 131,
+      "Owner": 1
+    },
+    {
+      "ID": 5,
+      "ZoneID": 71,
+      "ZoneX": 14,
+      "ZoneY": 133,
+      "Owner": 3
+    },
+    {
+      "ID": 6,
+      "ZoneID": 73,
+      "ZoneX": 49,
+      "ZoneY": 116,
+      "Owner": 0
+    },
+    {
+      "ID": 7,
+      "ZoneID": 73,
+      "ZoneX": 118,
+      "ZoneY": 129,
+      "Owner": 3
+    }
+  ]
+}

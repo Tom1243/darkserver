@@ -1,0 +1,104 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "SerumInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "SerumEffect",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "Ç÷Ã»",
+      "EName": "Serum",
+      "Price": 2000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "SerumEffect": "(5,10,15)",
+      "Race": 2
+    },
+    {
+      "ItemType": 1,
+      "Name": "³óÃà Ç÷Ã»",
+      "EName": "Enriched Serum",
+      "Price": 4500,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "SerumEffect": "(10,10,15)",
+      "Race": 2
+    },
+    {
+      "ItemType": 2,
+      "Name": "°í³óÃà Ç÷Ã»",
+      "EName": "Highly Enriched Serum",
+      "Price": 11000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "SerumEffect": "(15,10,15)",
+      "Race": 2
+    },
+    {
+      "ItemType": 3,
+      "Name": "ÃÊ°í³óÃà Ç÷Ã»",
+      "EName": "Ultra Enriched Serum",
+      "Price": 24000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "SerumEffect": "(20,10,15)",
+      "Race": 2
+    },
+    {
+      "ItemType": 4,
+      "Name": "»¡°£ »çÅÁ",
+      "EName": "Red Candy",
+      "Price": 30000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "SerumEffect": "(1000,1,1)",
+      "Race": 2
+    },
+    {
+      "ItemType": 5,
+      "Name": "³ë¶õ»ö ¶±±¹",
+      "EName": "Yellow Rice Cake Soup",
+      "Price": 800000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "SerumEffect": "(1000,1,1)",
+      "Race": 2
+    },
+    {
+      "ItemType": 6,
+      "Name": "È°¼ºÈ­ Ç÷Ã»",
+      "EName": "Active Serum",
+      "Price": 57600,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "SerumEffect": "(30,10,15)",
+      "Race": 2
+    }
+  ]
+}

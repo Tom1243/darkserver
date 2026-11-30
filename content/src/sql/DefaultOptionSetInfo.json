@@ -1,0 +1,24 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "DefaultOptionSetInfo",
+  "primary_key": [
+    "Type"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "Type"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "Type",
+    "OptionList"
+  ],
+  "rows": [
+    {
+      "Type": 0,
+      "OptionList": "RES+4"
+    }
+  ]
+}

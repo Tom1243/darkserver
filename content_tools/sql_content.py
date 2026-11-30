@@ -1,0 +1,388 @@
+"""Safe, seed-backed authoring for selected static MySQL definitions.
+
+This module deliberately generates reviewable SQL files; it never connects to
+or mutates a database. Tables are opt-in through the registry and every
+deployable table must have a declared primary key.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Any, Iterator
+
+from .catalog import TREASURE_ITEM_TABLES
+
+
+class SqlContentError(ValueError):
+    pass
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_SCHEMA = ROOT / "content" / "schema" / "sql-content-tables.json"
+DEFAULT_SOURCE = ROOT / "content" / "src" / "sql"
+DEFAULT_SEED = ROOT / "initdb" / "DARKEDEN.sql"
+
+# Only tables whose use as static definitions is supported by runtime reads
+# are deployable in this first foundation. NPC and SkillTreeInfo are retained
+# as source-only because the seed schema has no primary key for them.
+DEPLOYABLE_TABLES = {
+    "MonsterInfo", "ZoneInfo", "ZoneGroupInfo", "RegenZonePosition",
+    "SkillDomainInfo", "ItemClass", "OptionInfo", "ItemGradeRatioInfo",
+    "DefaultOptionSetInfo", "PKZoneInfo", "MasterLairInfo",
+    "MonsterKillQuestInfo", "GatherItemQuestInfo", "MeetNPCQuestInfo",
+} | set(TREASURE_ITEM_TABLES.values())
+SOURCE_ONLY_TABLES = {"NPC", "SkillTreeInfo"}
+
+
+def _split_sql_values(text: str) -> Iterator[list[Any]]:
+    """Read MySQL VALUES tuples, handling quoted commas and multiline text."""
+    i, n = 0, len(text)
+    while i < n:
+        while i < n and (text[i].isspace() or text[i] == ','):
+            i += 1
+        if i >= n or text[i] == ';':
+            return
+        if text[i] != '(':
+            raise SqlContentError(f"expected VALUES tuple at offset {i}")
+        i += 1
+        row: list[Any] = []
+        token: list[str] = []
+        quoted = False
+        was_quoted = False
+        while i < n:
+            ch = text[i]
+            if quoted:
+                if ch == "\\" and i + 1 < n:
+                    i += 1
+                    token.append({"0": "\0", "b": "\b", "n": "\n", "r": "\r", "t": "\t", "Z": "\x1a"}.get(text[i], text[i]))
+                elif ch == "'":
+                    if i + 1 < n and text[i + 1] == "'":
+                        token.append("'")
+                        i += 1
+                    else:
+                        quoted = False
+                else:
+                    token.append(ch)
+            elif ch == "'":
+                if not was_quoted:
+                    if "".join(token).strip():
+                        raise SqlContentError(f"unexpected text before quoted literal at offset {i}")
+                    token = []
+                quoted, was_quoted = True, True
+            elif ch == ',':
+                row.append(_literal("".join(token), was_quoted))
+                token, was_quoted = [], False
+            elif ch == ')':
+                row.append(_literal("".join(token), was_quoted))
+                i += 1
+                yield row
+                while i < n and text[i].isspace():
+                    i += 1
+                if i < n and text[i] == ',':
+                    i += 1
+                    break
+                return
+            elif ch == '(':
+                raise SqlContentError(f"unexpected nested tuple at offset {i}")
+            else:
+                if not (was_quoted and ch.isspace()):
+                    token.append(ch)
+            i += 1
+        else:
+            raise SqlContentError("unterminated VALUES tuple")
+
+
+def _literal(raw: str, was_quoted: bool) -> Any:
+    if was_quoted:
+        return raw
+    raw = raw.strip()
+    if raw.upper() == "NULL":
+        return None
+    if re.fullmatch(r"[-+]?[0-9]+", raw):
+        return int(raw)
+    if re.fullmatch(r"[-+]?(?:[0-9]+\.[0-9]*|[0-9]*\.[0-9]+)(?:[eE][-+]?[0-9]+)?", raw):
+        # Keep decimals as text so JSON round-trips do not change precision.
+        return {"$decimal": raw}
+    raise SqlContentError(f"unsupported SQL literal {raw[:40]!r}")
+
+
+def parse_schema(sql: str, database: str = "DARKEDEN") -> dict[str, Any]:
+    """Extract the full CREATE TABLE inventory, including dormant tables."""
+    tables: dict[str, Any] = {}
+    for match in re.finditer(r"CREATE TABLE `([^`]+)`\s*\((.*?)\)\s*ENGINE=([^;]+);", sql, re.S | re.I):
+        name, body, engine = match.groups()
+        columns = []
+        for line in body.splitlines():
+            col = re.match(r"\s*`([^`]+)`\s+(.+?)(?:,)?\s*$", line)
+            if col and col.group(1).upper() not in {"PRIMARY", "UNIQUE", "KEY", "CONSTRAINT", "INDEX"}:
+                columns.append({"name": col.group(1), "definition": col.group(2).rstrip(",")})
+        primary = re.search(r"PRIMARY KEY\s*\(([^)]+)\)", body, re.I)
+        pks = re.findall(r"`([^`]+)`", primary.group(1)) if primary else []
+        indexes = []
+        for idx in re.finditer(r"(UNIQUE\s+)?KEY `([^`]+)`\s*\(([^)]+)\)", body, re.I):
+            indexes.append({"unique": bool(idx.group(1)), "name": idx.group(2), "columns": re.findall(r"`([^`]+)`", idx.group(3))})
+        tables[name] = {"database": database, "engine": engine.split()[0], "columns": columns,
+                        "primary_key": pks, "indexes": indexes}
+    if not tables:
+        raise SqlContentError("no CREATE TABLE definitions found")
+    return {"format": "darkeden-sql-schema", "version": 1, "database": database, "tables": tables}
+
+
+def parse_seed_rows(sql: str, table: str) -> list[list[Any]]:
+    pattern = re.compile(r"INSERT INTO `" + re.escape(table) + r"`(?:\s*\([^)]*\))?\s*VALUES\s*", re.I)
+    rows: list[list[Any]] = []
+    for match in pattern.finditer(sql):
+        end = sql.find(";", match.end())
+        if end < 0:
+            raise SqlContentError(f"unterminated INSERT for {table}")
+        rows.extend(_split_sql_values(sql[match.end():end]))
+    return rows
+
+
+def load_registry(path: Path = DEFAULT_SCHEMA) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SqlContentError(f"cannot read SQL content registry {path}: {exc}") from exc
+    if value.get("format") != "darkeden-sql-schema" or value.get("version") != 1:
+        raise SqlContentError("unsupported SQL content registry format/version")
+    return value
+
+
+def export_seed(sql_path: Path, schema_path: Path, output: Path,
+                userinfo_sql_path: Path | None = None, overwrite: bool = False) -> tuple[int, int]:
+    raw = sql_path.read_text(encoding="utf-8")
+    schema = parse_schema(raw)
+    schema["seed_sha256"] = hashlib.sha256(sql_path.read_bytes()).hexdigest()
+    if userinfo_sql_path:
+        userinfo_sql = userinfo_sql_path.read_text(encoding="utf-8")
+        userinfo = parse_schema(userinfo_sql, "USERINFO")
+        schema["databases"] = {
+            "DARKEDEN": {"table_count": len(schema["tables"]), "table_names": sorted(schema["tables"])},
+            "USERINFO": {"table_count": len(userinfo["tables"]), "tables": userinfo["tables"]},
+        }
+        schema["userinfo_seed_sha256"] = hashlib.sha256(userinfo_sql_path.read_bytes()).hexdigest()
+        for table in userinfo["tables"].values():
+            table.update({"ownership": "account_or_persistent_data", "deployable": False,
+                          "runtime_loading": "USERINFO account schema; excluded from static definition deployment"})
+    else:
+        schema["databases"] = {"DARKEDEN": {"table_count": len(schema["tables"]),
+                                              "table_names": sorted(schema["tables"])}}
+    runtime = {
+        "MonsterInfo": "startup manager; MonsterInfoManager reads this static table",
+        "NPC": "startup NPCManager reads NPC presentation definitions; no schema PK",
+        "ZoneInfo": "zone/group configuration and per-zone MonsterList at runtime",
+        "ZoneGroupInfo": "startup ZoneGroupManager; ordered zone membership comes from ZoneInfo",
+        "RegenZonePosition": "startup RegenZoneManager",
+        "SkillDomainInfo": "startup SkillDomainInfoManager",
+        "SkillTreeInfo": "legacy table; no PK and no active manager read located",
+        "MonsterKillQuestInfo": "quest managers query definition rows by NPC/QuestID",
+        "GatherItemQuestInfo": "quest definition table; runtime relationship needs further validation",
+        "MeetNPCQuestInfo": "quest definition table; seed has no INSERT and runtime reads are present",
+    }
+    classes = {}
+    for name in schema["tables"]:
+        if name in DEPLOYABLE_TABLES:
+            ownership, deployable = "static_definition", True
+        elif name in SOURCE_ONLY_TABLES:
+            ownership, deployable = "definition_unresolved", False
+        elif name.endswith("Log") or name.endswith("History") or name in {"Player", "Slayer", "Vampire", "Ousters", "GuildMember", "GuildInfo", "ARObject"}:
+            ownership, deployable = "persistent_or_telemetry", False
+        elif name.endswith("Save") or name.startswith("Effect"):
+            ownership, deployable = "persistent_or_runtime_state", False
+        elif name.endswith("_bak") or name.endswith("_copy") or name.endswith("_bak"):
+            ownership, deployable = "legacy_or_dormant_unresolved", False
+        else:
+            ownership, deployable = "unclassified_preserved", False
+        schema["tables"][name].update({"ownership": ownership, "deployable": deployable,
+                                       "runtime_loading": runtime.get(name, "not yet traced")})
+    schema_path.parent.mkdir(parents=True, exist_ok=True)
+    schema_path.write_text(json.dumps(schema, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    output.mkdir(parents=True, exist_ok=True)
+    export_tables = sorted(DEPLOYABLE_TABLES | SOURCE_ONLY_TABLES)
+    collisions = [output / f"{name}.json" for name in export_tables if (output / f"{name}.json").exists()]
+    if collisions and not overwrite:
+        raise SqlContentError(f"refusing to overwrite {len(collisions)} existing source file(s); choose a new --output or pass --overwrite")
+    exported = row_count = 0
+    for table in export_tables:
+        meta = schema["tables"].get(table)
+        if meta is None:
+            continue
+        rows = parse_seed_rows(raw, table)
+        columns = [item["name"] for item in meta["columns"]]
+        if any(len(row) != len(columns) for row in rows):
+            raise SqlContentError(f"{table}: seed row does not match {len(columns)} schema columns")
+        records = [dict(zip(columns, row)) for row in rows]
+        upsert_key = meta["primary_key"] or next((idx["columns"] for idx in meta["indexes"] if idx["unique"]), [])
+        doc = {"format": "darkeden-sql-table", "version": 1, "database": "DARKEDEN",
+               "table": table, "primary_key": meta["primary_key"], "deployable": meta["deployable"],
+               "upsert_key": upsert_key, "seed_sha256": schema["seed_sha256"], "columns": columns, "rows": records}
+        (output / f"{table}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        exported += 1
+        row_count += len(rows)
+    return exported, row_count
+
+
+def _sql_value(value: Any) -> str:
+    if value is None:
+        return "NULL"
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, dict) and set(value) == {"$decimal"}:
+        text = value["$decimal"]
+        if not re.fullmatch(r"[-+]?(?:[0-9]+\.[0-9]*|[0-9]*\.[0-9]+)(?:[eE][-+]?[0-9]+)?", text):
+            raise SqlContentError(f"invalid decimal {text!r}")
+        return text
+    if isinstance(value, str):
+        return "'" + value.replace("\\", "\\\\").replace("\0", "\\0").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t").replace("'", "\\'") + "'"
+    raise SqlContentError(f"unsupported JSON SQL value {value!r}")
+
+
+def _validate_column_value(table: str, column: dict[str, str], value: Any, row_index: int) -> None:
+    name, definition = column["name"], column["definition"]
+    prefix = f"{table} row {row_index} column {name}"
+    if value is None:
+        if "NOT NULL" in definition.upper():
+            raise SqlContentError(f"{prefix}: NULL is not allowed")
+        return
+    kind = definition.split("(", 1)[0].split()[0].lower()
+    if kind in {"tinyint", "smallint", "mediumint", "int", "integer", "bigint", "year", "bit"}:
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise SqlContentError(f"{prefix}: expected an integer")
+        bits = {"tinyint": 8, "smallint": 16, "mediumint": 24, "int": 32,
+                "integer": 32, "bigint": 64, "year": 16, "bit": 64}[kind]
+        unsigned = "UNSIGNED" in definition.upper()
+        minimum, maximum = (0, (1 << bits) - 1) if unsigned else (-(1 << (bits - 1)), (1 << (bits - 1)) - 1)
+        if not minimum <= value <= maximum:
+            raise SqlContentError(f"{prefix}: {value} is outside {kind}{' unsigned' if unsigned else ''} range")
+    elif kind in {"decimal", "numeric", "float", "double", "real"}:
+        if not (isinstance(value, dict) and set(value) == {"$decimal"}) and not isinstance(value, (int, float)):
+            raise SqlContentError(f"{prefix}: expected a number")
+    elif kind in {"char", "varchar", "tinytext", "text", "mediumtext", "longtext", "enum", "set", "date", "datetime", "timestamp", "time"}:
+        if not isinstance(value, str):
+            raise SqlContentError(f"{prefix}: expected text")
+        length = re.match(r"[^()]+\((\d+)\)", definition)
+        if length and kind in {"char", "varchar"} and len(value) > int(length.group(1)):
+            raise SqlContentError(f"{prefix}: text length {len(value)} exceeds {kind}({length.group(1)})")
+    elif kind in {"blob", "tinyblob", "mediumblob", "longblob", "binary", "varbinary"}:
+        raise SqlContentError(f"{prefix}: binary columns are not supported by the JSON source codec")
+
+
+def compile_sources(source: Path, registry_path: Path, output: Path,
+                    baseline_seed: Path = DEFAULT_SEED) -> tuple[int, int]:
+    registry = load_registry(registry_path)
+    schema_tables = registry["tables"]
+    seed_sql = baseline_seed.read_text(encoding="utf-8")
+    baseline_sha256 = hashlib.sha256(baseline_seed.read_bytes()).hexdigest()
+    docs = sorted(source.glob("*.json"))
+    if not docs:
+        raise SqlContentError(f"no SQL table source JSON files in {source}")
+    compiled: list[str] = []
+    row_total = 0
+    deployed_tables = 0
+    for path in docs:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        if doc.get("format") != "darkeden-sql-table" or doc.get("version") != 1:
+            raise SqlContentError(f"{path}: unsupported source format/version")
+        table = doc.get("table")
+        if path.stem != table or table not in schema_tables:
+            raise SqlContentError(f"{path}: table does not match a known schema table")
+        meta = schema_tables[table]
+        pk = meta.get("primary_key", [])
+        upsert_key = pk or next((idx["columns"] for idx in meta.get("indexes", []) if idx["unique"]), [])
+        if doc.get("primary_key") != pk:
+            raise SqlContentError(f"{table}: source primary key does not match the registered schema")
+        if doc.get("upsert_key") != upsert_key:
+            raise SqlContentError(f"{table}: source upsert identity does not match a registered unique key")
+        if doc.get("seed_sha256") != baseline_sha256:
+            raise SqlContentError(f"{table}: source baseline hash differs from {baseline_seed}; re-export/rebase before compiling")
+        can_deploy = table in DEPLOYABLE_TABLES and bool(doc.get("deployable")) and bool(meta.get("deployable"))
+        if can_deploy and not upsert_key:
+            raise SqlContentError(f"{table}: a matching primary or unique key is required for safe incremental updates")
+        columns = [col["name"] for col in meta["columns"]]
+        if doc.get("columns") != columns:
+            raise SqlContentError(f"{table}: source columns do not match registered schema order")
+        seen = set()
+        for index, row in enumerate(doc.get("rows", [])):
+            if not isinstance(row, dict) or set(row) != set(columns):
+                raise SqlContentError(f"{table} row {index}: fields must exactly match schema columns")
+            for column in meta["columns"]:
+                _validate_column_value(table, column, row[column["name"]], index)
+            identity = tuple(row[name] for name in upsert_key)
+            if any(value is None for value in identity):
+                raise SqlContentError(f"{table} row {index}: upsert identity cannot be NULL")
+            if upsert_key and identity in seen:
+                raise SqlContentError(f"{table}: duplicate upsert identity {identity!r}")
+            if upsert_key:
+                seen.add(identity)
+        # Keep source-only structures in the authoring set, but never emit
+        # deployment statements for tables without established safe identities.
+        if not can_deploy:
+            if doc.get("deployable") or meta.get("deployable"):
+                raise SqlContentError(f"{table}: source-only table cannot be marked deployable")
+            continue
+        deployed_tables += 1
+        seed_records = [dict(zip(columns, values)) for values in parse_seed_rows(seed_sql, table)]
+        baseline_by_key = {tuple(row[name] for name in upsert_key): row for row in seed_records}
+        source_by_key = {tuple(row[name] for name in upsert_key): row for row in doc.get("rows", [])}
+        removed = sorted(set(baseline_by_key) - set(source_by_key), key=repr)
+        if removed:
+            raise SqlContentError(f"{table}: {len(removed)} baseline rows were removed; deletions need a separate reviewed migration")
+        changed = [row for row in doc.get("rows", [])
+                   if baseline_by_key.get(tuple(row[name] for name in upsert_key)) != row]
+        # Only new or changed rows become DML. Untouched seed rows remain untouched.
+        for row in changed:
+            values = ", ".join(_sql_value(row[name]) for name in columns)
+            compiled.append(f"INSERT INTO `{table}` ({', '.join(f'`{name}`' for name in columns)}) VALUES ({values})\n"
+                            f"ON DUPLICATE KEY UPDATE " + ", ".join(f"`{name}`=VALUES(`{name}`)" for name in columns if name not in upsert_key) + ";")
+            row_total += 1
+    output.parent.mkdir(parents=True, exist_ok=True)
+    header = ("-- Generated by content_tools sql-compile. Review and back up before deployment.\n"
+              "-- Upserts only allowlisted static definitions; no DELETE, TRUNCATE, or DDL is generated.\n"
+              "SET NAMES utf8;\nSTART TRANSACTION;\n")
+    output.write_text(header + "\n".join(compiled) + "\nCOMMIT;\n", encoding="utf-8")
+    return deployed_tables, row_total
+
+
+def validate_sources(source: Path, registry_path: Path, baseline_seed: Path = DEFAULT_SEED) -> tuple[int, int]:
+    with __import__("tempfile").TemporaryDirectory(prefix="darkeden-sql-validate-") as temp:
+        return compile_sources(source, registry_path, Path(temp) / "content.sql", baseline_seed)
+
+
+def verify_seed_roundtrip(sql_path: Path, source: Path, registry_path: Path) -> tuple[int, int]:
+    """Compare editable records with both seed fixtures and compiled SQL tuples."""
+    registry = load_registry(registry_path)
+    raw = sql_path.read_text(encoding="utf-8")
+    source_docs = {json.loads(path.read_text(encoding="utf-8"))["table"]: json.loads(path.read_text(encoding="utf-8"))
+                   for path in sorted(source.glob("*.json"))}
+    fixture_rows = 0
+    for table, doc in source_docs.items():
+        names = doc["columns"]
+        seed_rows = [dict(zip(names, row)) for row in parse_seed_rows(raw, table)]
+        if seed_rows != doc.get("rows"):
+            raise SqlContentError(f"{table}: editable rows differ semantically from the original SQL seed")
+        fixture_rows += len(seed_rows)
+    with __import__("tempfile").TemporaryDirectory(prefix="darkeden-sql-roundtrip-") as temp:
+        compiled_path = Path(temp) / "compiled.sql"
+        compile_sources(source, registry_path, compiled_path, sql_path)
+        compiled_sql = compiled_path.read_text(encoding="utf-8")
+        compiled_rows = 0
+        for table, doc in source_docs.items():
+            meta = registry["tables"][table]
+            deployable = table in DEPLOYABLE_TABLES and doc.get("deployable") and meta.get("deployable")
+            if not deployable:
+                continue
+            names = doc["columns"]
+            actual = [dict(zip(names, row)) for row in parse_seed_rows(compiled_sql, table)]
+            original = [dict(zip(names, row)) for row in parse_seed_rows(raw, table)]
+            by_key = {tuple(row[name] for name in doc["upsert_key"]): row for row in original}
+            expected = [row for row in doc["rows"] if by_key.get(tuple(row[name] for name in doc["upsert_key"])) != row]
+            if actual != expected:
+                raise SqlContentError(f"{table}: generated incremental SQL differs semantically from source changes")
+            compiled_rows += len(actual)
+    return len(source_docs), fixture_rows + compiled_rows

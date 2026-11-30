@@ -15,11 +15,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-from .catalog import TREASURE_ITEM_TABLES, _rows, _table_columns, make_catalog
+from .catalog import TREASURE_ITEM_TABLES, _rows, _table_columns, make_catalog_from_records
 from .maps import MapFormatError, inspect_map_bytes
 from .quests import parse_quest_documents
 from .treasure import ContentError, decode_binary, encode_binary, load_json
 from .visual import VisualFormatError, inspect_visual_bytes
+from .sql_content import DEFAULT_SCHEMA as SQL_CONTENT_SCHEMA, validate_sources
 
 
 CATALOG_FORMAT = "darkeden-resource-catalog"
@@ -245,7 +246,8 @@ def _add_edge(edges: list[dict[str, str]], source: str, target: str, relation: s
 
 
 def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, Any]],
-                     edges: list[dict[str, str]], unresolved: list[dict[str, str]]) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str]]:
+                     edges: list[dict[str, str]], unresolved: list[dict[str, str]],
+                     authored_records: dict[str, list[dict[str, Any]]] | None = None) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str]]:
     records_by_table: dict[str, list[dict[str, Any]]] = {}
     id_columns = {
         "MonsterInfo": ("MType",), "NPC": ("NPCID", "ZoneID", "Name"), "ZoneInfo": ("ZoneID",),
@@ -263,17 +265,26 @@ def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, 
     for table in _resource_tables(sql):
         columns, rows = _table_records(sql, table)
         records_by_table[table] = rows
+    for table, rows in (authored_records or {}).items():
+        if table not in records_by_table:
+            raise ContentError(f"authored SQL table {table} is missing from the DARKEDEN seed")
+        columns = _table_columns(sql, table)
+        if any(set(row) != set(columns) for row in rows):
+            raise ContentError(f"authored SQL table {table} columns differ from the seed schema")
+        records_by_table[table] = rows
     item_tables = _item_tables_from_records(records_by_table)
     for class_id, table in item_tables.items():
         id_columns[table] = ("ItemType",)
 
     for table in _resource_tables(sql):
-        columns, rows = _table_records(sql, table)
+        columns = _table_columns(sql, table)
+        rows = records_by_table[table]
         primary_key = _primary_key_columns(sql, table)
         keys = primary_key or id_columns.get(table) or ()
         table_id = _table_entity_id(table)
+        row_source = f"server:content/src/sql/{table}.json" if table in (authored_records or {}) else "server:initdb/DARKEDEN.sql"
         entities[table_id] = {
-            "kind": "database_table", "source": "server:initdb/DARKEDEN.sql",
+            "kind": "database_table", "source": row_source,
             "table": table, "categories": _database_categories(table, _category(table, item_tables, columns), len(rows)),
             "columns": columns, "primary_key": list(primary_key),
             "record_key_fields": list(keys),
@@ -290,7 +301,7 @@ def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, 
             used_keys.add(key)
             entity_id = f"db:{table}:{key}"
             entities[entity_id] = {
-                "kind": _category(table, item_tables, columns), "source": "server:initdb/DARKEDEN.sql",
+                "kind": _category(table, item_tables, columns), "source": row_source,
                 "table": table, "table_entity": table_id, "key": key, "data": row,
             }
             quest_model = _database_quest_model(table, row)
@@ -1234,15 +1245,45 @@ def _add_visual_dependencies(entities: dict[str, dict[str, Any]], edges: list[di
             "unresolved_visual_assets": sum(value["visual_model"].get("decode_status") != "verified" for value in visual.values())}
 
 
-def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | None = None) -> dict[str, Any]:
+def _load_authored_sql_rows(source_dir: Path) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
+    try:
+        validate_sources(source_dir, SQL_CONTENT_SCHEMA)
+        docs = [(path, json.loads(path.read_text(encoding="utf-8"))) for path in sorted(source_dir.glob("*.json"))]
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        raise ContentError(f"cannot validate authored SQL sources in {source_dir}: {exc}") from exc
+    records: dict[str, list[dict[str, Any]]] = {}
+    digest = hashlib.sha256()
+    for path, doc in docs:
+        digest.update(path.name.encode("utf-8"))
+        digest.update(path.read_bytes())
+        table = doc["table"]
+        rows = []
+        for source_row in doc["rows"]:
+            row = {}
+            for name in doc["columns"]:
+                value = source_row[name]
+                if isinstance(value, dict) and set(value) == {"$decimal"}:
+                    value = value["$decimal"]
+                elif isinstance(value, int) and not isinstance(value, bool):
+                    value = str(value)
+                row[name] = value
+            rows.append(row)
+        records[table] = rows
+    return records, {"path": source_dir.as_posix(), "sha256": digest.hexdigest(), "tables": len(records)}
+
+
+def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | None = None,
+                           sql_source_dir: Path | None = None) -> dict[str, Any]:
     sql_path = server_root / "initdb" / "DARKEDEN.sql"
     sql_bytes = sql_path.read_bytes()
     sql = sql_bytes.decode("latin1")
-    item_catalog = make_catalog(sql_path)
     entities: dict[str, dict[str, Any]] = {}
     edges: list[dict[str, str]] = []
     unresolved: list[dict[str, str]] = []
-    records, item_tables = _add_db_entities(server_root, sql, entities, edges, unresolved)
+    authored_records, sql_sources = _load_authored_sql_rows(sql_source_dir) if sql_source_dir else ({}, None)
+    records, item_tables = _add_db_entities(server_root, sql, entities, edges, unresolved, authored_records)
+    item_catalog = make_catalog_from_records(records, f"{sql_path.name}; sha256={hashlib.sha256(sql_bytes).hexdigest()}" +
+                                             (f"; authored_sources_sha256={sql_sources['sha256']}" if sql_sources else ""))
     client_roots = [] if client_root is None else [client_root] if isinstance(client_root, Path) else list(client_root)
     files = _add_files(server_root, client_roots, item_tables, item_catalog, entities, edges, unresolved)
     map_counts = _add_map_dependencies(records, entities, edges, unresolved)
@@ -1268,6 +1309,8 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
         "quest_runtime": ["src/server/gameserver/GQuestInfo.cpp", "src/server/gameserver/GQuestElement.cpp",
                           "src/server/gameserver/GQuestExecuteElement.cpp"],
     }
+    if sql_sources:
+        sources["authored_sql_sources"] = sql_sources
     if client_roots:
         client_sources = []
         for index, layout in enumerate((_client_layout(root) for root in client_roots), 1):
@@ -1333,8 +1376,9 @@ def _git_state(root: Path) -> tuple[str | None, bool | None]:
         return None, None
 
 
-def write_resource_catalog(server_root: Path, output: Path, client_root: Path | list[Path] | None = None) -> dict[str, Any]:
-    catalog = build_resource_catalog(server_root, client_root)
+def write_resource_catalog(server_root: Path, output: Path, client_root: Path | list[Path] | None = None,
+                           sql_source_dir: Path | None = None) -> dict[str, Any]:
+    catalog = build_resource_catalog(server_root, client_root, sql_source_dir)
     output.parent.mkdir(parents=True, exist_ok=True)
     # The generated graph can contain tens of thousands of relationships. Keep
     # the checked-in artifact deterministic and small enough for GitHub's blob

@@ -1,0 +1,82 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "LarvaInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "Effect",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "±×¸° ¶ó¹Ù",
+      "EName": "Green Larva",
+      "Price": 80,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 70000,
+      "Effect": "",
+      "Race": 4
+    },
+    {
+      "ItemType": 1,
+      "Name": "ÇÁ·¹½¬ ¶ó¹Ù",
+      "EName": "Fresh Larva",
+      "Price": 200,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 50000,
+      "Effect": "",
+      "Race": 4
+    },
+    {
+      "ItemType": 2,
+      "Name": "¾Öµð? ¶ó¹Ù",
+      "EName": "Adequate Larva",
+      "Price": 400,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 30000,
+      "Effect": "",
+      "Race": 4
+    },
+    {
+      "ItemType": 3,
+      "Name": "¾ÚÇÃ ¶ó¹Ù",
+      "EName": "Ample Larva",
+      "Price": 1800,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 10000,
+      "Effect": "",
+      "Race": 4
+    },
+    {
+      "ItemType": 4,
+      "Name": "½ºÀ£ ¶ó¹Ù",
+      "EName": "Swell Larva",
+      "Price": 4500,
+      "Volume": 1,
+      "Weight": 2,
+      "Ratio": 5000,
+      "Effect": "",
+      "Race": 4
+    }
+  ]
+}
