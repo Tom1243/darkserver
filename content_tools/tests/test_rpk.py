@@ -17,16 +17,25 @@ class RpkExtractionTests(unittest.TestCase):
 
             def fake_run(command, **kwargs):
                 output_dir = Path(command[-1])
-                (output_dir / "Weapon.inf").write_bytes(b"loose member")
+                member = output_dir / "Weapon.inf"
+                if "-o+" in command or not member.exists():
+                    member.write_bytes(b"loose member")
                 return SimpleNamespace(returncode=0, stdout="ok", stderr="")
 
             with patch("content_tools.rpk.subprocess.run", side_effect=fake_run) as run:
                 result = extract_rpk(archive, "UnRAR.exe", "darkeden")
             self.assertEqual(archive.with_suffix(""), result["output_dir"])
             self.assertEqual(1, result["files"])
+            self.assertEqual(1, result["new_files"])
             self.assertEqual(len(b"loose member"), result["bytes"])
             self.assertIn("-pdarkeden", run.call_args.args[0])
+            self.assertIn("-o-", run.call_args.args[0])
             self.assertTrue(run.call_args.kwargs["capture_output"])
+
+            with patch("content_tools.rpk.subprocess.run", side_effect=fake_run) as overwrite_run:
+                second = extract_rpk(archive, "UnRAR.exe", "darkeden", overwrite=True)
+            self.assertIn("-o+", overwrite_run.call_args.args[0])
+            self.assertEqual(0, second["new_files"])
 
     def test_extraction_rejects_non_rpk_and_reports_tool_failure_without_command(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

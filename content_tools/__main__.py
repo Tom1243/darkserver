@@ -180,7 +180,9 @@ def extract_rpk_cmd(args: argparse.Namespace) -> int:
                              Path(args.output_dir) if args.output_dir else None)
     except (OSError, RpkExtractionError) as exc:
         raise ContentError(f"RPK extraction failed: {exc}") from exc
-    print(f"Extracted {result['files']:,} files ({result['bytes']:,} bytes) from {result['archive']} to {result['output_dir']}")
+    print(f"Loose files available: {result['files']:,} ({result['bytes']:,} bytes); "
+          f"new this run: {result['new_files']:,} ({result['new_bytes']:,} bytes)")
+    print(f"Source: {result['archive']}\nDirectory: {result['output_dir']}")
     print("The extracted same-stem directory can now be scanned by resource-catalog.")
     return 0
 
@@ -311,6 +313,7 @@ def main() -> int:
     p.add_argument("--password-env", default="DARKEDEN_RPK_PASSWORD",
                    help="environment variable containing the password (default: DARKEDEN_RPK_PASSWORD)")
     p.add_argument("--output-dir", help="output directory (default: archive path with .rpk suffix removed)")
+    p.add_argument("--overwrite", action="store_true", help="replace same-named files already in the loose directory")
     p.set_defaults(run=extract_rpk_cmd)
     p = sub.add_parser("verify-client-maps", help="verify installed client MAP files round-trip byte-for-byte")
     p.add_argument("--client-root", required=True, help="installed client root or its Data directory")

@@ -16,7 +16,8 @@ class RpkExtractionError(ValueError):
     """An RPK archive could not be safely extracted with the configured tool."""
 
 
-def extract_rpk(archive: Path, unrar: str, password: str, output_dir: Path | None = None) -> dict[str, Any]:
+def extract_rpk(archive: Path, unrar: str, password: str, output_dir: Path | None = None,
+                *, overwrite: bool = False) -> dict[str, Any]:
     archive = Path(archive)
     if archive.suffix.casefold() != ".rpk":
         raise RpkExtractionError(f"expected an .rpk archive, got {archive.name}")
@@ -29,10 +30,11 @@ def extract_rpk(archive: Path, unrar: str, password: str, output_dir: Path | Non
     # sibling directory. Use the same location by default.
     target = Path(output_dir) if output_dir is not None else archive.with_suffix("")
     target.mkdir(parents=True, exist_ok=True)
+    before = {path.relative_to(target) for path in target.rglob("*") if path.is_file()}
     output_arg = str(target.resolve())
     if not output_arg.endswith(("/", "\\")):
         output_arg += os.sep
-    command = [unrar, "x", "-y", "-o+", f"-p{password}" if password else "-p-",
+    command = [unrar, "x", "-y", "-o+" if overwrite else "-o-", f"-p{password}" if password else "-p-",
                str(archive.resolve()), output_arg]
     try:
         result = subprocess.run(command, capture_output=True, text=True, check=False)
@@ -46,5 +48,7 @@ def extract_rpk(archive: Path, unrar: str, password: str, output_dir: Path | Non
         raise RpkExtractionError(f"could not extract {archive.name}: {detail}")
 
     extracted = sorted(path for path in target.rglob("*") if path.is_file())
+    added = [path for path in extracted if path.relative_to(target) not in before]
     return {"archive": archive, "output_dir": target, "files": len(extracted),
-            "bytes": sum(path.stat().st_size for path in extracted)}
+            "bytes": sum(path.stat().st_size for path in extracted),
+            "new_files": len(added), "new_bytes": sum(path.stat().st_size for path in added)}
