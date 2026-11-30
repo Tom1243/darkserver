@@ -213,20 +213,22 @@ def sql_export_seed_cmd(args: argparse.Namespace) -> int:
 
 def sql_validate_cmd(args: argparse.Namespace) -> int:
     try:
-        tables, rows = validate_sources(Path(args.source), Path(args.schema), Path(args.seed))
+        tables, rows = validate_sources(Path(args.source), Path(args.schema), Path(args.seed),
+                                        allow_deletions=args.allow_deletions)
     except (OSError, json.JSONDecodeError, SqlContentError) as exc:
         raise ContentError(f"SQL source validation failed: {exc}") from exc
-    print(f"PASS: {tables} table sources validated; {rows:,} changed rows qualify for safe incremental deployment.")
+    print(f"PASS: {tables} table sources validated; {rows:,} DML row operations qualify for deployment.")
     return 0
 
 
 def sql_compile_cmd(args: argparse.Namespace) -> int:
     try:
-        tables, rows = compile_sources(Path(args.source), Path(args.schema), Path(args.output), Path(args.seed))
+        tables, rows = compile_sources(Path(args.source), Path(args.schema), Path(args.output),
+                                       Path(args.seed), allow_deletions=args.allow_deletions)
     except (OSError, json.JSONDecodeError, SqlContentError) as exc:
         raise ContentError(f"SQL content compilation failed: {exc}") from exc
-    print(f"Compiled changes from {tables} tables / {rows:,} rows to reviewable SQL: {args.output}")
-    print("Generated output contains allowlisted upserts only; it does not connect to MySQL.")
+    print(f"Compiled changes from {tables} tables / {rows:,} DML row operations to reviewable SQL: {args.output}")
+    print("Generated output contains allowlisted static-definition DML only; it does not connect to MySQL.")
     return 0
 
 
@@ -374,12 +376,16 @@ def main() -> int:
     p.add_argument("--source", default=str(DEFAULT_SQL_SOURCE))
     p.add_argument("--schema", default=str(DEFAULT_SQL_SCHEMA))
     p.add_argument("--seed", default=str(DEFAULT_SQL_SEED), help="immutable baseline SQL seed for change detection")
+    p.add_argument("--allow-deletions", action="store_true",
+                   help="validate exact-key deletion directives after review")
     p.set_defaults(run=sql_validate_cmd)
     p = sub.add_parser("sql-compile", help="compile definition JSON to reviewable incremental-upsert SQL (no database connection)")
     p.add_argument("--source", default=str(DEFAULT_SQL_SOURCE))
     p.add_argument("--schema", default=str(DEFAULT_SQL_SCHEMA))
     p.add_argument("--seed", default=str(DEFAULT_SQL_SEED), help="immutable baseline SQL seed for incremental comparison")
     p.add_argument("--output", default=str(ROOT / "build" / "content" / "sql" / "definitions.sql"))
+    p.add_argument("--allow-deletions", action="store_true",
+                   help="include exact-identity deletes for source rows removed from the baseline (review carefully)")
     p.set_defaults(run=sql_compile_cmd)
     p = sub.add_parser("sql-verify-seed", help="verify editable rows against original SQL fixtures and compiled SQL semantics")
     p.add_argument("--sql", default=str(DEFAULT_SQL_SEED))

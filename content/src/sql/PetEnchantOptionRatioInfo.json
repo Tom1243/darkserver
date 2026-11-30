@@ -1,0 +1,413 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "PetEnchantOptionRatioInfo",
+  "primary_key": [
+    "OptionType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "OptionType"
+  ],
+  "seed_sha256": "c54ffa19cf17b059547424ec234fb80eee56cf3b568ed8d548517aa24e964b52",
+  "columns": [
+    "OptionType",
+    "Ratio"
+  ],
+  "rows": [
+    {
+      "OptionType": 1,
+      "Ratio": 1400
+    },
+    {
+      "OptionType": 2,
+      "Ratio": 560
+    },
+    {
+      "OptionType": 3,
+      "Ratio": 36
+    },
+    {
+      "OptionType": 4,
+      "Ratio": 3
+    },
+    {
+      "OptionType": 5,
+      "Ratio": 1
+    },
+    {
+      "OptionType": 6,
+      "Ratio": 1400
+    },
+    {
+      "OptionType": 7,
+      "Ratio": 560
+    },
+    {
+      "OptionType": 8,
+      "Ratio": 36
+    },
+    {
+      "OptionType": 9,
+      "Ratio": 3
+    },
+    {
+      "OptionType": 10,
+      "Ratio": 1
+    },
+    {
+      "OptionType": 11,
+      "Ratio": 1400
+    },
+    {
+      "OptionType": 12,
+      "Ratio": 560
+    },
+    {
+      "OptionType": 13,
+      "Ratio": 36
+    },
+    {
+      "OptionType": 14,
+      "Ratio": 3
+    },
+    {
+      "OptionType": 15,
+      "Ratio": 1
+    },
+    {
+      "OptionType": 16,
+      "Ratio": 3500
+    },
+    {
+      "OptionType": 17,
+      "Ratio": 1250
+    },
+    {
+      "OptionType": 18,
+      "Ratio": 200
+    },
+    {
+      "OptionType": 19,
+      "Ratio": 40
+    },
+    {
+      "OptionType": 20,
+      "Ratio": 10
+    },
+    {
+      "OptionType": 21,
+      "Ratio": 3500
+    },
+    {
+      "OptionType": 22,
+      "Ratio": 1250
+    },
+    {
+      "OptionType": 23,
+      "Ratio": 200
+    },
+    {
+      "OptionType": 24,
+      "Ratio": 40
+    },
+    {
+      "OptionType": 25,
+      "Ratio": 10
+    },
+    {
+      "OptionType": 26,
+      "Ratio": 4000
+    },
+    {
+      "OptionType": 27,
+      "Ratio": 975
+    },
+    {
+      "OptionType": 28,
+      "Ratio": 25
+    },
+    {
+      "OptionType": 29,
+      "Ratio": 4000
+    },
+    {
+      "OptionType": 30,
+      "Ratio": 975
+    },
+    {
+      "OptionType": 31,
+      "Ratio": 25
+    },
+    {
+      "OptionType": 33,
+      "Ratio": 975
+    },
+    {
+      "OptionType": 34,
+      "Ratio": 25
+    },
+    {
+      "OptionType": 35,
+      "Ratio": 4000
+    },
+    {
+      "OptionType": 36,
+      "Ratio": 975
+    },
+    {
+      "OptionType": 37,
+      "Ratio": 25
+    },
+    {
+      "OptionType": 38,
+      "Ratio": 3500
+    },
+    {
+      "OptionType": 39,
+      "Ratio": 1250
+    },
+    {
+      "OptionType": 40,
+      "Ratio": 200
+    },
+    {
+      "OptionType": 41,
+      "Ratio": 40
+    },
+    {
+      "OptionType": 42,
+      "Ratio": 10
+    },
+    {
+      "OptionType": 43,
+      "Ratio": 2800
+    },
+    {
+      "OptionType": 44,
+      "Ratio": 1000
+    },
+    {
+      "OptionType": 45,
+      "Ratio": 160
+    },
+    {
+      "OptionType": 46,
+      "Ratio": 32
+    },
+    {
+      "OptionType": 47,
+      "Ratio": 8
+    },
+    {
+      "OptionType": 48,
+      "Ratio": 1400
+    },
+    {
+      "OptionType": 49,
+      "Ratio": 500
+    },
+    {
+      "OptionType": 50,
+      "Ratio": 80
+    },
+    {
+      "OptionType": 51,
+      "Ratio": 16
+    },
+    {
+      "OptionType": 52,
+      "Ratio": 4
+    },
+    {
+      "OptionType": 53,
+      "Ratio": 1400
+    },
+    {
+      "OptionType": 54,
+      "Ratio": 500
+    },
+    {
+      "OptionType": 55,
+      "Ratio": 80
+    },
+    {
+      "OptionType": 56,
+      "Ratio": 16
+    },
+    {
+      "OptionType": 57,
+      "Ratio": 4
+    },
+    {
+      "OptionType": 58,
+      "Ratio": 2100
+    },
+    {
+      "OptionType": 59,
+      "Ratio": 750
+    },
+    {
+      "OptionType": 60,
+      "Ratio": 120
+    },
+    {
+      "OptionType": 61,
+      "Ratio": 24
+    },
+    {
+      "OptionType": 62,
+      "Ratio": 6
+    },
+    {
+      "OptionType": 63,
+      "Ratio": 3200
+    },
+    {
+      "OptionType": 64,
+      "Ratio": 780
+    },
+    {
+      "OptionType": 65,
+      "Ratio": 20
+    },
+    {
+      "OptionType": 66,
+      "Ratio": 3200
+    },
+    {
+      "OptionType": 67,
+      "Ratio": 780
+    },
+    {
+      "OptionType": 68,
+      "Ratio": 20
+    },
+    {
+      "OptionType": 69,
+      "Ratio": 3200
+    },
+    {
+      "OptionType": 70,
+      "Ratio": 780
+    },
+    {
+      "OptionType": 71,
+      "Ratio": 20
+    },
+    {
+      "OptionType": 72,
+      "Ratio": 3200
+    },
+    {
+      "OptionType": 73,
+      "Ratio": 780
+    },
+    {
+      "OptionType": 74,
+      "Ratio": 20
+    },
+    {
+      "OptionType": 75,
+      "Ratio": 8000
+    },
+    {
+      "OptionType": 76,
+      "Ratio": 1950
+    },
+    {
+      "OptionType": 77,
+      "Ratio": 50
+    },
+    {
+      "OptionType": 78,
+      "Ratio": 6300
+    },
+    {
+      "OptionType": 79,
+      "Ratio": 2250
+    },
+    {
+      "OptionType": 80,
+      "Ratio": 360
+    },
+    {
+      "OptionType": 81,
+      "Ratio": 72
+    },
+    {
+      "OptionType": 82,
+      "Ratio": 18
+    },
+    {
+      "OptionType": 83,
+      "Ratio": 5600
+    },
+    {
+      "OptionType": 84,
+      "Ratio": 2000
+    },
+    {
+      "OptionType": 85,
+      "Ratio": 320
+    },
+    {
+      "OptionType": 86,
+      "Ratio": 64
+    },
+    {
+      "OptionType": 87,
+      "Ratio": 16
+    },
+    {
+      "OptionType": 174,
+      "Ratio": 4000
+    },
+    {
+      "OptionType": 175,
+      "Ratio": 2400
+    },
+    {
+      "OptionType": 176,
+      "Ratio": 585
+    },
+    {
+      "OptionType": 177,
+      "Ratio": 15
+    },
+    {
+      "OptionType": 178,
+      "Ratio": 700
+    },
+    {
+      "OptionType": 179,
+      "Ratio": 250
+    },
+    {
+      "OptionType": 180,
+      "Ratio": 40
+    },
+    {
+      "OptionType": 181,
+      "Ratio": 8
+    },
+    {
+      "OptionType": 182,
+      "Ratio": 2
+    },
+    {
+      "OptionType": 183,
+      "Ratio": 800
+    },
+    {
+      "OptionType": 184,
+      "Ratio": 190
+    },
+    {
+      "OptionType": 185,
+      "Ratio": 10
+    }
+  ],
+  "delete": []
+}

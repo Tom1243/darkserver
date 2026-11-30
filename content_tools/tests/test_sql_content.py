@@ -49,6 +49,10 @@ class SqlContentTests(unittest.TestCase):
         self.assertEqual((tables, rows), (1, 0))
         self.assertNotIn("INSERT INTO", out.read_text(encoding="utf-8"))
 
+    def test_seed_statement_boundary_ignores_semicolons_in_script_text(self):
+        sql = "INSERT INTO `Script` VALUES (1,'owner','hello; there','it\\'s; fine');"
+        self.assertEqual(parse_seed_rows(sql, "Script"), [[1, "owner", "hello; there", "it's; fine"]])
+
     def test_edit_compiles_to_only_keyed_upsert(self):
         edited = json.loads(json.dumps(self.doc))
         edited["rows"][0]["Name"] = "Alpha II"
@@ -64,7 +68,7 @@ class SqlContentTests(unittest.TestCase):
         for forbidden in ("DELETE ", "TRUNCATE", "DROP TABLE", "CREATE TABLE"):
             self.assertNotIn(forbidden, executable.upper())
 
-    def test_duplicate_keys_and_deletions_are_rejected(self):
+    def test_duplicate_keys_and_deletions_require_explicit_opt_in(self):
         duplicate = json.loads(json.dumps(self.doc))
         duplicate["rows"].append(dict(duplicate["rows"][0]))
         self.write_doc("MonsterInfo", duplicate)
@@ -74,8 +78,14 @@ class SqlContentTests(unittest.TestCase):
         deleted = json.loads(json.dumps(self.doc))
         deleted["rows"] = []
         self.write_doc("MonsterInfo", deleted)
-        with self.assertRaisesRegex(SqlContentError, "rows were removed"):
+        with self.assertRaisesRegex(SqlContentError, "marked for deletion"):
             compile_sources(self.source, self.schema_path, self.root / "out.sql", self.seed)
+        self.assertEqual(compile_sources(self.source, self.schema_path,
+                                         self.root / "deletions.sql", self.seed,
+                                         allow_deletions=True), (1, 1))
+        sql = (self.root / "deletions.sql").read_text(encoding="utf-8")
+        self.assertIn("DELETE FROM `MonsterInfo` WHERE `MType`=1;", sql)
+        self.assertIn("Explicit deletion mode", sql)
 
     def test_player_data_cannot_be_deployed(self):
         player_meta = self.schema["tables"]["Player"]
@@ -88,13 +98,25 @@ class SqlContentTests(unittest.TestCase):
         compile_sources(self.source, self.schema_path, out, self.seed)
         self.assertNotIn("INSERT INTO `Player`", out.read_text(encoding="utf-8"))
 
+    def test_explicit_deletion_can_target_non_seed_content(self):
+        edited = json.loads(json.dumps(self.doc))
+        edited["delete"] = [[99]]
+        self.write_doc("MonsterInfo", edited)
+        with self.assertRaisesRegex(SqlContentError, "pass --allow-deletions"):
+            compile_sources(self.source, self.schema_path, self.root / "out.sql", self.seed)
+        out = self.root / "deletions.sql"
+        self.assertEqual(compile_sources(self.source, self.schema_path, out, self.seed,
+                                         allow_deletions=True), (1, 1))
+        self.assertIn("DELETE FROM `MonsterInfo` WHERE `MType`=99;",
+                      out.read_text(encoding="utf-8"))
+
     def test_checked_in_seed_round_trips(self):
         repo = Path(__file__).resolve().parents[2]
         tables, rows = verify_seed_roundtrip(
             repo / "initdb" / "DARKEDEN.sql",
             repo / "content" / "src" / "sql",
             repo / "content" / "schema" / "sql-content-tables.json")
-        self.assertEqual(tables, 71)
+        self.assertEqual(tables, 83)
         self.assertGreater(rows, 3000)
 
 

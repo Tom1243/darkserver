@@ -33,8 +33,12 @@ DEPLOYABLE_TABLES = {
     "SkillDomainInfo", "ItemClass", "OptionInfo", "ItemGradeRatioInfo",
     "DefaultOptionSetInfo", "PKZoneInfo", "MasterLairInfo",
     "MonsterKillQuestInfo", "GatherItemQuestInfo", "MeetNPCQuestInfo",
+    "NPC", "SkillTreeInfo", "SkillBalance", "ItemRewardInfo", "ItemMineInfo",
+    "PetTypeInfo", "PetFoodInfo", "PetEnchantOptionRatioInfo", "Script",
+    "MiniGameQuestInfo", "EventQuestLootingInfo", "EventQuestRewardInfo",
+    "SlayerWeaponRewardInfo", "QuestItemInfo",
 } | set(TREASURE_ITEM_TABLES.values())
-SOURCE_ONLY_TABLES = {"NPC", "SkillTreeInfo"}
+SOURCE_ONLY_TABLES: set[str] = set()
 
 
 def _split_sql_values(text: str) -> Iterator[list[Any]]:
@@ -135,11 +139,34 @@ def parse_seed_rows(sql: str, table: str) -> list[list[Any]]:
     pattern = re.compile(r"INSERT INTO `" + re.escape(table) + r"`(?:\s*\([^)]*\))?\s*VALUES\s*", re.I)
     rows: list[list[Any]] = []
     for match in pattern.finditer(sql):
-        end = sql.find(";", match.end())
+        end = _statement_end(sql, match.end())
         if end < 0:
             raise SqlContentError(f"unterminated INSERT for {table}")
         rows.extend(_split_sql_values(sql[match.end():end]))
     return rows
+
+
+def _statement_end(sql: str, start: int) -> int:
+    """Find the first statement terminator outside a SQL quoted string."""
+    quoted = False
+    i = start
+    while i < len(sql):
+        ch = sql[i]
+        if quoted:
+            if ch == "\\" and i + 1 < len(sql):
+                i += 2
+                continue
+            if ch == "'":
+                if i + 1 < len(sql) and sql[i + 1] == "'":
+                    i += 2
+                    continue
+                quoted = False
+        elif ch == "'":
+            quoted = True
+        elif ch == ";":
+            return i
+        i += 1
+    return -1
 
 
 def load_registry(path: Path = DEFAULT_SCHEMA) -> dict[str, Any]:
@@ -173,19 +200,33 @@ def export_seed(sql_path: Path, schema_path: Path, output: Path,
                                               "table_names": sorted(schema["tables"])}}
     runtime = {
         "MonsterInfo": "startup manager; MonsterInfoManager reads this static table",
-        "NPC": "startup NPCManager reads NPC presentation definitions; no schema PK",
+        "NPC": "loaded by NPCManager when zones load; zone/NPCID is the verified composite identity",
         "ZoneInfo": "zone/group configuration and per-zone MonsterList at runtime",
         "ZoneGroupInfo": "startup ZoneGroupManager; ordered zone membership comes from ZoneInfo",
         "RegenZonePosition": "startup RegenZoneManager",
         "SkillDomainInfo": "startup SkillDomainInfoManager",
-        "SkillTreeInfo": "legacy table; no PK and no active manager read located",
+        "SkillTreeInfo": "legacy table read by SkillParentInfoManager; manager initialization is commented out",
+        "SkillBalance": "startup SkillInfoManager reads skill definitions; unique Type key",
+        "ItemRewardInfo": "quest reward definitions read by simple/event quest managers; RewardID PK",
+        "ItemMineInfo": "startup ItemMineInfoManager reads mine-trade item definitions; ID PK",
+        "PetTypeInfo": "startup PetTypeInfoManager reads pet definitions; PetType PK",
+        "PetFoodInfo": "item-info manager reads pet food definitions; ItemType PK",
+        "PetEnchantOptionRatioInfo": "pet enchantment option ratios; OptionType PK",
+        "Script": "startup ScriptManager reads dynamic NPC dialogue; ScriptID PK",
+        "MiniGameQuestInfo": "per-NPC quest definition read by EventQuestInfoManager; QuestID PK",
+        "EventQuestLootingInfo": "startup EventQuestLootingManager reads event loot rules; ID PK",
+        "EventQuestRewardInfo": "event quest reward definitions read by EventQuestRewardManager; RewardID PK",
+        "SlayerWeaponRewardInfo": "quest reward definitions read by quest reward managers; RewardID PK",
+        "QuestItemInfo": "startup item-info manager reads quest item definitions; ItemType PK",
         "MonsterKillQuestInfo": "quest managers query definition rows by NPC/QuestID",
         "GatherItemQuestInfo": "quest definition table; runtime relationship needs further validation",
         "MeetNPCQuestInfo": "quest definition table; seed has no INSERT and runtime reads are present",
     }
     classes = {}
     for name in schema["tables"]:
-        if name in DEPLOYABLE_TABLES:
+        if name == "SkillTreeInfo":
+            ownership, deployable = "dormant_definition", True
+        elif name in DEPLOYABLE_TABLES:
             ownership, deployable = "static_definition", True
         elif name in SOURCE_ONLY_TABLES:
             ownership, deployable = "definition_unresolved", False
@@ -219,7 +260,8 @@ def export_seed(sql_path: Path, schema_path: Path, output: Path,
         upsert_key = meta["primary_key"] or next((idx["columns"] for idx in meta["indexes"] if idx["unique"]), [])
         doc = {"format": "darkeden-sql-table", "version": 1, "database": "DARKEDEN",
                "table": table, "primary_key": meta["primary_key"], "deployable": meta["deployable"],
-               "upsert_key": upsert_key, "seed_sha256": schema["seed_sha256"], "columns": columns, "rows": records}
+               "upsert_key": upsert_key, "seed_sha256": schema["seed_sha256"],
+               "columns": columns, "rows": records, "delete": []}
         (output / f"{table}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         exported += 1
         row_count += len(rows)
@@ -274,7 +316,8 @@ def _validate_column_value(table: str, column: dict[str, str], value: Any, row_i
 
 
 def compile_sources(source: Path, registry_path: Path, output: Path,
-                    baseline_seed: Path = DEFAULT_SEED) -> tuple[int, int]:
+                    baseline_seed: Path = DEFAULT_SEED,
+                    allow_deletions: bool = False) -> tuple[int, int]:
     registry = load_registry(registry_path)
     schema_tables = registry["tables"]
     seed_sql = baseline_seed.read_text(encoding="utf-8")
@@ -304,6 +347,8 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
         can_deploy = table in DEPLOYABLE_TABLES and bool(doc.get("deployable")) and bool(meta.get("deployable"))
         if can_deploy and not upsert_key:
             raise SqlContentError(f"{table}: a matching primary or unique key is required for safe incremental updates")
+        if can_deploy and str(meta.get("engine", "")).lower() != "innodb":
+            raise SqlContentError(f"{table}: transactional deployment requires InnoDB; engine is {meta.get('engine')!r}")
         columns = [col["name"] for col in meta["columns"]]
         if doc.get("columns") != columns:
             raise SqlContentError(f"{table}: source columns do not match registered schema order")
@@ -320,6 +365,26 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
                 raise SqlContentError(f"{table}: duplicate upsert identity {identity!r}")
             if upsert_key:
                 seen.add(identity)
+        requested_deletes = doc.get("delete", [])
+        if not isinstance(requested_deletes, list):
+            raise SqlContentError(f"{table}: delete must be a list of exact key arrays")
+        if requested_deletes and not can_deploy:
+            raise SqlContentError(f"{table}: deletion is restricted to allowlisted deployable definitions")
+        delete_identities = []
+        for index, identity in enumerate(requested_deletes):
+            if not isinstance(identity, list) or len(identity) != len(upsert_key):
+                raise SqlContentError(f"{table} delete {index}: expected {len(upsert_key)} key values")
+            for key_column, value in zip(upsert_key, identity):
+                column_meta = next(col for col in meta["columns"] if col["name"] == key_column)
+                _validate_column_value(table, column_meta, value, f"delete {index}")
+            key = tuple(identity)
+            if any(value is None for value in key):
+                raise SqlContentError(f"{table} delete {index}: deletion identity cannot be NULL")
+            if key in seen:
+                raise SqlContentError(f"{table}: identity {key!r} cannot be both present and deleted")
+            if key in delete_identities:
+                raise SqlContentError(f"{table}: duplicate explicit deletion identity {key!r}")
+            delete_identities.append(key)
         # Keep source-only structures in the authoring set, but never emit
         # deployment statements for tables without established safe identities.
         if not can_deploy:
@@ -331,8 +396,9 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
         baseline_by_key = {tuple(row[name] for name in upsert_key): row for row in seed_records}
         source_by_key = {tuple(row[name] for name in upsert_key): row for row in doc.get("rows", [])}
         removed = sorted(set(baseline_by_key) - set(source_by_key), key=repr)
-        if removed:
-            raise SqlContentError(f"{table}: {len(removed)} baseline rows were removed; deletions need a separate reviewed migration")
+        all_deletes = sorted(set(removed) | set(delete_identities), key=repr)
+        if all_deletes and not allow_deletions:
+            raise SqlContentError(f"{table}: {len(all_deletes)} rows are marked for deletion; pass --allow-deletions after review")
         changed = [row for row in doc.get("rows", [])
                    if baseline_by_key.get(tuple(row[name] for name in upsert_key)) != row]
         # Only new or changed rows become DML. Untouched seed rows remain untouched.
@@ -341,17 +407,29 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
             compiled.append(f"INSERT INTO `{table}` ({', '.join(f'`{name}`' for name in columns)}) VALUES ({values})\n"
                             f"ON DUPLICATE KEY UPDATE " + ", ".join(f"`{name}`=VALUES(`{name}`)" for name in columns if name not in upsert_key) + ";")
             row_total += 1
+        # Missing baseline identities are destructive. Generate exact-key
+        # deletes only after an explicit compiler opt-in; table eligibility is
+        # still controlled by the static-definition allowlist above.
+        for identity in all_deletes:
+            predicate = " AND ".join(f"`{name}`={_sql_value(value)}"
+                                     for name, value in zip(upsert_key, identity))
+            compiled.append(f"DELETE FROM `{table}` WHERE {predicate};")
+            row_total += 1
     output.parent.mkdir(parents=True, exist_ok=True)
+    deletion_note = ("-- Explicit deletion mode: exact-key DELETE statements are included.\n"
+                     if allow_deletions else "-- Upserts only; no DELETE, TRUNCATE, or DDL is generated.\n")
     header = ("-- Generated by content_tools sql-compile. Review and back up before deployment.\n"
-              "-- Upserts only allowlisted static definitions; no DELETE, TRUNCATE, or DDL is generated.\n"
-              "SET NAMES utf8;\nSTART TRANSACTION;\n")
+              "-- Only allowlisted static definitions are eligible for DML.\n" + deletion_note
+              + "SET NAMES utf8;\nSTART TRANSACTION;\n")
     output.write_text(header + "\n".join(compiled) + "\nCOMMIT;\n", encoding="utf-8")
     return deployed_tables, row_total
 
 
-def validate_sources(source: Path, registry_path: Path, baseline_seed: Path = DEFAULT_SEED) -> tuple[int, int]:
+def validate_sources(source: Path, registry_path: Path, baseline_seed: Path = DEFAULT_SEED,
+                     allow_deletions: bool = False) -> tuple[int, int]:
     with __import__("tempfile").TemporaryDirectory(prefix="darkeden-sql-validate-") as temp:
-        return compile_sources(source, registry_path, Path(temp) / "content.sql", baseline_seed)
+        return compile_sources(source, registry_path, Path(temp) / "content.sql", baseline_seed,
+                               allow_deletions=allow_deletions)
 
 
 def verify_seed_roundtrip(sql_path: Path, source: Path, registry_path: Path) -> tuple[int, int]:

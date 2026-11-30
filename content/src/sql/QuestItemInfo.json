@@ -1,0 +1,149 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "QuestItemInfo",
+  "primary_key": [
+    "ItemType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ItemType"
+  ],
+  "seed_sha256": "c54ffa19cf17b059547424ec234fb80eee56cf3b568ed8d548517aa24e964b52",
+  "columns": [
+    "ItemType",
+    "Name",
+    "EName",
+    "Price",
+    "Volume",
+    "Weight",
+    "Ratio",
+    "ItemLevel",
+    "BonusRatio",
+    "Race"
+  ],
+  "rows": [
+    {
+      "ItemType": 0,
+      "Name": "¹ÙÅä¸® ºñÁê",
+      "EName": "Bathory Beads",
+      "Price": 400000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "BonusRatio": 0,
+      "Race": 7
+    },
+    {
+      "ItemType": 1,
+      "Name": "¹ÙÅä¸® Ææ´øÆ®",
+      "EName": "Bathory Pendant",
+      "Price": 400000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "BonusRatio": 50,
+      "Race": 7
+    },
+    {
+      "ItemType": 2,
+      "Name": "Å×ÆäÁî ºñÁê",
+      "EName": "Tepez Beads",
+      "Price": 400000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "BonusRatio": 0,
+      "Race": 7
+    },
+    {
+      "ItemType": 3,
+      "Name": "Å×ÆäÁî Ææ´øÆ®",
+      "EName": "Tepez Pendant",
+      "Price": 400000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "BonusRatio": 50,
+      "Race": 7
+    },
+    {
+      "ItemType": 4,
+      "Name": "Áª½ºÅæ",
+      "EName": "Gemstone",
+      "Price": 400000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "BonusRatio": 0,
+      "Race": 7
+    },
+    {
+      "ItemType": 5,
+      "Name": "º¸¸§´Þ Ä«µå",
+      "EName": "The Full Moon Card",
+      "Price": 1,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "BonusRatio": 0,
+      "Race": 7
+    },
+    {
+      "ItemType": 6,
+      "Name": "±×¹Ê´Þ Ä«µå",
+      "EName": "The Old Moon Card",
+      "Price": 1,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "BonusRatio": 0,
+      "Race": 7
+    },
+    {
+      "ItemType": 7,
+      "Name": "»¡°£»ö º¹ÁÖ¸Ó´Ï",
+      "EName": "The Red Lucky Bag",
+      "Price": 4,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "BonusRatio": 0,
+      "Race": 7
+    },
+    {
+      "ItemType": 8,
+      "Name": "Áúµå·¹ ºñÁê",
+      "EName": "Gilles de Rais Beads",
+      "Price": 400000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "BonusRatio": 0,
+      "Race": 7
+    },
+    {
+      "ItemType": 9,
+      "Name": "Áúµå·¹ Ææ´øÆ®",
+      "EName": "Gilles de Rais Pendant",
+      "Price": 400000,
+      "Volume": 1,
+      "Weight": 1,
+      "Ratio": 0,
+      "ItemLevel": 0,
+      "BonusRatio": 50,
+      "Race": 7
+    }
+  ],
+  "delete": []
+}

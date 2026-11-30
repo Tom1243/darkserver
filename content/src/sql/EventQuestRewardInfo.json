@@ -1,0 +1,149 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "EventQuestRewardInfo",
+  "primary_key": [
+    "RewardID"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "RewardID"
+  ],
+  "seed_sha256": "c54ffa19cf17b059547424ec234fb80eee56cf3b568ed8d548517aa24e964b52",
+  "columns": [
+    "RewardID",
+    "Name",
+    "Status",
+    "Grade"
+  ],
+  "rows": [
+    {
+      "RewardID": 11,
+      "Name": "¾Æ»ç´Þ¼îÇÎ »óÇ°±Ç(1¸¸¿ø)",
+      "Status": 1,
+      "Grade": 1
+    },
+    {
+      "RewardID": 12,
+      "Name": "´ÙÅ©¿¡µ§ Ææ´øÆ®",
+      "Status": 1,
+      "Grade": 1
+    },
+    {
+      "RewardID": 13,
+      "Name": "´ÙÅ©¿¡µ§ Æ¼¼ÅÃ÷",
+      "Status": 1,
+      "Grade": 1
+    },
+    {
+      "RewardID": 14,
+      "Name": "´ÙÅ©¿¡µ§ 1°³¿ù ÀÌ¿ë±Ç",
+      "Status": 1,
+      "Grade": 1
+    },
+    {
+      "RewardID": 21,
+      "Name": "ÀÎ¶óÀÎ ½ºÄÉÀÌÆ®",
+      "Status": 1,
+      "Grade": 2
+    },
+    {
+      "RewardID": 22,
+      "Name": "Èú¸®½º Accel 7021",
+      "Status": 1,
+      "Grade": 2
+    },
+    {
+      "RewardID": 23,
+      "Name": "DVD ÇÃ·¹ÀÌ¾î MDVD-9006",
+      "Status": 1,
+      "Grade": 2
+    },
+    {
+      "RewardID": 24,
+      "Name": "5.1Ã¤³Î ½ºÇÇÄ¿",
+      "Status": 1,
+      "Grade": 2
+    },
+    {
+      "RewardID": 25,
+      "Name": "¾Æ»ç´Þ¼îÇÎ »óÇ°±Ç(10¸¸¿ø)",
+      "Status": 1,
+      "Grade": 2
+    },
+    {
+      "RewardID": 31,
+      "Name": "¸íÇ°½Ã°è",
+      "Status": 1,
+      "Grade": 3
+    },
+    {
+      "RewardID": 32,
+      "Name": "MP3P iRIVER 395",
+      "Status": 1,
+      "Grade": 3
+    },
+    {
+      "RewardID": 33,
+      "Name": "Ä·ÄÚ´õ",
+      "Status": 1,
+      "Grade": 3
+    },
+    {
+      "RewardID": 34,
+      "Name": "µðÁöÅÐ Ä«¸Þ¶ó",
+      "Status": 1,
+      "Grade": 3
+    },
+    {
+      "RewardID": 35,
+      "Name": "¾Æ»ç´Þ ¼îÇÎ »óÇ°±Ç(50¸¸¿ø)",
+      "Status": 1,
+      "Grade": 3
+    },
+    {
+      "RewardID": 41,
+      "Name": "È¨½Ã¾îÅÍÀÏÃ¼Çü",
+      "Status": 1,
+      "Grade": 4
+    },
+    {
+      "RewardID": 42,
+      "Name": "³ÃÀå°í",
+      "Status": 1,
+      "Grade": 4
+    },
+    {
+      "RewardID": 43,
+      "Name": "¿ÏÀüÆò¸é TV",
+      "Status": 1,
+      "Grade": 4
+    },
+    {
+      "RewardID": 44,
+      "Name": "TFT-LCD ¸ð´ÏÅÍ",
+      "Status": 1,
+      "Grade": 4
+    },
+    {
+      "RewardID": 45,
+      "Name": "ÄÄÇ»ÅÍ",
+      "Status": 1,
+      "Grade": 4
+    },
+    {
+      "RewardID": 51,
+      "Name": "µðÁöÅÐ TV",
+      "Status": 1,
+      "Grade": 5
+    },
+    {
+      "RewardID": 52,
+      "Name": "´ÙÅ©¿¡µ§1/2 ÀÌ¿ë±Ç(Æò»ý)",
+      "Status": 1,
+      "Grade": 5
+    }
+  ],
+  "delete": []
+}

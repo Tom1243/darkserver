@@ -4827,9 +4827,9 @@
         "ID"
       ],
       "indexes": [],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "startup EventQuestLootingManager reads event loot rules; ID PK"
     },
     "EventQuestRewardInfo": {
       "database": "DARKEDEN",
@@ -4856,9 +4856,9 @@
         "RewardID"
       ],
       "indexes": [],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "event quest reward definitions read by EventQuestRewardManager; RewardID PK"
     },
     "EventQuestRewardRecord": {
       "database": "DARKEDEN",
@@ -7239,9 +7239,9 @@
         "ID"
       ],
       "indexes": [],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "startup ItemMineInfoManager reads mine-trade item definitions; ID PK"
     },
     "ItemRewardInfo": {
       "database": "DARKEDEN",
@@ -7288,9 +7288,9 @@
           ]
         }
       ],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "quest reward definitions read by simple/event quest managers; RewardID PK"
     },
     "ItemTraceLog": {
       "database": "DARKEDEN",
@@ -8716,9 +8716,9 @@
         "QuestID"
       ],
       "indexes": [],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "per-NPC quest definition read by EventQuestInfoManager; QuestID PK"
     },
     "MiniGameScores": {
       "database": "DARKEDEN",
@@ -9805,10 +9805,19 @@
         }
       ],
       "primary_key": [],
-      "indexes": [],
-      "ownership": "definition_unresolved",
-      "deployable": false,
-      "runtime_loading": "startup NPCManager reads NPC presentation definitions; no schema PK"
+      "indexes": [
+        {
+          "unique": true,
+          "name": "NPC_content_u1",
+          "columns": [
+            "ZoneID",
+            "NPCID"
+          ]
+        }
+      ],
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "loaded by NPCManager when zones load; zone/NPCID is the verified composite identity"
     },
     "NecklaceInfo": {
       "database": "DARKEDEN",
@@ -12985,9 +12994,9 @@
         "OptionType"
       ],
       "indexes": [],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "pet enchantment option ratios; OptionType PK"
     },
     "PetExpInfo": {
       "database": "DARKEDEN",
@@ -13069,9 +13078,9 @@
         "ItemType"
       ],
       "indexes": [],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "item-info manager reads pet food definitions; ItemType PK"
     },
     "PetFoodObject": {
       "database": "DARKEDEN",
@@ -13340,9 +13349,9 @@
         "PetType"
       ],
       "indexes": [],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "startup PetTypeInfoManager reads pet definitions; PetType PK"
     },
     "PetTypeInfo_bak": {
       "database": "DARKEDEN",
@@ -13846,9 +13855,9 @@
         "ItemType"
       ],
       "indexes": [],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "startup item-info manager reads quest item definitions; ItemType PK"
     },
     "QuestItemObject": {
       "database": "DARKEDEN",
@@ -15455,9 +15464,9 @@
         "ScriptID"
       ],
       "indexes": [],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "startup ScriptManager reads dynamic NPC dialogue; ScriptID PK"
     },
     "SerumInfo": {
       "database": "DARKEDEN",
@@ -16330,9 +16339,9 @@
           ]
         }
       ],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "startup SkillInfoManager reads skill definitions; unique Type key"
     },
     "SkillDomainInfo": {
       "database": "DARKEDEN",
@@ -16442,10 +16451,19 @@
         }
       ],
       "primary_key": [],
-      "indexes": [],
-      "ownership": "definition_unresolved",
-      "deployable": false,
-      "runtime_loading": "legacy table; no PK and no active manager read located"
+      "indexes": [
+        {
+          "unique": true,
+          "name": "SkillTreeInfo_content_u1",
+          "columns": [
+            "SkillType",
+            "Parent"
+          ]
+        }
+      ],
+      "ownership": "dormant_definition",
+      "deployable": true,
+      "runtime_loading": "legacy table read by SkillParentInfoManager; manager initialization is commented out"
     },
     "SkullInfo": {
       "database": "DARKEDEN",
@@ -17088,9 +17106,9 @@
         "RewardID"
       ],
       "indexes": [],
-      "ownership": "unclassified_preserved",
-      "deployable": false,
-      "runtime_loading": "not yet traced"
+      "ownership": "static_definition",
+      "deployable": true,
+      "runtime_loading": "quest reward definitions read by quest reward managers; RewardID PK"
     },
     "SpecialEvent": {
       "database": "DARKEDEN",
@@ -21518,7 +21536,7 @@
       "runtime_loading": "not yet traced"
     }
   },
-  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "seed_sha256": "c54ffa19cf17b059547424ec234fb80eee56cf3b568ed8d548517aa24e964b52",
   "databases": {
     "DARKEDEN": {
       "table_count": 374,

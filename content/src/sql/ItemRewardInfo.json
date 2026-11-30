@@ -1,0 +1,1583 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "ItemRewardInfo",
+  "primary_key": [
+    "RewardID"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "RewardID"
+  ],
+  "seed_sha256": "c54ffa19cf17b059547424ec234fb80eee56cf3b568ed8d548517aa24e964b52",
+  "columns": [
+    "RewardClass",
+    "NPC",
+    "RewardID",
+    "IClass",
+    "IType",
+    "OptionType",
+    "TimeLimitSec"
+  ],
+  "rows": [
+    {
+      "RewardClass": 2,
+      "NPC": "Å©¸®½º",
+      "RewardID": 1,
+      "IClass": 11,
+      "IType": 4,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 2,
+      "NPC": "Å©¸®½º",
+      "RewardID": 2,
+      "IClass": 12,
+      "IType": 4,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 2,
+      "NPC": "Å©¸®½º",
+      "RewardID": 3,
+      "IClass": 19,
+      "IType": 2,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 2,
+      "NPC": "Å©¸®½º",
+      "RewardID": 4,
+      "IClass": 18,
+      "IType": 2,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 2,
+      "NPC": "Å©¸®½º",
+      "RewardID": 5,
+      "IClass": 13,
+      "IType": 2,
+      "OptionType": "PORES+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 3,
+      "NPC": "Å©¸®½º",
+      "RewardID": 6,
+      "IClass": 8,
+      "IType": 2,
+      "OptionType": "STR+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 3,
+      "NPC": "Å©¸®½º",
+      "RewardID": 7,
+      "IClass": 8,
+      "IType": 2,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 3,
+      "NPC": "Å©¸®½º",
+      "RewardID": 8,
+      "IClass": 8,
+      "IType": 2,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 3,
+      "NPC": "Å©¸®½º",
+      "RewardID": 9,
+      "IClass": 10,
+      "IType": 2,
+      "OptionType": "STR+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 3,
+      "NPC": "Å©¸®½º",
+      "RewardID": 10,
+      "IClass": 10,
+      "IType": 2,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 3,
+      "NPC": "Å©¸®½º",
+      "RewardID": 11,
+      "IClass": 10,
+      "IType": 2,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 3,
+      "NPC": "Å©¸®½º",
+      "RewardID": 12,
+      "IClass": 9,
+      "IType": 2,
+      "OptionType": "STR+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 3,
+      "NPC": "Å©¸®½º",
+      "RewardID": 13,
+      "IClass": 9,
+      "IType": 2,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 3,
+      "NPC": "Å©¸®½º",
+      "RewardID": 14,
+      "IClass": 9,
+      "IType": 2,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 5,
+      "NPC": "Å©¸®½º",
+      "RewardID": 15,
+      "IClass": 11,
+      "IType": 8,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 5,
+      "NPC": "Å©¸®½º",
+      "RewardID": 16,
+      "IClass": 12,
+      "IType": 8,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 5,
+      "NPC": "Å©¸®½º",
+      "RewardID": 17,
+      "IClass": 19,
+      "IType": 4,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 5,
+      "NPC": "Å©¸®½º",
+      "RewardID": 18,
+      "IClass": 18,
+      "IType": 3,
+      "OptionType": "MPSTL+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 5,
+      "NPC": "Å©¸®½º",
+      "RewardID": 19,
+      "IClass": 13,
+      "IType": 3,
+      "OptionType": "PORES+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 6,
+      "NPC": "Å©¸®½º",
+      "RewardID": 20,
+      "IClass": 8,
+      "IType": 3,
+      "OptionType": "STR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 6,
+      "NPC": "Å©¸®½º",
+      "RewardID": 21,
+      "IClass": 8,
+      "IType": 3,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 6,
+      "NPC": "Å©¸®½º",
+      "RewardID": 22,
+      "IClass": 8,
+      "IType": 3,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 6,
+      "NPC": "Å©¸®½º",
+      "RewardID": 23,
+      "IClass": 10,
+      "IType": 3,
+      "OptionType": "STR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 6,
+      "NPC": "Å©¸®½º",
+      "RewardID": 24,
+      "IClass": 10,
+      "IType": 3,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 6,
+      "NPC": "Å©¸®½º",
+      "RewardID": 25,
+      "IClass": 10,
+      "IType": 3,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 6,
+      "NPC": "Å©¸®½º",
+      "RewardID": 26,
+      "IClass": 9,
+      "IType": 3,
+      "OptionType": "STR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 6,
+      "NPC": "Å©¸®½º",
+      "RewardID": 27,
+      "IClass": 9,
+      "IType": 3,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 6,
+      "NPC": "Å©¸®½º",
+      "RewardID": 28,
+      "IClass": 9,
+      "IType": 3,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 8,
+      "NPC": "Å©¸®½º",
+      "RewardID": 29,
+      "IClass": 11,
+      "IType": 8,
+      "OptionType": "HPSTL+1",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 8,
+      "NPC": "Å©¸®½º",
+      "RewardID": 30,
+      "IClass": 12,
+      "IType": 8,
+      "OptionType": "HPSTL+1",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 8,
+      "NPC": "Å©¸®½º",
+      "RewardID": 31,
+      "IClass": 19,
+      "IType": 4,
+      "OptionType": "MP+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 8,
+      "NPC": "Å©¸®½º",
+      "RewardID": 32,
+      "IClass": 18,
+      "IType": 4,
+      "OptionType": "MPSTL+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 8,
+      "NPC": "Å©¸®½º",
+      "RewardID": 33,
+      "IClass": 13,
+      "IType": 4,
+      "OptionType": "ACRES+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 9,
+      "NPC": "Å©¸®½º",
+      "RewardID": 34,
+      "IClass": 8,
+      "IType": 4,
+      "OptionType": "ATTR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 9,
+      "NPC": "Å©¸®½º",
+      "RewardID": 35,
+      "IClass": 10,
+      "IType": 4,
+      "OptionType": "DAM+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 9,
+      "NPC": "Å©¸®½º",
+      "RewardID": 36,
+      "IClass": 9,
+      "IType": 4,
+      "OptionType": "CURES+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 11,
+      "NPC": "Å©¸®½º",
+      "RewardID": 37,
+      "IClass": 11,
+      "IType": 10,
+      "OptionType": "HPSTL+1",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 11,
+      "NPC": "Å©¸®½º",
+      "RewardID": 38,
+      "IClass": 12,
+      "IType": 10,
+      "OptionType": "HPSTL+1",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 11,
+      "NPC": "Å©¸®½º",
+      "RewardID": 39,
+      "IClass": 19,
+      "IType": 5,
+      "OptionType": "MP+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 11,
+      "NPC": "Å©¸®½º",
+      "RewardID": 40,
+      "IClass": 18,
+      "IType": 5,
+      "OptionType": "MPSTL+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 11,
+      "NPC": "Å©¸®½º",
+      "RewardID": 41,
+      "IClass": 13,
+      "IType": 5,
+      "OptionType": "ACRES+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 12,
+      "NPC": "Å©¸®½º",
+      "RewardID": 42,
+      "IClass": 8,
+      "IType": 6,
+      "OptionType": "ATTR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 12,
+      "NPC": "Å©¸®½º",
+      "RewardID": 43,
+      "IClass": 10,
+      "IType": 6,
+      "OptionType": "DAM+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 12,
+      "NPC": "Å©¸®½º",
+      "RewardID": 44,
+      "IClass": 9,
+      "IType": 6,
+      "OptionType": "CURES+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 14,
+      "NPC": "Å©¸®½º",
+      "RewardID": 45,
+      "IClass": 11,
+      "IType": 12,
+      "OptionType": "BLRES+1,HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 14,
+      "NPC": "Å©¸®½º",
+      "RewardID": 46,
+      "IClass": 12,
+      "IType": 12,
+      "OptionType": "BLRES+1,HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 14,
+      "NPC": "Å©¸®½º",
+      "RewardID": 47,
+      "IClass": 19,
+      "IType": 6,
+      "OptionType": "BLRES+3,MPSTL+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 14,
+      "NPC": "Å©¸®½º",
+      "RewardID": 48,
+      "IClass": 18,
+      "IType": 6,
+      "OptionType": "CURES+3,DEF+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 14,
+      "NPC": "Å©¸®½º",
+      "RewardID": 49,
+      "IClass": 13,
+      "IType": 6,
+      "OptionType": "CURES+3,PRO+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 15,
+      "NPC": "Å©¸®½º",
+      "RewardID": 50,
+      "IClass": 8,
+      "IType": 7,
+      "OptionType": "ATTR+2,RES+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 15,
+      "NPC": "Å©¸®½º",
+      "RewardID": 51,
+      "IClass": 10,
+      "IType": 7,
+      "OptionType": "DAM+3,ASPD+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 15,
+      "NPC": "Å©¸®½º",
+      "RewardID": 52,
+      "IClass": 9,
+      "IType": 7,
+      "OptionType": "HP+4,LUCK+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 17,
+      "NPC": "Å©¸®½º",
+      "RewardID": 53,
+      "IClass": 11,
+      "IType": 14,
+      "OptionType": "BLRES+1,HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 17,
+      "NPC": "Å©¸®½º",
+      "RewardID": 54,
+      "IClass": 12,
+      "IType": 14,
+      "OptionType": "BLRES+1,HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 17,
+      "NPC": "Å©¸®½º",
+      "RewardID": 55,
+      "IClass": 19,
+      "IType": 7,
+      "OptionType": "BLRES+3,MPSTL+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 17,
+      "NPC": "Å©¸®½º",
+      "RewardID": 56,
+      "IClass": 18,
+      "IType": 7,
+      "OptionType": "CURES+3,DEF+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 17,
+      "NPC": "Å©¸®½º",
+      "RewardID": 57,
+      "IClass": 13,
+      "IType": 8,
+      "OptionType": "CURES+3,PRO+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 18,
+      "NPC": "Å©¸®½º",
+      "RewardID": 58,
+      "IClass": 8,
+      "IType": 8,
+      "OptionType": "ATTR+2,RES+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 18,
+      "NPC": "Å©¸®½º",
+      "RewardID": 59,
+      "IClass": 10,
+      "IType": 8,
+      "OptionType": "DAM+3,ASPD+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 18,
+      "NPC": "Å©¸®½º",
+      "RewardID": 60,
+      "IClass": 9,
+      "IType": 8,
+      "OptionType": "HP+4,LUCK+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 20,
+      "NPC": "Å©¸®½º",
+      "RewardID": 61,
+      "IClass": 11,
+      "IType": 16,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 20,
+      "NPC": "Å©¸®½º",
+      "RewardID": 62,
+      "IClass": 12,
+      "IType": 16,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 20,
+      "NPC": "Å©¸®½º",
+      "RewardID": 63,
+      "IClass": 19,
+      "IType": 9,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 20,
+      "NPC": "Å©¸®½º",
+      "RewardID": 64,
+      "IClass": 18,
+      "IType": 8,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 20,
+      "NPC": "Å©¸®½º",
+      "RewardID": 65,
+      "IClass": 13,
+      "IType": 7,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 21,
+      "NPC": "Å©¸®½º",
+      "RewardID": 66,
+      "IClass": 8,
+      "IType": 10,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 21,
+      "NPC": "Å©¸®½º",
+      "RewardID": 67,
+      "IClass": 10,
+      "IType": 10,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 21,
+      "NPC": "Å©¸®½º",
+      "RewardID": 68,
+      "IClass": 9,
+      "IType": 10,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 22,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 69,
+      "IClass": 44,
+      "IType": 2,
+      "OptionType": "DAM+1",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 23,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 70,
+      "IClass": 33,
+      "IType": 1,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 24,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 71,
+      "IClass": 30,
+      "IType": 2,
+      "OptionType": "ASPD+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 24,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 72,
+      "IClass": 32,
+      "IType": 2,
+      "OptionType": "DAM+1",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 24,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 73,
+      "IClass": 42,
+      "IType": 2,
+      "OptionType": "ACRES+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 24,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 74,
+      "IClass": 45,
+      "IType": 2,
+      "OptionType": "HPSTL+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 24,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 75,
+      "IClass": 31,
+      "IType": 2,
+      "OptionType": "HP+3",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 25,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 76,
+      "IClass": 44,
+      "IType": 5,
+      "OptionType": "DAM+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 25,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 77,
+      "IClass": 44,
+      "IType": 5,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 26,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 78,
+      "IClass": 33,
+      "IType": 2,
+      "OptionType": "VIS+1",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 27,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 79,
+      "IClass": 30,
+      "IType": 3,
+      "OptionType": "ASPD+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 27,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 80,
+      "IClass": 32,
+      "IType": 3,
+      "OptionType": "DAM+1",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 27,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 81,
+      "IClass": 42,
+      "IType": 3,
+      "OptionType": "ACRES+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 27,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 82,
+      "IClass": 45,
+      "IType": 3,
+      "OptionType": "HPSTL+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 27,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 83,
+      "IClass": 31,
+      "IType": 3,
+      "OptionType": "HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 28,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 84,
+      "IClass": 44,
+      "IType": 7,
+      "OptionType": "DAM+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 28,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 85,
+      "IClass": 44,
+      "IType": 7,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 29,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 86,
+      "IClass": 33,
+      "IType": 4,
+      "OptionType": "ASPD+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 30,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 87,
+      "IClass": 30,
+      "IType": 4,
+      "OptionType": "STR+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 30,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 88,
+      "IClass": 32,
+      "IType": 4,
+      "OptionType": "ASPD+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 30,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 89,
+      "IClass": 42,
+      "IType": 4,
+      "OptionType": "CURES+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 30,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 90,
+      "IClass": 45,
+      "IType": 4,
+      "OptionType": "INT+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 30,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 91,
+      "IClass": 31,
+      "IType": 4,
+      "OptionType": "DEX+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 31,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 92,
+      "IClass": 44,
+      "IType": 10,
+      "OptionType": "DAM+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 31,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 93,
+      "IClass": 44,
+      "IType": 10,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 32,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 94,
+      "IClass": 33,
+      "IType": 6,
+      "OptionType": "ASPD+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 33,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 95,
+      "IClass": 30,
+      "IType": 6,
+      "OptionType": "STR+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 33,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 96,
+      "IClass": 32,
+      "IType": 6,
+      "OptionType": "ASPD+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 33,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 97,
+      "IClass": 42,
+      "IType": 6,
+      "OptionType": "CURES+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 33,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 98,
+      "IClass": 45,
+      "IType": 6,
+      "OptionType": "INT+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 33,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 99,
+      "IClass": 31,
+      "IType": 5,
+      "OptionType": "DEX+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 34,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 100,
+      "IClass": 44,
+      "IType": 12,
+      "OptionType": "DAM+3,ATTR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 35,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 101,
+      "IClass": 33,
+      "IType": 8,
+      "OptionType": "BLRES+2,ASPD+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 36,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 102,
+      "IClass": 30,
+      "IType": 7,
+      "OptionType": "ATTR+2,RES+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 36,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 103,
+      "IClass": 32,
+      "IType": 7,
+      "OptionType": "DAM+3,DEF+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 36,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 104,
+      "IClass": 42,
+      "IType": 7,
+      "OptionType": "LUCK+3,DAM+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 36,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 105,
+      "IClass": 45,
+      "IType": 7,
+      "OptionType": "BLRES+3,CURES+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 36,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 106,
+      "IClass": 31,
+      "IType": 6,
+      "OptionType": "ASPD+4,HP+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 37,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 107,
+      "IClass": 44,
+      "IType": 14,
+      "OptionType": "DAM+3,ATTR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 38,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 108,
+      "IClass": 33,
+      "IType": 10,
+      "OptionType": "BLRES+2,ASPD+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 39,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 109,
+      "IClass": 30,
+      "IType": 8,
+      "OptionType": "ATTR+2,RES+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 39,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 110,
+      "IClass": 32,
+      "IType": 8,
+      "OptionType": "DAM+3,DEF+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 39,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 111,
+      "IClass": 42,
+      "IType": 8,
+      "OptionType": "LUCK+3,DAM+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 39,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 112,
+      "IClass": 45,
+      "IType": 8,
+      "OptionType": "BLRES+3,CURES+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 39,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 113,
+      "IClass": 31,
+      "IType": 7,
+      "OptionType": "ASPD+4,HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 40,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 114,
+      "IClass": 44,
+      "IType": 15,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 41,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 115,
+      "IClass": 33,
+      "IType": 12,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 42,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 116,
+      "IClass": 30,
+      "IType": 10,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 42,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 117,
+      "IClass": 32,
+      "IType": 10,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 42,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 118,
+      "IClass": 42,
+      "IType": 10,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 42,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 119,
+      "IClass": 45,
+      "IType": 10,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 42,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 120,
+      "IClass": 31,
+      "IType": 9,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 70,
+      "NPC": "±×·ç¹ö",
+      "RewardID": 121,
+      "IClass": 74,
+      "IType": 3,
+      "OptionType": "",
+      "TimeLimitSec": 0
+    },
+    {
+      "RewardClass": 71,
+      "NPC": "Ä«ÆÄÆ¼´Ï",
+      "RewardID": 122,
+      "IClass": 74,
+      "IType": 4,
+      "OptionType": "",
+      "TimeLimitSec": 0
+    },
+    {
+      "RewardClass": 72,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 123,
+      "IClass": 74,
+      "IType": 5,
+      "OptionType": "",
+      "TimeLimitSec": 0
+    },
+    {
+      "RewardClass": 89,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 124,
+      "IClass": 61,
+      "IType": 2,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 89,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 125,
+      "IClass": 58,
+      "IType": 2,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 89,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 126,
+      "IClass": 60,
+      "IType": 2,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 89,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 127,
+      "IClass": 57,
+      "IType": 2,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 90,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 128,
+      "IClass": 63,
+      "IType": 2,
+      "OptionType": "STR+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 90,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 129,
+      "IClass": 63,
+      "IType": 2,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 90,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 130,
+      "IClass": 63,
+      "IType": 2,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 90,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 131,
+      "IClass": 62,
+      "IType": 2,
+      "OptionType": "STR+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 90,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 132,
+      "IClass": 62,
+      "IType": 2,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 90,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 133,
+      "IClass": 62,
+      "IType": 2,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 7200
+    },
+    {
+      "RewardClass": 92,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 134,
+      "IClass": 61,
+      "IType": 4,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 92,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 135,
+      "IClass": 58,
+      "IType": 4,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 92,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 136,
+      "IClass": 60,
+      "IType": 4,
+      "OptionType": "HP+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 92,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 137,
+      "IClass": 57,
+      "IType": 3,
+      "OptionType": "ACRES+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 93,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 138,
+      "IClass": 63,
+      "IType": 3,
+      "OptionType": "STR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 93,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 139,
+      "IClass": 63,
+      "IType": 3,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 93,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 140,
+      "IClass": 63,
+      "IType": 3,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 93,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 141,
+      "IClass": 62,
+      "IType": 3,
+      "OptionType": "STR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 93,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 142,
+      "IClass": 62,
+      "IType": 3,
+      "OptionType": "DEX+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 93,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 143,
+      "IClass": 62,
+      "IType": 3,
+      "OptionType": "INT+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 95,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 144,
+      "IClass": 61,
+      "IType": 5,
+      "OptionType": "HPSTL+1",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 95,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 145,
+      "IClass": 58,
+      "IType": 5,
+      "OptionType": "HPSTL+1",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 95,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 146,
+      "IClass": 60,
+      "IType": 5,
+      "OptionType": "MP+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 95,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 147,
+      "IClass": 57,
+      "IType": 6,
+      "OptionType": "MPSTL+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 96,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 148,
+      "IClass": 63,
+      "IType": 4,
+      "OptionType": "ATTR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 96,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 149,
+      "IClass": 62,
+      "IType": 4,
+      "OptionType": "HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 98,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 150,
+      "IClass": 61,
+      "IType": 6,
+      "OptionType": "HPSTL+1",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 98,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 151,
+      "IClass": 58,
+      "IType": 6,
+      "OptionType": "HPSTL+1",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 98,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 152,
+      "IClass": 60,
+      "IType": 6,
+      "OptionType": "MP+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 98,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 153,
+      "IClass": 57,
+      "IType": 6,
+      "OptionType": "MPSTL+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 99,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 154,
+      "IClass": 63,
+      "IType": 6,
+      "OptionType": "ATTR+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 99,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 155,
+      "IClass": 62,
+      "IType": 6,
+      "OptionType": "DAM+2",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 101,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 156,
+      "IClass": 61,
+      "IType": 6,
+      "OptionType": "BLRES+1,HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 101,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 157,
+      "IClass": 58,
+      "IType": 6,
+      "OptionType": "BLRES+1,HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 101,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 158,
+      "IClass": 60,
+      "IType": 6,
+      "OptionType": "BLRES+3,MPSTL+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 101,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 159,
+      "IClass": 57,
+      "IType": 6,
+      "OptionType": "CURES+3,DEF+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 102,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 160,
+      "IClass": 63,
+      "IType": 7,
+      "OptionType": "ATTR+2,RES+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 102,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 161,
+      "IClass": 62,
+      "IType": 7,
+      "OptionType": "DAM+2,ASPD+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 104,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 162,
+      "IClass": 61,
+      "IType": 7,
+      "OptionType": "BLRES+1,HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 104,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 163,
+      "IClass": 58,
+      "IType": 7,
+      "OptionType": "BLRES+1,HP+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 104,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 164,
+      "IClass": 60,
+      "IType": 7,
+      "OptionType": "BLRES+3,MPSTL+3",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 104,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 165,
+      "IClass": 57,
+      "IType": 7,
+      "OptionType": "CURES+3,DEF+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 105,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 166,
+      "IClass": 63,
+      "IType": 7,
+      "OptionType": "ATTR+2,RES+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 105,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 167,
+      "IClass": 62,
+      "IType": 7,
+      "OptionType": "DAM+3,ASPD+4",
+      "TimeLimitSec": 9600
+    },
+    {
+      "RewardClass": 107,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 168,
+      "IClass": 61,
+      "IType": 10,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 107,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 169,
+      "IClass": 58,
+      "IType": 10,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 107,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 170,
+      "IClass": 60,
+      "IType": 12,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 107,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 171,
+      "IClass": 57,
+      "IType": 12,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 108,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 172,
+      "IClass": 63,
+      "IType": 12,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 108,
+      "NPC": "¾Æ¸¶Å¸",
+      "RewardID": 173,
+      "IClass": 62,
+      "IType": 12,
+      "OptionType": "",
+      "TimeLimitSec": 14400
+    }
+  ],
+  "delete": []
+}

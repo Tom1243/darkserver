@@ -10,7 +10,7 @@
   "upsert_key": [
     "ItemType"
   ],
-  "seed_sha256": "61d218de2854f4647f1b0d3fe4ddab02cefc39d4b7eadce79683819b4c622768",
+  "seed_sha256": "c54ffa19cf17b059547424ec234fb80eee56cf3b568ed8d548517aa24e964b52",
   "columns": [
     "ItemType",
     "Name",
@@ -240,5 +240,6 @@
       "ReqAbility": "(LEV,25)",
       "Race": 2
     }
-  ]
+  ],
+  "delete": []
 }

@@ -1,0 +1,2645 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "ItemMineInfo",
+  "primary_key": [
+    "ID"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ID"
+  ],
+  "seed_sha256": "c54ffa19cf17b059547424ec234fb80eee56cf3b568ed8d548517aa24e964b52",
+  "columns": [
+    "ID",
+    "ItemClass",
+    "ItemType",
+    "ItemOption"
+  ],
+  "rows": [
+    {
+      "ID": 0,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 1,
+      "ItemClass": "RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 2,
+      "ItemClass": "RING",
+      "ItemType": 6,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 3,
+      "ItemClass": "RING",
+      "ItemType": 7,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 4,
+      "ItemClass": "RING",
+      "ItemType": 8,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 5,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 4,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 6,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 7,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 6,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 8,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 7,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 9,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 8,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 10,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 4,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 11,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 12,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 6,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 13,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 7,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 14,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 8,
+      "ItemOption": "DAM+4,HPSTL+2"
+    },
+    {
+      "ID": 15,
+      "ItemClass": "SWORD",
+      "ItemType": 0,
+      "ItemOption": "STR+5"
+    },
+    {
+      "ID": 16,
+      "ItemClass": "BLADE",
+      "ItemType": 1,
+      "ItemOption": "RES+5"
+    },
+    {
+      "ID": 17,
+      "ItemClass": "SMG",
+      "ItemType": 4,
+      "ItemOption": "CRI+5"
+    },
+    {
+      "ID": 18,
+      "ItemClass": "AR",
+      "ItemType": 0,
+      "ItemOption": "MP+5"
+    },
+    {
+      "ID": 19,
+      "ItemClass": "CROSS",
+      "ItemType": 0,
+      "ItemOption": "ATTR+3"
+    },
+    {
+      "ID": 20,
+      "ItemClass": "MACE",
+      "ItemType": 2,
+      "ItemOption": "DEX+5"
+    },
+    {
+      "ID": 21,
+      "ItemClass": "COAT",
+      "ItemType": 2,
+      "ItemOption": "ASPD+5"
+    },
+    {
+      "ID": 22,
+      "ItemClass": "TROUSER",
+      "ItemType": 6,
+      "ItemOption": "VIS+5"
+    },
+    {
+      "ID": 23,
+      "ItemClass": "HELM",
+      "ItemType": 3,
+      "ItemOption": "ACRES+3"
+    },
+    {
+      "ID": 24,
+      "ItemClass": "GLOVE",
+      "ItemType": 1,
+      "ItemOption": "DEF+5"
+    },
+    {
+      "ID": 25,
+      "ItemClass": "COAT",
+      "ItemType": 4,
+      "ItemOption": "DUR+5"
+    },
+    {
+      "ID": 26,
+      "ItemClass": "SHOES",
+      "ItemType": 1,
+      "ItemOption": "DAM+4"
+    },
+    {
+      "ID": 27,
+      "ItemClass": "TROUSER",
+      "ItemType": 4,
+      "ItemOption": "CRI+5"
+    },
+    {
+      "ID": 28,
+      "ItemClass": "NECKLACE",
+      "ItemType": 3,
+      "ItemOption": "INT+5"
+    },
+    {
+      "ID": 29,
+      "ItemClass": "BRACELET",
+      "ItemType": 0,
+      "ItemOption": "LUCK+3"
+    },
+    {
+      "ID": 30,
+      "ItemClass": "RING",
+      "ItemType": 0,
+      "ItemOption": "MP+5"
+    },
+    {
+      "ID": 31,
+      "ItemClass": "NECKLACE",
+      "ItemType": 1,
+      "ItemOption": "HP+5"
+    },
+    {
+      "ID": 32,
+      "ItemClass": "BRACELET",
+      "ItemType": 1,
+      "ItemOption": "DAM+5"
+    },
+    {
+      "ID": 33,
+      "ItemClass": "VAMPIRE_WEAPON",
+      "ItemType": 0,
+      "ItemOption": "STR+5"
+    },
+    {
+      "ID": 34,
+      "ItemClass": "VAMPIRE_WEAPON",
+      "ItemType": 3,
+      "ItemOption": "RES+5"
+    },
+    {
+      "ID": 35,
+      "ItemClass": "VAMPIRE_WEAPON",
+      "ItemType": 1,
+      "ItemOption": "HP+5"
+    },
+    {
+      "ID": 36,
+      "ItemClass": "VAMPIRE_WEAPON",
+      "ItemType": 4,
+      "ItemOption": "DEX+5"
+    },
+    {
+      "ID": 37,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 2,
+      "ItemOption": "VIS+5"
+    },
+    {
+      "ID": 38,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 0,
+      "ItemOption": "INT+5"
+    },
+    {
+      "ID": 39,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 4,
+      "ItemOption": "DUR+5"
+    },
+    {
+      "ID": 40,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 4,
+      "ItemOption": "CRI+5"
+    },
+    {
+      "ID": 41,
+      "ItemClass": "VAMPIRE_NECKLACE",
+      "ItemType": 1,
+      "ItemOption": "ASPD+5"
+    },
+    {
+      "ID": 42,
+      "ItemClass": "VAMPIRE_BRACELET",
+      "ItemType": 0,
+      "ItemOption": "RES+5"
+    },
+    {
+      "ID": 43,
+      "ItemClass": "VAMPIRE_EARRING",
+      "ItemType": 2,
+      "ItemOption": "TOHIT+5"
+    },
+    {
+      "ID": 44,
+      "ItemClass": "VAMPIRE_AMULET",
+      "ItemType": 0,
+      "ItemOption": "LUCK+3"
+    },
+    {
+      "ID": 45,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 0,
+      "ItemOption": "STR+5"
+    },
+    {
+      "ID": 46,
+      "ItemClass": "OUSTERS_CHAKRAM",
+      "ItemType": 1,
+      "ItemOption": "DEX+5"
+    },
+    {
+      "ID": 47,
+      "ItemClass": "OUSTERS_WRISTLET",
+      "ItemType": 1,
+      "ItemOption": "DUR+5"
+    },
+    {
+      "ID": 48,
+      "ItemClass": "OUSTERS_WRISTLET",
+      "ItemType": 10,
+      "ItemOption": "VIS+5"
+    },
+    {
+      "ID": 49,
+      "ItemClass": "OUSTERS_WRISTLET",
+      "ItemType": 22,
+      "ItemOption": "ATTR+3"
+    },
+    {
+      "ID": 50,
+      "ItemClass": "OUSTERS_CHAKRAM",
+      "ItemType": 3,
+      "ItemOption": "ASPD+5"
+    },
+    {
+      "ID": 51,
+      "ItemClass": "OUSTERS_COAT",
+      "ItemType": 0,
+      "ItemOption": "CURES+3"
+    },
+    {
+      "ID": 52,
+      "ItemClass": "OUSTERS_COAT",
+      "ItemType": 0,
+      "ItemOption": "MPSTL+5"
+    },
+    {
+      "ID": 53,
+      "ItemClass": "OUSTERS_COAT",
+      "ItemType": 1,
+      "ItemOption": "INT+5"
+    },
+    {
+      "ID": 54,
+      "ItemClass": "OUSTERS_CIRCLET",
+      "ItemType": 1,
+      "ItemOption": "DUR+5"
+    },
+    {
+      "ID": 55,
+      "ItemClass": "OUSTERS_ARMSBAND",
+      "ItemType": 0,
+      "ItemOption": "CRI+5"
+    },
+    {
+      "ID": 56,
+      "ItemClass": "OUSTERS_PENDENT",
+      "ItemType": 1,
+      "ItemOption": "RES+5"
+    },
+    {
+      "ID": 57,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 0,
+      "ItemOption": "LUCK+3"
+    },
+    {
+      "ID": 58,
+      "ItemClass": "OUSTERS_STONE",
+      "ItemType": 0,
+      "ItemOption": "MP+5"
+    },
+    {
+      "ID": 59,
+      "ItemClass": "OUSTERS_STONE",
+      "ItemType": 6,
+      "ItemOption": "DAM+5"
+    },
+    {
+      "ID": 60,
+      "ItemClass": "OUSTERS_STONE",
+      "ItemType": 10,
+      "ItemOption": "HP+5"
+    },
+    {
+      "ID": 61,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 2,
+      "ItemOption": "PORES+3"
+    },
+    {
+      "ID": 62,
+      "ItemClass": "BLADE",
+      "ItemType": 0,
+      "ItemOption": "ATTR+3"
+    },
+    {
+      "ID": 63,
+      "ItemClass": "SWORD",
+      "ItemType": 3,
+      "ItemOption": "STR+5"
+    },
+    {
+      "ID": 64,
+      "ItemClass": "SMG",
+      "ItemType": 4,
+      "ItemOption": "DAM+5"
+    },
+    {
+      "ID": 65,
+      "ItemClass": "AR",
+      "ItemType": 0,
+      "ItemOption": "ASPD+5"
+    },
+    {
+      "ID": 66,
+      "ItemClass": "CROSS",
+      "ItemType": 0,
+      "ItemOption": "INT+5"
+    },
+    {
+      "ID": 67,
+      "ItemClass": "MACE",
+      "ItemType": 2,
+      "ItemOption": "DEX+5"
+    },
+    {
+      "ID": 68,
+      "ItemClass": "COAT",
+      "ItemType": 4,
+      "ItemOption": "VIS+5"
+    },
+    {
+      "ID": 69,
+      "ItemClass": "COAT",
+      "ItemType": 5,
+      "ItemOption": "VIS+5"
+    },
+    {
+      "ID": 70,
+      "ItemClass": "TROUSER",
+      "ItemType": 6,
+      "ItemOption": "STR+5"
+    },
+    {
+      "ID": 71,
+      "ItemClass": "TROUSER",
+      "ItemType": 7,
+      "ItemOption": "STR+5"
+    },
+    {
+      "ID": 72,
+      "ItemClass": "HELM",
+      "ItemType": 3,
+      "ItemOption": "DEX+5"
+    },
+    {
+      "ID": 73,
+      "ItemClass": "GLOVE",
+      "ItemType": 1,
+      "ItemOption": "PORES+3"
+    },
+    {
+      "ID": 74,
+      "ItemClass": "TROUSER",
+      "ItemType": 2,
+      "ItemOption": "DUR+5"
+    },
+    {
+      "ID": 75,
+      "ItemClass": "TROUSER",
+      "ItemType": 3,
+      "ItemOption": "DUR+5"
+    },
+    {
+      "ID": 76,
+      "ItemClass": "SHOES",
+      "ItemType": 2,
+      "ItemOption": "ASPD+5"
+    },
+    {
+      "ID": 77,
+      "ItemClass": "NECKLACE",
+      "ItemType": 2,
+      "ItemOption": "HPSTL+4"
+    },
+    {
+      "ID": 78,
+      "ItemClass": "BRACELET",
+      "ItemType": 1,
+      "ItemOption": "DUR+5"
+    },
+    {
+      "ID": 79,
+      "ItemClass": "RING",
+      "ItemType": 1,
+      "ItemOption": "DEF+5"
+    },
+    {
+      "ID": 80,
+      "ItemClass": "NECKLACE",
+      "ItemType": 1,
+      "ItemOption": "HP+5"
+    },
+    {
+      "ID": 81,
+      "ItemClass": "BRACELET",
+      "ItemType": 1,
+      "ItemOption": "ATTR+3"
+    },
+    {
+      "ID": 82,
+      "ItemClass": "VAMPIRE_WEAPON",
+      "ItemType": 0,
+      "ItemOption": "STR+5"
+    },
+    {
+      "ID": 83,
+      "ItemClass": "VAMPIRE_WEAPON",
+      "ItemType": 3,
+      "ItemOption": "RES+5"
+    },
+    {
+      "ID": 84,
+      "ItemClass": "VAMPIRE_WEAPON",
+      "ItemType": 1,
+      "ItemOption": "HP+5"
+    },
+    {
+      "ID": 85,
+      "ItemClass": "VAMPIRE_WEAPON",
+      "ItemType": 4,
+      "ItemOption": "DEX+5"
+    },
+    {
+      "ID": 86,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 2,
+      "ItemOption": "STR+5"
+    },
+    {
+      "ID": 87,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 3,
+      "ItemOption": "STR+5"
+    },
+    {
+      "ID": 88,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 0,
+      "ItemOption": "MP+5"
+    },
+    {
+      "ID": 89,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 1,
+      "ItemOption": "MP+5"
+    },
+    {
+      "ID": 90,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 4,
+      "ItemOption": "DUR+5"
+    },
+    {
+      "ID": 91,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 5,
+      "ItemOption": "DUR+5"
+    },
+    {
+      "ID": 92,
+      "ItemClass": "VAMPIRE_NECKLACE",
+      "ItemType": 1,
+      "ItemOption": "HPSTL+4"
+    },
+    {
+      "ID": 93,
+      "ItemClass": "VAMPIRE_BRACELET",
+      "ItemType": 0,
+      "ItemOption": "DEF+5"
+    },
+    {
+      "ID": 94,
+      "ItemClass": "VAMPIRE_EARRING",
+      "ItemType": 2,
+      "ItemOption": "ASPD+5"
+    },
+    {
+      "ID": 95,
+      "ItemClass": "VAMPIRE_AMULET",
+      "ItemType": 0,
+      "ItemOption": "ATTR+3"
+    },
+    {
+      "ID": 96,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 0,
+      "ItemOption": "INT+5"
+    },
+    {
+      "ID": 97,
+      "ItemClass": "OUSTERS_CHAKRAM",
+      "ItemType": 1,
+      "ItemOption": "RES+5"
+    },
+    {
+      "ID": 98,
+      "ItemClass": "OUSTERS_WRISTLET",
+      "ItemType": 1,
+      "ItemOption": "DAM+5"
+    },
+    {
+      "ID": 99,
+      "ItemClass": "OUSTERS_WRISTLET",
+      "ItemType": 10,
+      "ItemOption": "VIS+4"
+    },
+    {
+      "ID": 100,
+      "ItemClass": "OUSTERS_WRISTLET",
+      "ItemType": 22,
+      "ItemOption": "MPSTL+4"
+    },
+    {
+      "ID": 101,
+      "ItemClass": "OUSTERS_CHAKRAM",
+      "ItemType": 3,
+      "ItemOption": "TOHIT+5"
+    },
+    {
+      "ID": 102,
+      "ItemClass": "OUSTERS_COAT",
+      "ItemType": 0,
+      "ItemOption": "DAM+4"
+    },
+    {
+      "ID": 103,
+      "ItemClass": "OUSTERS_COAT",
+      "ItemType": 0,
+      "ItemOption": "MPSTL+5"
+    },
+    {
+      "ID": 104,
+      "ItemClass": "OUSTERS_COAT",
+      "ItemType": 1,
+      "ItemOption": "CRI+9"
+    },
+    {
+      "ID": 105,
+      "ItemClass": "OUSTERS_CIRCLET",
+      "ItemType": 1,
+      "ItemOption": "STR+5"
+    },
+    {
+      "ID": 106,
+      "ItemClass": "OUSTERS_ARMSBAND",
+      "ItemType": 0,
+      "ItemOption": "ACRES+3"
+    },
+    {
+      "ID": 107,
+      "ItemClass": "OUSTERS_PENDENT",
+      "ItemType": 1,
+      "ItemOption": "RES+5"
+    },
+    {
+      "ID": 108,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 0,
+      "ItemOption": "ASPD+4"
+    },
+    {
+      "ID": 109,
+      "ItemClass": "OUSTERS_STONE",
+      "ItemType": 1,
+      "ItemOption": "MP+5"
+    },
+    {
+      "ID": 110,
+      "ItemClass": "OUSTERS_STONE",
+      "ItemType": 5,
+      "ItemOption": "BLRES+3"
+    },
+    {
+      "ID": 111,
+      "ItemClass": "OUSTERS_STONE",
+      "ItemType": 10,
+      "ItemOption": "DEF+5"
+    },
+    {
+      "ID": 112,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 2,
+      "ItemOption": "VIS+5"
+    },
+    {
+      "ID": 113,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 114,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 115,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 116,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 117,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "STR+1"
+    },
+    {
+      "ID": 118,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "STR+1"
+    },
+    {
+      "ID": 119,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "STR+1"
+    },
+    {
+      "ID": 120,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "STR+2"
+    },
+    {
+      "ID": 121,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "STR+2"
+    },
+    {
+      "ID": 122,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "STR+3"
+    },
+    {
+      "ID": 123,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 124,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 125,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 126,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 127,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+1"
+    },
+    {
+      "ID": 128,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+1"
+    },
+    {
+      "ID": 129,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+1"
+    },
+    {
+      "ID": 130,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+2"
+    },
+    {
+      "ID": 131,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+2"
+    },
+    {
+      "ID": 132,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+3"
+    },
+    {
+      "ID": 133,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 134,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 135,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 136,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 137,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+1"
+    },
+    {
+      "ID": 138,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+1"
+    },
+    {
+      "ID": 139,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+1"
+    },
+    {
+      "ID": 140,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+2"
+    },
+    {
+      "ID": 141,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+2"
+    },
+    {
+      "ID": 142,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "STR+3"
+    },
+    {
+      "ID": 143,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 144,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 145,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 146,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 147,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "MP+1"
+    },
+    {
+      "ID": 148,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "MP+1"
+    },
+    {
+      "ID": 149,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "MP+1"
+    },
+    {
+      "ID": 150,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "MP+2"
+    },
+    {
+      "ID": 151,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "MP+2"
+    },
+    {
+      "ID": 152,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "MP+3"
+    },
+    {
+      "ID": 153,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 154,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 155,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 156,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 157,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+1"
+    },
+    {
+      "ID": 158,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+1"
+    },
+    {
+      "ID": 159,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+1"
+    },
+    {
+      "ID": 160,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+2"
+    },
+    {
+      "ID": 161,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+2"
+    },
+    {
+      "ID": 162,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+3"
+    },
+    {
+      "ID": 163,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 164,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 165,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 166,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 167,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+1"
+    },
+    {
+      "ID": 168,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+1"
+    },
+    {
+      "ID": 169,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+1"
+    },
+    {
+      "ID": 170,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+2"
+    },
+    {
+      "ID": 171,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+2"
+    },
+    {
+      "ID": 172,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "MP+3"
+    },
+    {
+      "ID": 173,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 174,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 175,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 176,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 177,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEF+1"
+    },
+    {
+      "ID": 178,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEF+1"
+    },
+    {
+      "ID": 179,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEF+1"
+    },
+    {
+      "ID": 180,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEF+2"
+    },
+    {
+      "ID": 181,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEF+2"
+    },
+    {
+      "ID": 182,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEF+3"
+    },
+    {
+      "ID": 183,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 184,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 185,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 186,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 187,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+1"
+    },
+    {
+      "ID": 188,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+1"
+    },
+    {
+      "ID": 189,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+1"
+    },
+    {
+      "ID": 190,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+2"
+    },
+    {
+      "ID": 191,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+2"
+    },
+    {
+      "ID": 192,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+3"
+    },
+    {
+      "ID": 193,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 194,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 195,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 196,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 197,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+1"
+    },
+    {
+      "ID": 198,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+1"
+    },
+    {
+      "ID": 199,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+1"
+    },
+    {
+      "ID": 200,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+2"
+    },
+    {
+      "ID": 201,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+2"
+    },
+    {
+      "ID": 202,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEF+3"
+    },
+    {
+      "ID": 203,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 204,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 205,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 206,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 207,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "ASPD+1"
+    },
+    {
+      "ID": 208,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "ASPD+1"
+    },
+    {
+      "ID": 209,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "ASPD+1"
+    },
+    {
+      "ID": 210,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "ASPD+2"
+    },
+    {
+      "ID": 211,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "ASPD+2"
+    },
+    {
+      "ID": 212,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "ASPD+3"
+    },
+    {
+      "ID": 213,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 214,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 215,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 216,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 217,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+1"
+    },
+    {
+      "ID": 218,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+1"
+    },
+    {
+      "ID": 219,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+1"
+    },
+    {
+      "ID": 220,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+2"
+    },
+    {
+      "ID": 221,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+2"
+    },
+    {
+      "ID": 222,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+3"
+    },
+    {
+      "ID": 223,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 224,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 225,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 226,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 227,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+1"
+    },
+    {
+      "ID": 228,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+1"
+    },
+    {
+      "ID": 229,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+1"
+    },
+    {
+      "ID": 230,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+2"
+    },
+    {
+      "ID": 231,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+2"
+    },
+    {
+      "ID": 232,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "ASPD+3"
+    },
+    {
+      "ID": 233,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 234,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 235,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 236,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 237,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "HP+1"
+    },
+    {
+      "ID": 238,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "HP+1"
+    },
+    {
+      "ID": 239,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "HP+1"
+    },
+    {
+      "ID": 240,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "HP+2"
+    },
+    {
+      "ID": 241,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "HP+2"
+    },
+    {
+      "ID": 242,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "HP+3"
+    },
+    {
+      "ID": 243,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 244,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 245,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 246,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 247,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+1"
+    },
+    {
+      "ID": 248,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+1"
+    },
+    {
+      "ID": 249,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+1"
+    },
+    {
+      "ID": 250,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+2"
+    },
+    {
+      "ID": 251,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+2"
+    },
+    {
+      "ID": 252,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+3"
+    },
+    {
+      "ID": 253,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 254,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 255,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 256,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 257,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+1"
+    },
+    {
+      "ID": 258,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+1"
+    },
+    {
+      "ID": 259,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+1"
+    },
+    {
+      "ID": 260,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+2"
+    },
+    {
+      "ID": 261,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+2"
+    },
+    {
+      "ID": 262,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "HP+3"
+    },
+    {
+      "ID": 263,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 264,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 265,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 266,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 267,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "INT+1"
+    },
+    {
+      "ID": 268,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "INT+1"
+    },
+    {
+      "ID": 269,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "INT+1"
+    },
+    {
+      "ID": 270,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "INT+2"
+    },
+    {
+      "ID": 271,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "INT+2"
+    },
+    {
+      "ID": 272,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "INT+3"
+    },
+    {
+      "ID": 273,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 274,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 275,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 276,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 277,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+1"
+    },
+    {
+      "ID": 278,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+1"
+    },
+    {
+      "ID": 279,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+1"
+    },
+    {
+      "ID": 280,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+2"
+    },
+    {
+      "ID": 281,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+2"
+    },
+    {
+      "ID": 282,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+3"
+    },
+    {
+      "ID": 283,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 284,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 285,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 286,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 287,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+1"
+    },
+    {
+      "ID": 288,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+1"
+    },
+    {
+      "ID": 289,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+1"
+    },
+    {
+      "ID": 290,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+2"
+    },
+    {
+      "ID": 291,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+2"
+    },
+    {
+      "ID": 292,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "INT+3"
+    },
+    {
+      "ID": 293,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 294,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 295,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 296,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 297,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DAM+1"
+    },
+    {
+      "ID": 298,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DAM+1"
+    },
+    {
+      "ID": 299,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DAM+1"
+    },
+    {
+      "ID": 300,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DAM+2"
+    },
+    {
+      "ID": 301,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DAM+2"
+    },
+    {
+      "ID": 302,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DAM+3"
+    },
+    {
+      "ID": 303,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 304,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 305,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 306,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 307,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+1"
+    },
+    {
+      "ID": 308,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+1"
+    },
+    {
+      "ID": 309,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+1"
+    },
+    {
+      "ID": 310,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+2"
+    },
+    {
+      "ID": 311,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+2"
+    },
+    {
+      "ID": 312,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+3"
+    },
+    {
+      "ID": 313,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 314,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 315,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 316,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 317,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+1"
+    },
+    {
+      "ID": 318,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+1"
+    },
+    {
+      "ID": 319,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+1"
+    },
+    {
+      "ID": 320,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+2"
+    },
+    {
+      "ID": 321,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+2"
+    },
+    {
+      "ID": 322,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DAM+3"
+    },
+    {
+      "ID": 323,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 324,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 325,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 326,
+      "ItemClass": "KEY",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 327,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "CRI+1"
+    },
+    {
+      "ID": 328,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "CRI+1"
+    },
+    {
+      "ID": 329,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "CRI+1"
+    },
+    {
+      "ID": 330,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "CRI+2"
+    },
+    {
+      "ID": 331,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "CRI+2"
+    },
+    {
+      "ID": 332,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "CRI+3"
+    },
+    {
+      "ID": 333,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 334,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 335,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 336,
+      "ItemClass": "VAMPIRE_PORTAL_ITEM",
+      "ItemType": 2,
+      "ItemOption": ""
+    },
+    {
+      "ID": 337,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+1"
+    },
+    {
+      "ID": 338,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+1"
+    },
+    {
+      "ID": 339,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+1"
+    },
+    {
+      "ID": 340,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+2"
+    },
+    {
+      "ID": 341,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+2"
+    },
+    {
+      "ID": 342,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+3"
+    },
+    {
+      "ID": 343,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 344,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 345,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 346,
+      "ItemClass": "OUSTERS_SUMMON_ITEM",
+      "ItemType": 0,
+      "ItemOption": ""
+    },
+    {
+      "ID": 347,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+1"
+    },
+    {
+      "ID": 348,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+1"
+    },
+    {
+      "ID": 349,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+1"
+    },
+    {
+      "ID": 350,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+2"
+    },
+    {
+      "ID": 351,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+2"
+    },
+    {
+      "ID": 352,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "CRI+3"
+    },
+    {
+      "ID": 353,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 354,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 355,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 356,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 357,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "TOHIT+1"
+    },
+    {
+      "ID": 358,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "TOHIT+1"
+    },
+    {
+      "ID": 359,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "TOHIT+1"
+    },
+    {
+      "ID": 360,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "TOHIT+2"
+    },
+    {
+      "ID": 361,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "TOHIT+2"
+    },
+    {
+      "ID": 362,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "TOHIT+3"
+    },
+    {
+      "ID": 363,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 364,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 365,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 366,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 367,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+1"
+    },
+    {
+      "ID": 368,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+1"
+    },
+    {
+      "ID": 369,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+1"
+    },
+    {
+      "ID": 370,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+2"
+    },
+    {
+      "ID": 371,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+2"
+    },
+    {
+      "ID": 372,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+3"
+    },
+    {
+      "ID": 373,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 374,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 375,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 376,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 377,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+1"
+    },
+    {
+      "ID": 378,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+1"
+    },
+    {
+      "ID": 379,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+1"
+    },
+    {
+      "ID": 380,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+2"
+    },
+    {
+      "ID": 381,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+2"
+    },
+    {
+      "ID": 382,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "TOHIT+3"
+    },
+    {
+      "ID": 383,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 384,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 385,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 386,
+      "ItemClass": "POTION",
+      "ItemType": 12,
+      "ItemOption": ""
+    },
+    {
+      "ID": 387,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEX+1"
+    },
+    {
+      "ID": 388,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEX+1"
+    },
+    {
+      "ID": 389,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEX+1"
+    },
+    {
+      "ID": 390,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEX+2"
+    },
+    {
+      "ID": 391,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEX+2"
+    },
+    {
+      "ID": 392,
+      "ItemClass": "RING",
+      "ItemType": 4,
+      "ItemOption": "DEX+3"
+    },
+    {
+      "ID": 393,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 394,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 395,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 396,
+      "ItemClass": "SERUM",
+      "ItemType": 6,
+      "ItemOption": ""
+    },
+    {
+      "ID": 397,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+1"
+    },
+    {
+      "ID": 398,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+1"
+    },
+    {
+      "ID": 399,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+1"
+    },
+    {
+      "ID": 400,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+2"
+    },
+    {
+      "ID": 401,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+2"
+    },
+    {
+      "ID": 402,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+3"
+    },
+    {
+      "ID": 403,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 404,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 405,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 406,
+      "ItemClass": "PUPA",
+      "ItemType": 4,
+      "ItemOption": ""
+    },
+    {
+      "ID": 407,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+1"
+    },
+    {
+      "ID": 408,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+1"
+    },
+    {
+      "ID": 409,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+1"
+    },
+    {
+      "ID": 410,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+2"
+    },
+    {
+      "ID": 411,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+2"
+    },
+    {
+      "ID": 412,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+3"
+    },
+    {
+      "ID": 413,
+      "ItemClass": "BELT",
+      "ItemType": 2,
+      "ItemOption": "VIS+3"
+    },
+    {
+      "ID": 414,
+      "ItemClass": "HELM",
+      "ItemType": 6,
+      "ItemOption": "STR+3"
+    },
+    {
+      "ID": 415,
+      "ItemClass": "SHOES",
+      "ItemType": 4,
+      "ItemOption": "DEX+3"
+    },
+    {
+      "ID": 416,
+      "ItemClass": "COAT",
+      "ItemType": 8,
+      "ItemOption": "MPSTL+3"
+    },
+    {
+      "ID": 417,
+      "ItemClass": "TROUSER",
+      "ItemType": 8,
+      "ItemOption": "HPSTL+3"
+    },
+    {
+      "ID": 418,
+      "ItemClass": "BRACELET",
+      "ItemType": 5,
+      "ItemOption": "ATTR+1"
+    },
+    {
+      "ID": 419,
+      "ItemClass": "RING",
+      "ItemType": 5,
+      "ItemOption": "RES+2"
+    },
+    {
+      "ID": 420,
+      "ItemClass": "AR",
+      "ItemType": 8,
+      "ItemOption": "ATTR+2"
+    },
+    {
+      "ID": 421,
+      "ItemClass": "VAMPIRE_COAT",
+      "ItemType": 4,
+      "ItemOption": "VIS+3"
+    },
+    {
+      "ID": 422,
+      "ItemClass": "VAMPIRE_NECKLACE",
+      "ItemType": 5,
+      "ItemOption": "STR+3"
+    },
+    {
+      "ID": 423,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 5,
+      "ItemOption": "DEX+3"
+    },
+    {
+      "ID": 424,
+      "ItemClass": "VAMPIRE_BRACELET",
+      "ItemType": 6,
+      "ItemOption": "DAM+3"
+    },
+    {
+      "ID": 425,
+      "ItemClass": "VAMPIRE_AMULET",
+      "ItemType": 2,
+      "ItemOption": "TOHIT+5"
+    },
+    {
+      "ID": 426,
+      "ItemClass": "VAMPIRE_EARRING",
+      "ItemType": 6,
+      "ItemOption": "ATTR+1"
+    },
+    {
+      "ID": 427,
+      "ItemClass": "VAMPIRE_RING",
+      "ItemType": 6,
+      "ItemOption": "RES+2"
+    },
+    {
+      "ID": 428,
+      "ItemClass": "VAMPIRE_WEAPON",
+      "ItemType": 7,
+      "ItemOption": "ATTR+2"
+    },
+    {
+      "ID": 429,
+      "ItemClass": "OUSTERS_ARMSBAND",
+      "ItemType": 4,
+      "ItemOption": "VIS+3"
+    },
+    {
+      "ID": 430,
+      "ItemClass": "OUSTERS_STONE",
+      "ItemType": 3,
+      "ItemOption": "STR+3"
+    },
+    {
+      "ID": 431,
+      "ItemClass": "OUSTERS_CIRCLET",
+      "ItemType": 4,
+      "ItemOption": "DEX+3"
+    },
+    {
+      "ID": 432,
+      "ItemClass": "OUSTERS_COAT",
+      "ItemType": 2,
+      "ItemOption": "MPSTL+3"
+    },
+    {
+      "ID": 433,
+      "ItemClass": "OUSTERS_BOOTS",
+      "ItemType": 2,
+      "ItemOption": "HPSTL+3"
+    },
+    {
+      "ID": 434,
+      "ItemClass": "OUSTERS_RING",
+      "ItemType": 6,
+      "ItemOption": "ATTR+1"
+    },
+    {
+      "ID": 435,
+      "ItemClass": "OUSTERS_PENDENT",
+      "ItemType": 6,
+      "ItemOption": "RES+2"
+    },
+    {
+      "ID": 436,
+      "ItemClass": "OUSTERS_CHAKRAM",
+      "ItemType": 5,
+      "ItemOption": "ATTR+2"
+    }
+  ],
+  "delete": []
+}

@@ -1,0 +1,77 @@
+{
+  "format": "darkeden-sql-table",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "PetTypeInfo",
+  "primary_key": [
+    "PetType"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "PetType"
+  ],
+  "seed_sha256": "c54ffa19cf17b059547424ec234fb80eee56cf3b568ed8d548517aa24e964b52",
+  "columns": [
+    "PetType",
+    "OriginalMonsterType",
+    "CreatureType1",
+    "CreatureType2",
+    "CreatureType3",
+    "CreatureType4",
+    "CreatureType5",
+    "FoodType"
+  ],
+  "rows": [
+    {
+      "PetType": 1,
+      "OriginalMonsterType": 687,
+      "CreatureType1": 688,
+      "CreatureType2": 689,
+      "CreatureType3": 690,
+      "CreatureType4": 691,
+      "CreatureType5": 692,
+      "FoodType": 1
+    },
+    {
+      "PetType": 2,
+      "OriginalMonsterType": 0,
+      "CreatureType1": 693,
+      "CreatureType2": 694,
+      "CreatureType3": 695,
+      "CreatureType4": 696,
+      "CreatureType5": 697,
+      "FoodType": 1
+    },
+    {
+      "PetType": 3,
+      "OriginalMonsterType": 0,
+      "CreatureType1": 700,
+      "CreatureType2": 701,
+      "CreatureType3": 702,
+      "CreatureType4": 703,
+      "CreatureType5": 704,
+      "FoodType": 3
+    },
+    {
+      "PetType": 4,
+      "OriginalMonsterType": 0,
+      "CreatureType1": 706,
+      "CreatureType2": 707,
+      "CreatureType3": 708,
+      "CreatureType4": 709,
+      "CreatureType5": 710,
+      "FoodType": 4
+    },
+    {
+      "PetType": 5,
+      "OriginalMonsterType": 0,
+      "CreatureType1": 711,
+      "CreatureType2": 712,
+      "CreatureType3": 713,
+      "CreatureType4": 714,
+      "CreatureType5": 715,
+      "FoodType": 5
+    }
+  ],
+  "delete": []
+}
