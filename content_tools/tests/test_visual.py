@@ -13,14 +13,18 @@ from content_tools.visual import (
     decode_creature_frame_pack,
     decode_effect_frame_pack,
     decode_offset_index,
+    decode_palette_sprite_pack,
     decode_indexed_sprite_pack,
     decode_palette_pack,
     decode_sprite_pack,
+    decode_visual_bytes,
     encode_creature_frame_pack,
     encode_effect_frame_pack,
     encode_offset_index,
+    encode_palette_sprite_pack,
     encode_palette_pack,
     encode_sprite_pack,
+    encode_visual_document,
     inspect_visual_bytes,
     verify_visual_tree,
 )
@@ -28,6 +32,37 @@ from content_tools.resources import _add_visual_dependencies
 
 
 class VisualCodecTests(unittest.TestCase):
+    def test_palette_sprite_variants_preserve_rows_and_classify_runtime_ignored_bytes(self) -> None:
+        fixtures = [
+            {"format": "darkeden-palspk", "version": 1, "pixel_encoding": "palette_index",
+             "sprites": [{"id": 0, "width": 4, "height": 2, "size": 10,
+                          "pixels": bytes([1, 1, 2, 0x10, 0x11, 1, 0, 2, 0x12, 0x13]),
+                          "row_lengths": [5, 5]}], "trailing_bytes": b"tail"},
+            {"format": "darkeden-palasp", "version": 1, "pixel_encoding": "palette_alpha_index",
+             "sprites": [{"id": 0, "width": 2, "height": 1, "size": 6,
+                          "pixels": bytes([1, 0, 1, 0x7F, 0xFE, 0xAA]),
+                          "row_lengths": [6]}], "trailing_bytes": b""},
+        ]
+        for fixture in fixtures:
+            raw = encode_palette_sprite_pack(fixture)
+            decoded = decode_palette_sprite_pack(raw, alpha=fixture["format"] == "darkeden-palasp")
+            self.assertEqual(raw, encode_palette_sprite_pack(decoded))
+            if fixture["format"] == "darkeden-palasp":
+                self.assertEqual("unresolved", decoded["sprites"][0]["row_parse_status"])
+                self.assertTrue(decoded["sprites"][0]["pixels"].endswith(bytes([0xAA])))
+
+    def test_visual_decoder_uses_palette_layout_after_ordinary_sprite_validation_fails(self) -> None:
+        for suffix, alpha, fmt in ((".aspk", True, "darkeden-palasp"),
+                                   (".spk", False, "darkeden-palspk")):
+            pixels = b"\x00" + bytes(8999)
+            source = {"format": fmt, "version": 1,
+                      "sprites": [{"id": 0, "width": 10, "height": 1, "pixels": pixels,
+                                   "row_lengths": [len(pixels)]}], "trailing_bytes": b""}
+            raw = encode_palette_sprite_pack(source)
+            decoded = decode_visual_bytes(raw, suffix)
+            self.assertEqual(fmt, decoded["format"])
+            self.assertEqual(raw, encode_visual_document(decoded))
+
     def test_mem_available_uses_reclaimable_aware_linux_field(self) -> None:
         text = "MemTotal: 131973588 kB\nMemFree: 7420268 kB\nMemAvailable: 103331312 kB\nCached: 93931768 kB\n"
         self.assertEqual(103331312 * 1024, _parse_mem_available(text))

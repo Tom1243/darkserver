@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 import shutil
 import sys
@@ -15,6 +16,7 @@ from .maps import MapFormatError, verify_client_map_roundtrips
 from .visual import (VisualFormatError, decode_visual_bytes, encode_visual_document,
                      verify_visual_tree)
 from .catalog import make_catalog
+from .rpk import RpkExtractionError, extract_rpk
 from .resources import load_resource_catalog, validate_resource_catalog, write_resource_catalog
 from .treasure import ContentError, compile_directory, decode_binary, load_catalog, load_json, source_digest
 
@@ -171,6 +173,18 @@ def verify_resource_catalog_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def extract_rpk_cmd(args: argparse.Namespace) -> int:
+    password = os.environ.get(args.password_env, "") if args.password_env else ""
+    try:
+        result = extract_rpk(Path(args.archive), args.unrar, password,
+                             Path(args.output_dir) if args.output_dir else None)
+    except (OSError, RpkExtractionError) as exc:
+        raise ContentError(f"RPK extraction failed: {exc}") from exc
+    print(f"Extracted {result['files']:,} files ({result['bytes']:,} bytes) from {result['archive']} to {result['output_dir']}")
+    print("The extracted same-stem directory can now be scanned by resource-catalog.")
+    return 0
+
+
 def verify_client_maps_cmd(args: argparse.Namespace) -> int:
     try:
         count, total_bytes = verify_client_map_roundtrips(Path(args.client_root))
@@ -187,6 +201,9 @@ def visual_export_cmd(args: argparse.Namespace) -> int:
         document = decode_visual_bytes(source.read_bytes(), source.suffix)
     except (OSError, VisualFormatError) as exc:
         raise ContentError(f"cannot decode visual resource {source}: {exc}") from exc
+    if document.get("format") in {"darkeden-palspk", "darkeden-palasp"}:
+        for sprite in document["sprites"]:
+            sprite["pixels_hex"] = bytes(sprite.pop("pixels")).hex()
     tail = document.pop("trailing_bytes", b"")
     document["trailing_bytes_hex"] = bytes(tail).hex()
     write_json(output, document)
@@ -201,6 +218,9 @@ def visual_compile_cmd(args: argparse.Namespace) -> int:
         document = json.loads(source.read_text(encoding="utf-8"))
         trailing_hex = document.pop("trailing_bytes_hex", "")
         document["trailing_bytes"] = bytes.fromhex(trailing_hex)
+        if document.get("format") in {"darkeden-palspk", "darkeden-palasp"}:
+            for sprite in document["sprites"]:
+                sprite["pixels"] = bytes.fromhex(sprite.pop("pixels_hex"))
         compiled = encode_visual_document(document)
     except (OSError, json.JSONDecodeError, ValueError, VisualFormatError) as exc:
         raise ContentError(f"cannot compile visual model {source}: {exc}") from exc
@@ -285,6 +305,13 @@ def main() -> int:
     p = sub.add_parser("verify-resource-catalog", help="validate catalog entity and dependency references")
     p.add_argument("--catalog", default=str(DEFAULT_RESOURCE_CATALOG))
     p.set_defaults(run=verify_resource_catalog_cmd)
+    p = sub.add_parser("extract-rpk", help="extract an RPK with an external compatible UnRAR into its loose-resource directory")
+    p.add_argument("archive", help=".rpk archive to extract")
+    p.add_argument("--unrar", required=True, help="path to a RAR-compatible UnRAR executable")
+    p.add_argument("--password-env", default="DARKEDEN_RPK_PASSWORD",
+                   help="environment variable containing the password (default: DARKEDEN_RPK_PASSWORD)")
+    p.add_argument("--output-dir", help="output directory (default: archive path with .rpk suffix removed)")
+    p.set_defaults(run=extract_rpk_cmd)
     p = sub.add_parser("verify-client-maps", help="verify installed client MAP files round-trip byte-for-byte")
     p.add_argument("--client-root", required=True, help="installed client root or its Data directory")
     p.set_defaults(run=verify_client_maps_cmd)

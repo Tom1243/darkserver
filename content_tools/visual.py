@@ -156,6 +156,97 @@ def encode_sprite_pack(doc: dict[str, Any]) -> bytes:
     return bytes(out)
 
 
+def _palette_sprite_row_status(row: bytes, width: int, alpha: bool) -> tuple[bool, int, int]:
+    """Inspect the runtime's byte RLE without changing its serialized bytes."""
+    if not row:
+        return False, 0, 0
+    segments = row[0]
+    pos = 1
+    covered = opaque = 0
+    for _ in range(segments):
+        if pos + 2 > len(row):
+            return False, covered, opaque
+        transparent, count = row[pos:pos + 2]
+        pos += 2
+        if transparent == 0 and count == 0:
+            return False, covered, opaque
+        covered += transparent + count
+        payload_size = count * (2 if alpha else 1)
+        if pos + payload_size > len(row):
+            return False, covered, opaque
+        pos += payload_size
+        opaque += count
+    return pos == len(row) and covered <= width, covered, opaque
+
+
+def decode_palette_sprite_pack(data: bytes, *, alpha: bool) -> dict[str, Any]:
+    """Decode CSpritePal/CAlphaSpritePal pack records and retain every row byte."""
+    r = _Reader(data)
+    (count,) = r.unpack("<H")
+    sprites = []
+    for sprite_id in range(count):
+        start = r.pos
+        (size, width, height) = r.unpack("<IHH")
+        if width > 8192 or height > 8192 or width * height > 16_777_216:
+            raise VisualFormatError(f"palette sprite {sprite_id} has unreasonable dimensions {width}x{height}")
+        if size > len(data) - r.pos - height * 2:
+            raise VisualFormatError(f"palette sprite {sprite_id} data and row table exceed resource bounds")
+        pixels = r.take(size)
+        row_lengths = list(r.unpack("<" + "H" * height)) if height else []
+        if sum(row_lengths) != size:
+            raise VisualFormatError(f"palette sprite {sprite_id} row lengths do not total its declared data size")
+        rows = []
+        row_pos = 0
+        segment_count = 0
+        for row_length in row_lengths:
+            row = pixels[row_pos:row_pos + row_length]
+            rows.append(row)
+            segment_count += row[0] if row else 0
+            row_pos += row_length
+        row_status = [_palette_sprite_row_status(row, width, alpha) for row in rows]
+        sprites.append({"id": sprite_id, "width": width, "height": height, "size": size,
+                        "pixels": pixels, "row_lengths": row_lengths, "offset": start,
+                        "row_parse_status": "verified" if all(x[0] for x in row_status) else "unresolved",
+                        "segment_count": segment_count,
+                        "opaque_pixels": sum(x[2] for x in row_status)})
+    return {"format": "darkeden-palasp" if alpha else "darkeden-palspk", "version": 1,
+            "pixel_encoding": "palette_alpha_index" if alpha else "palette_index",
+            "sprites": sprites, "trailing_bytes": data[r.pos:]}
+
+
+def encode_palette_sprite_pack(doc: dict[str, Any]) -> bytes:
+    fmt = str(doc.get("format", ""))
+    if fmt not in {"darkeden-palspk", "darkeden-palasp"} or doc.get("version") != 1:
+        raise VisualFormatError(f"unsupported palette sprite source format {fmt!r}")
+    if len(doc["sprites"]) > 65535:
+        raise VisualFormatError("palette sprite pack exceeds uint16 sprite count")
+    out = bytearray(struct.pack("<H", len(doc["sprites"])))
+    for expected_id, sprite in enumerate(doc["sprites"]):
+        if int(sprite.get("id", expected_id)) != expected_id:
+            raise VisualFormatError("palette sprite identifiers must retain their original order")
+        width, height = int(sprite["width"]), int(sprite["height"])
+        if width < 0 or height < 0 or width > 8192 or height > 8192 or width * height > 16_777_216:
+            raise VisualFormatError(f"palette sprite {expected_id} has unreasonable dimensions {width}x{height}")
+        try:
+            pixels = (bytes(sprite["pixels"]) if isinstance(sprite.get("pixels"), (bytes, bytearray))
+                      else bytes.fromhex(str(sprite["pixels_hex"])))
+        except (KeyError, ValueError) as exc:
+            raise VisualFormatError(f"palette sprite {expected_id} pixel data is not valid bytes or hex") from exc
+        row_lengths = [int(value) for value in sprite["row_lengths"]]
+        if len(row_lengths) != height or any(value < 0 or value > 65535 for value in row_lengths):
+            raise VisualFormatError(f"palette sprite {expected_id} row table does not match its height")
+        if sum(row_lengths) != len(pixels):
+            raise VisualFormatError(f"palette sprite {expected_id} row lengths do not total pixel data size")
+        if len(pixels) > 0xFFFFFFFF:
+            raise VisualFormatError("palette sprite data exceeds uint32 size")
+        out.extend(struct.pack("<IHH", len(pixels), width, height))
+        out.extend(pixels)
+        if row_lengths:
+            out.extend(struct.pack("<" + "H" * len(row_lengths), *row_lengths))
+    out.extend(bytes(doc.get("trailing_bytes", b"")))
+    return bytes(out)
+
+
 def decode_offset_index(data: bytes, variant: str = "spki") -> dict[str, Any]:
     variant = variant.lower().lstrip(".")
     if variant not in {"spki", "ispki", "aspki", "sspki", "cfpki", "efpki"}:
@@ -416,7 +507,17 @@ def encode_effect_frame_pack(doc: dict[str, Any]) -> bytes:
 def decode_visual_bytes(data: bytes, suffix: str) -> dict[str, Any]:
     suffix = suffix.lower()
     if suffix in {".spk", ".ispk", ".aspk", ".sspk"}:
-        return decode_sprite_pack(data, suffix[1:])
+        try:
+            return decode_sprite_pack(data, suffix[1:])
+        except VisualFormatError as sequential_error:
+            if suffix not in {".spk", ".aspk"}:
+                raise
+            try:
+                return decode_palette_sprite_pack(data, alpha=suffix == ".aspk")
+            except VisualFormatError as palette_error:
+                raise VisualFormatError(
+                    f"sequential {suffix[1:]} decode failed ({sequential_error}); "
+                    f"palette sprite decode failed ({palette_error})") from palette_error
     if suffix in {".spki", ".ispki", ".aspki", ".sspki", ".cfpki", ".efpki"}:
         return decode_offset_index(data, suffix[1:])
     if suffix == ".cfpk":
@@ -430,6 +531,8 @@ def decode_visual_bytes(data: bytes, suffix: str) -> dict[str, Any]:
 
 def encode_visual_document(doc: dict[str, Any]) -> bytes:
     fmt = str(doc.get("format", ""))
+    if fmt in {"darkeden-palspk", "darkeden-palasp"}:
+        return encode_palette_sprite_pack(doc)
     if fmt.startswith("darkeden-") and fmt.removeprefix("darkeden-") in {"spk", "ispk", "aspk", "sspk"}:
         return encode_sprite_pack(doc)
     if fmt in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki"}:
@@ -545,6 +648,16 @@ def verify_visual_file(path: Path) -> dict[str, Any]:
 
 def summarize_visual_document(doc: dict[str, Any]) -> dict[str, Any]:
     fmt = doc["format"]
+    if fmt in {"darkeden-palspk", "darkeden-palasp"}:
+        sprites = doc["sprites"]
+        return {"format": fmt, "sprite_count": len(sprites),
+                "pixel_encoding": doc["pixel_encoding"],
+                "rle_status": "verified" if all(s["row_parse_status"] == "verified" for s in sprites) else "unresolved",
+                "record_offsets": [s["offset"] for s in sprites],
+                "trailing_bytes": len(doc.get("trailing_bytes", b"")),
+                "sprite_records": len(sprites),
+                "segments": sum(s["segment_count"] for s in sprites),
+                "opaque_pixels": sum(s["opaque_pixels"] for s in sprites)}
     if fmt in {"darkeden-spk", "darkeden-ispk", "darkeden-aspk", "darkeden-sspk"}:
         sprites = doc["sprites"]
         dimensions = Counter(f"{s['width']}x{s['height']}" for s in sprites)
