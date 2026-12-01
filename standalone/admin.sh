@@ -39,5 +39,13 @@ add-player)
     fi
     echo "Player created."
     ;;
+sql)
+    shift
+    (($# > 0)) || { echo "Usage: admin.sh sql <mysql|mysqldump> [arguments...]" >&2; exit 2; }
+    case "$1" in
+        mysql|mysqldump) exec "$@" ;;
+        *) echo "Only mysql and mysqldump are available through this helper." >&2; exit 2 ;;
+    esac
+    ;;
 *) exit 2 ;;
 esac

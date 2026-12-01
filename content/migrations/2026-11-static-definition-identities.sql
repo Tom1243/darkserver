@@ -1,7 +1,9 @@
--- One-time schema support for keyed NPC and SkillTreeInfo content deployment.
--- Run only on a backed-up, isolated or maintenance-window database after
--- confirming both preflight queries return no rows. This migration is not
--- idempotent: do not rerun if either index already exists.
+-- Schema support for keyed NPC and SkillTreeInfo content deployment.
+-- For existing installations, prefer standalone/sql-content-verify.sh migrate:
+-- it validates the target, rejects duplicate pairs, handles either index
+-- already being present, and is safe to rerun after a partial ALTER failure.
+-- The direct ALTER statements below are manual reference SQL and are not
+-- idempotent; do not run them if either matching unique index already exists.
 
 SELECT ZoneID, NPCID, COUNT(*) AS duplicate_count
 FROM NPC

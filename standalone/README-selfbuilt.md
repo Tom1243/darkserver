@@ -6,6 +6,12 @@ The image compiles `loginserver`, `sharedserver`, and `gameserver` from the chec
 
 Treasure loot is authored as JSON and compiled into the existing binary resource format in an isolated Docker build stage. See [`content/README.md`](../content/README.md) for the content-only workflow, ID validation, fixture checks, and JSON editing steps. Content changes do not invalidate the cached C++ compilation stage.
 
+The final SQL authoring verification workflow, including identity-guarded
+checkpoints, fresh-seed checks, repeat-safe composite-index migration, and
+transactional generated-SQL exercises, is in
+[`SQL_AUTHORING_VERIFICATION.md`](SQL_AUTHORING_VERIFICATION.md). It uses only
+the isolated `darkeden-selfbuilt` project and volume.
+
 ## Build
 
 Run these commands on an Unraid host or another Linux Docker host with Git and Docker Compose v2. Clone into a new directory so the existing production checkout and its files remain untouched. Replace the example IP with the address clients should use to reach the host.
