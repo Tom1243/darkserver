@@ -65,6 +65,14 @@ def npc_info_entry(data: bytes, npc_id: int) -> dict[str, object]:
     raise ContentError(f"NPC.inf ID {npc_id} is unavailable")
 
 
+def npc_info_entries(data: bytes) -> list[dict[str, object]]:
+    """Decode all metadata identities for shared dependency indexing."""
+    entries, offset = _read_table(data)
+    if offset != len(data):
+        raise ContentError(f"unexpected NPC.inf tail ({len(data) - offset} bytes)")
+    return entries
+
+
 def append_npc_info(data: bytes, npc_id: int, name: str,
                     template_id: int, description: str) -> bytes:
     """Append an NPC metadata row using a known same-sprite portrait mapping."""

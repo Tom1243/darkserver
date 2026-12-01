@@ -43,6 +43,16 @@ available in the installed client layout. Numeric tile/object sprite IDs stay
 visible in each client MAP model; their packed image-resource mapping is not
 currently decoded.
 
+When an installed client's `FileDef.inf` and `Zone.inf` are available, the
+catalog also follows the configured zone table and its exact `filename` and
+`info_filename` paths to the client MAP and minimap resources. It retains the
+client Zone.inf record identity and links matching server ZoneInfo IDs as
+inferred; numeric parity between two separate client/server tables is not by
+itself proof of a universal runtime binding. Project Mang verified that
+registration path for zone 8002 on its target client/server. The client MAP
+header is identity evidence, while Zone.inf's explicit resource path is the
+client-side file association.
+
 SMP bit flags are retained as raw values. Runtime code interprets `0x01` as
 underground blocked, `0x02` as ground blocked, `0x04` as flying blocked, and
 `0x80` as a portal record; other bits are not normalized away. Zone access,
@@ -70,6 +80,13 @@ does not change server gameplay or client runtime behavior. The MAP verification
 command decodes and re-encodes every `.map` file in the installed `Data/` tree,
 then compares the complete byte streams and reports any unsupported or
 non-lossless file with its path.
+
+MAP object placement and server movement collision are separate inputs. The
+map codec retains the 332 Project Mang image objects and per-cell tile data;
+the strict pair verifier compares the full client blocking grid with the
+server SMP movement flags. Keep resurrection destinations and character start
+locations in their own database definitions; they are not map collision
+properties.
 
 ## Editor boundary
 

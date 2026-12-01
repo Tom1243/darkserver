@@ -24,19 +24,80 @@ and all editable SQL JSON files against the commit's Git objects. Expected:
 49 tests pass; full seed 374 tables / 234 populated / 65,397 rows; all 83
 sources and 7,046 records validate; baseline compile has zero DML.
 
-To reproduce the combined catalog, use the same two roots as the prior Tower
-run:
+## Combined server/client resource catalog comparison
+
+This comparison uses the established Python 3.12.8 container image used by the
+content-builder stage. It needs no host Python, server rebuild, database access,
+or installed-client writes. The old catalog generator is checked out from the
+pre-consolidation commit while both runs use the same Tower client source and
+installed-client directories. Outputs go under a separate review directory.
+
+Run on Tower from the published checkout after the consolidation commit is
+available:
 
 ```bash
-python3 -m content_tools resource-catalog \
-  --client-root /mnt/user/appdata/darkeden-selfbuilt/darkclient \
-  --client-root /mnt/user/appdata/darkeden-selfbuilt/DarkEden-Windows-x64/DARKEDEN/DARKEDEN \
-  --sql-source content/src/sql --output /tmp/darkeden-resource-catalog.json.gz
-python3 -m content_tools verify-resource-catalog --catalog /tmp/darkeden-resource-catalog.json.gz
+cd /mnt/user/appdata/darkeden-selfbuilt/source
+git fetch origin selfbuilt
+git switch --detach <CONSOLIDATION_COMMIT>
+
+BASELINE_COMMIT=cfa16781db6fbdb177de0a2f061aa42ffe96e362
+BASELINE_DIR=/tmp/darkeden-catalog-before-$BASELINE_COMMIT
+CLIENT_SOURCE=/mnt/user/appdata/darkeden-selfbuilt/darkclient
+CLIENT_INSTALL=/mnt/user/appdata/darkeden-selfbuilt/DarkEden-Windows-x64/DARKEDEN/DARKEDEN
+OUT=/mnt/user/appdata/darkeden-selfbuilt/catalog-review
+mkdir -p "$OUT"
+git worktree add --detach "$BASELINE_DIR" "$BASELINE_COMMIT"
+
+# Confirm server resource inputs did not change between the two generators.
+git diff --exit-code "$BASELINE_COMMIT" HEAD -- \
+  initdb/DARKEDEN.sql data content/src/sql content/projects/project-mang/server/output
+
+docker run --rm -v "$BASELINE_DIR:/workspace:ro" \
+  -v "$CLIENT_SOURCE:/client-source:ro" -v "$CLIENT_INSTALL:/client-install:ro" \
+  -v "$OUT:/out" -w /workspace python:3.12.8-slim-bookworm \
+  python3 -m content_tools resource-catalog \
+    --client-root /client-source --client-root /client-install \
+    --sql-source content/src/sql --output /out/catalog-before.json.gz
+docker run --rm -v "$BASELINE_DIR:/workspace:ro" -v "$OUT:/out" \
+  -w /workspace python:3.12.8-slim-bookworm \
+  python3 -m content_tools verify-resource-catalog --catalog /out/catalog-before.json.gz
+
+docker run --rm -v "$PWD:/workspace:ro" \
+  -v "$CLIENT_SOURCE:/client-source:ro" -v "$CLIENT_INSTALL:/client-install:ro" \
+  -v "$OUT:/out" -w /workspace python:3.12.8-slim-bookworm \
+  python3 -m content_tools resource-catalog \
+    --client-root /client-source --client-root /client-install \
+    --sql-source content/src/sql --output /out/catalog-after.json.gz
+docker run --rm -v "$PWD:/workspace:ro" -v "$OUT:/out" \
+  -w /workspace python:3.12.8-slim-bookworm \
+  python3 -m content_tools verify-resource-catalog --catalog /out/catalog-after.json.gz
+docker run --rm -v "$PWD:/workspace:ro" -v "$OUT:/out" \
+  -w /workspace python:3.12.8-slim-bookworm \
+  python3 -m content_tools compare-resource-catalogs \
+    --before /out/catalog-before.json.gz --after /out/catalog-after.json.gz
+
+sha256sum "$OUT/catalog-before.json.gz" "$OUT/catalog-after.json.gz"
+git worktree remove "$BASELINE_DIR"
 ```
 
-Expected combined totals: 71,476 entities, 46,450 verified dependencies, 1,174
-unresolved references, 246 client declarations, and 3,777 installed assets.
+The comparator checks edge identity and full edge metadata (`status`,
+`condition`, `evidence`, and `occurrences`) plus endpoint `kind`, `source`, and
+`record_id` provenance. It reports added and removed edges separately and does
+not treat a removed edge as a resolution. Existing unresolved rows are matched
+by source/reference/field. A vanished unresolved row is called resolved only
+when a verified edge from the same source now points to an entity whose ID,
+record ID, or source exactly matches the old reference; otherwise it is
+reported as disappeared without proof. Reason changes on a persistent row are
+reported as reclassifications. Review the printed rows, not only their counts.
+
+The checked-in generator's default server tree and `content/src/sql` are
+compared across the two commits by the `git diff --exit-code` guard. The client
+source and installed client are the same read-only Tower directories in both
+runs. The baseline cannot contain the newly added record-level client
+relationships, so increased resolution in those specific relationship
+families is expected; any other input difference should be investigated before
+attributing graph changes to the consolidation. Aggregate totals are useful
+context but are not a pass criterion.
 
 ## Fresh seed initialization
 

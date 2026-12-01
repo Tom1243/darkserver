@@ -21,6 +21,7 @@ from .rpk import RpkExtractionError, extract_rpk
 from .client_zone import (ClientZoneFormatError, compile_client_zone_source,
                           export_client_zone_source)
 from .resources import load_resource_catalog, validate_resource_catalog, write_resource_catalog
+from .catalog_compare import compare_catalogs, format_comparison, load_catalog as load_compare_catalog
 from .treasure import ContentError, compile_directory, decode_binary, load_catalog, load_json, source_digest
 from .client_dependencies import (ContentError as ClientDependencyError,
                                   validate_creature_facing_direction)
@@ -180,6 +181,16 @@ def verify_resource_catalog_cmd(args: argparse.Namespace) -> int:
         raise ContentError(f"cannot read resource catalog {args.catalog}: {exc}") from exc
     summary = catalog["summary"]
     print(f"PASS: catalog structure and {summary['verified_dependencies']} verified dependencies are valid.")
+    return 0
+
+
+def compare_resource_catalogs_cmd(args: argparse.Namespace) -> int:
+    try:
+        before = load_compare_catalog(Path(args.before))
+        after = load_compare_catalog(Path(args.after))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ContentError(f"cannot read catalogs: {exc}") from exc
+    print(format_comparison(compare_catalogs(before, after)))
     return 0
 
 
@@ -433,6 +444,10 @@ def main() -> int:
     p = sub.add_parser("verify-resource-catalog", help="validate catalog entity and dependency references")
     p.add_argument("--catalog", default=str(DEFAULT_RESOURCE_CATALOG))
     p.set_defaults(run=verify_resource_catalog_cmd)
+    p = sub.add_parser("compare-resource-catalogs", help="compare dependency edges, metadata, provenance, and unresolved references")
+    p.add_argument("--before", required=True, help="baseline .json or .json.gz catalog")
+    p.add_argument("--after", required=True, help="updated .json or .json.gz catalog")
+    p.set_defaults(run=compare_resource_catalogs_cmd)
     p = sub.add_parser("extract-rpk", help="extract an RPK with an external compatible UnRAR into its loose-resource directory")
     p.add_argument("archive", help=".rpk archive to extract")
     p.add_argument("--unrar", required=True, help="path to a RAR-compatible UnRAR executable")

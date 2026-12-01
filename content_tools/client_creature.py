@@ -57,6 +57,18 @@ def creature_entry(data: bytes, creature_id: int) -> dict[str, object]:
             return {'id':index,'name':name,'sprite_types':sprites,'tribe':tribe}
     raise ContentError(f'creature id {creature_id} is unavailable')
 
+def iter_creature_entries(data: bytes):
+    """Yield client identity rows without retaining redundant row properties."""
+    if len(data) < 4: raise ContentError('Creature.inf is too short')
+    count = _u32(data, 0)
+    if count > 100000: raise ContentError(f'invalid creature count {count}')
+    off = 4
+    for index in range(count):
+        start = off
+        off = _row_end(data, off)
+        name, sprites, tribe = _row_details(data, start)
+        yield {'id': index, 'name': name, 'sprite_types': sprites, 'tribe': tribe}
+
 def creature_record(data: bytes, creature_id: int) -> bytes:
     """Return the exact serialized row for auditing template associations."""
     if len(data)<4: raise ContentError('Creature.inf is too short')

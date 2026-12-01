@@ -37,6 +37,8 @@ can be repeated to include both source declarations and installed assets. Map
 formats and zone relationships are documented in [`MAP_ZONE_FOUNDATION.md`](MAP_ZONE_FOUNDATION.md).
 Packed sprite and animation formats are documented in
 [`VISUAL_RESOURCE_FOUNDATION.md`](VISUAL_RESOURCE_FOUNDATION.md).
+Installed client identity, runtime path, and cross-resource requirements are
+documented in [`CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md`](CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md).
 
 ## Current coverage
 
@@ -58,6 +60,13 @@ files. Quest XML records include prerequisites, action tags/attributes, and
 dialogue text. Client declarations and available assets are joined into the
 same entity/dependency graph.
 
+For an installed client, the graph resolves exact `FileDef.inf` paths, decodes
+`Zone.inf` through the shared codec, follows its explicit map/minimap paths,
+and joins NPC/creature identity records through `CreatureSprite.inf` to the
+configured frame pack. The codec remains the source of decoded properties;
+catalog record nodes store identity and source only. See the client dependency
+foundation for the evidence and conditional-validation boundaries.
+
 Dependencies use `status: "verified"` only when they resolve through an
 explicit ID, exact SQL name match, file declaration, or a runtime parsing rule
 confirmed in the server source. Repeated identical edges are compacted and
@@ -65,6 +74,10 @@ carry an `occurrences` count. Unresolved references are listed separately in
 `unresolved_references`, with the source field and reason. Plausible filename
 or same-stem visual associations are explicitly marked `inferred` with their
 evidence; consumers must not treat them as confirmed runtime bindings.
+Where runtime selection depends on a condition, edges may carry a `condition`
+alongside the evidence. Each race-specific monster treasure edge now records
+the owner race that selects that file in `MonsterManager`; all three variants
+are valid definitions, while a given death selects the matching race table.
 
 ## Known gaps
 

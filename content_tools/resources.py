@@ -21,6 +21,7 @@ from .quests import parse_quest_documents
 from .treasure import ContentError, decode_binary, encode_binary, load_json
 from .visual import VisualFormatError, inspect_visual_bytes
 from .sql_content import DEFAULT_SCHEMA as SQL_CONTENT_SCHEMA, validate_sources
+from .client_dependencies import add_installed_client_dependencies
 
 
 CATALOG_FORMAT = "darkeden-resource-catalog"
@@ -238,10 +239,13 @@ def _item_tables_from_records(records: dict[str, list[dict[str, Any]]]) -> dict[
 
 
 def _add_edge(edges: list[dict[str, str]], source: str, target: str, relation: str,
-              status: str = "verified", evidence: str | None = None) -> None:
+              status: str = "verified", evidence: str | None = None,
+              condition: str | None = None) -> None:
     edge: dict[str, str] = {"from": source, "to": target, "relation": relation, "status": status}
     if evidence:
         edge["evidence"] = evidence
+    if condition:
+        edge["condition"] = condition
     edges.append(edge)
 
 
@@ -817,7 +821,9 @@ def _add_monster_treasure_dependencies(server_root: Path, records: dict[str, lis
             target_file = files.get(filename.casefold())
             if target_file:
                 target = f"file:server:{target_file.relative_to(server_root).as_posix()}"
-                _add_edge(edges, source, target, "uses_treasure_table", evidence=f"MonsterInfo MonsterClass/HasTreasure runtime filename rule; {race}")
+                _add_edge(edges, source, target, "uses_treasure_table",
+                          evidence="MonsterInfo filename rule and MonsterManager killer-race selection",
+                          condition=f"treasure_owner_race={race}")
             else:
                 unresolved.append({"source": source, "reference": filename, "field": "MonsterClass/HasTreasure", "reason": "runtime-required treasure file missing"})
 
@@ -1072,6 +1078,16 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                 client_summary["installed_assets"] += 1
             elif "map_model" in entity:
                 entities[target].setdefault("map_model", entity["map_model"])
+    client_dependency_counts = {"file_def_paths": 0, "client_zone_records": 0,
+                                "client_zone_map_links": 0,
+                                "client_creature_records": 0, "client_npc_records": 0}
+    for layout in installed_layouts:
+        counts = add_installed_client_dependencies(
+            layout["root"], entities, edges, unresolved,
+            {key.rsplit(":", 1)[-1] for key in entities if key.startswith("db:ZoneInfo:")}
+        )
+        for key, value in counts.items():
+            client_dependency_counts[key] += value
     # The current CRarFile implementation strips an .rpk suffix and opens
     # members from the resulting sibling directory. Index only members that
     # actually exist there, and keep this convention-based relation inferred.
@@ -1088,6 +1104,7 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
             if member_key.startswith(namespace) and member_path.startswith(loose_root):
                 _add_edge(edges, archive_id, member_key, "rpk_loose_member_available", status="inferred",
                           evidence="client CRarFile::SetRAR maps .rpk to a same-stem directory; Open reads its member files")
+    client_summary.update(client_dependency_counts)
     return {"server_file_counts": file_counts, "client": client_summary}
 
 
@@ -1321,9 +1338,9 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
                 client_source["filepath_header_sha256"] = _sha256(layout["header"])
             client_sources.append(client_source)
         sources["client_resources"] = client_sources
-    compact_edges: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    compact_edges: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
     for edge in edges:
-        key = (edge["from"], edge["to"], edge["relation"], edge["status"])
+        key = (edge["from"], edge["to"], edge["relation"], edge["status"], edge.get("condition", ""))
         if key not in compact_edges:
             compact_edges[key] = dict(edge)
             compact_edges[key]["occurrences"] = 1

@@ -10,6 +10,7 @@ from content_tools.maps import (decode_client_map, decode_smp, decode_ssi, encod
                                 verify_client_map_roundtrips, verify_client_server_collision_pair,
                                 MapFormatError)
 from content_tools.resources import build_resource_catalog, validate_resource_catalog
+from content_tools.client_zone import encode_client_zone_table
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +66,12 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
             "dialogue_for_npc", "uses_map_asset", "requires_quest", "rewards_item",
             "references_option", "compiled_lua_counterpart", "applies_effect", "portal_targets_zone",
         }.issubset(relations))
+        race_treasure_edges = [edge for edge in self.catalog["dependencies"]
+                               if edge["from"] == "db:MonsterInfo:4"
+                               and edge["relation"] == "uses_treasure_table"]
+        self.assertEqual({"treasure_owner_race=slayer", "treasure_owner_race=vampire",
+                          "treasure_owner_race=ousters"},
+                         {edge.get("condition") for edge in race_treasure_edges})
         self.assertGreater(self.catalog["summary"]["entities_by_kind"]["quest_definition"], 0)
         zone = self.catalog["entities"]["db:ZoneInfo:72"]
         self.assertIn("PayPlayZone", zone["zone_model"]["restrictions"])
@@ -138,6 +145,56 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         count, total_bytes = verify_client_map_roundtrips(self.install_root)
         self.assertEqual(1, count)
         self.assertEqual((self.install_root / "Data" / "Map" / "test.map").stat().st_size, total_bytes)
+
+    def test_installed_client_filedef_and_zone_map_relationships_are_catalogued(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="darkeden-client-zone-deps-") as temp:
+            root = Path(temp)
+            info = root / "Data" / "Info"
+            maps = root / "Data" / "Map"
+            info.mkdir(parents=True)
+            maps.mkdir(parents=True)
+            (info / "FileDef.inf").write_text(
+                "# FILE_INFO_ZONE : Data\\\\Info\\\\ignored.inf\n"
+                "FILE_INFO_ZONE : Data\\\\Info\\\\Zone.inf\n",
+                encoding="latin1")
+            zone = {"format": "darkeden-client-zone-table", "version": 1,
+                    "entries": [{"id": 72, "name": "Test", "property": 0,
+                                 "music_slayer": 0, "music_vampire": 0,
+                                 "filename": r"Data\Map\test.map",
+                                 "info_filename": r"Data\Map\test.mip", "teen_filename": "",
+                                 "sounds": [], "safety": 0, "creature_color_set": 0,
+                                 "minimap_sprite_id": 0, "holy_land": 0,
+                                 "chat_mask_by_race": 0, "cannot_attack_in_safe": 0,
+                                 "cannot_use_special_item": 0, "competence_zone": 0, "pk_type": 0}],
+                    "trailing_bytes": b""}
+            (info / "Zone.inf").write_bytes(encode_client_zone_table(zone))
+            (maps / "test.map").write_bytes(encode_client_map({
+                "format": "darkeden-client-map", "version": 1,
+                "header": {"version": b"=MAP_2000_05_10=", "zone_id": 72,
+                           "zone_group_id": 1, "zone_name": b"Test", "zone_type": 0,
+                           "zone_level": 0, "description": b"", "type_width": 1},
+                "tile_file_position": 0, "object_file_position": 0, "width": 1,
+                "height": 1, "tiles": [{"x": 0, "y": 0, "sprite_id": 0,
+                                         "properties": 0, "light": 0}],
+                "objects": [], "trailing_bytes": b""}))
+            (maps / "test.mip").write_bytes(b"minimap")
+            catalog = build_resource_catalog(ROOT, root)
+            edges = catalog["dependencies"]
+            self.assertTrue(any(edge["relation"] == "configures_client_resource"
+                                and edge["to"] == "file:client-install:Data/Info/Zone.inf"
+                                for edge in edges))
+            self.assertTrue(any(edge["relation"] == "selects_client_zone_map"
+                                and edge["to"] == "file:client-install:Data/Map/test.map"
+                                for edge in edges))
+            self.assertTrue(any(edge["relation"] == "map_header_matches_client_zone_record"
+                                and edge["to"] == "file:client-install:Data/Map/test.map"
+                                for edge in edges))
+            self.assertTrue(any(edge["relation"] == "selects_client_zone_minimap"
+                                and edge["to"] == "file:client-install:Data/Map/test.mip"
+                                for edge in edges))
+            self.assertTrue(any(edge["relation"] == "client_zone_id_matches_server_zone"
+                                and edge["to"] == "db:ZoneInfo:72"
+                                and edge["status"] == "inferred" for edge in edges))
 
     def test_server_map_codecs_round_trip_all_seed_maps(self) -> None:
         for path in (ROOT / "data").glob("*.smp"):

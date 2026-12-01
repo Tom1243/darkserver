@@ -31,6 +31,7 @@
           "relation": {"type": "string"},
           "status": {"enum": ["verified", "inferred"]},
           "evidence": {"type": "string"},
+          "condition": {"type": "string"},
           "occurrences": {"type": "integer", "minimum": 1}
         },
         "additionalProperties": false
