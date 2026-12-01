@@ -7,7 +7,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from content_tools.catalog import _rows as parse_catalog_seed_rows
-from content_tools.sql_verify import TableCountMismatch, compare_table_counts
+from content_tools.sql_verify import (DatabaseIdentityError, TableCountMismatch,
+                                      compare_table_counts, parse_database_identity)
 from content_tools.sql_content import (DEPLOYABLE_TABLES, SqlContentError, compile_sources,
                                       parse_schema, parse_seed_rows, verify_database_seed,
                                       verify_seed_roundtrip)
@@ -95,6 +96,21 @@ class SqlContentTests(unittest.TestCase):
             compare_table_counts(expected, "AbnormalList\t2\nARInfo\t16\n")
         with self.assertRaisesRegex(TableCountMismatch, "duplicate table name"):
             compare_table_counts(expected, "ARInfo\t15\nARInfo\t15\nAbnormalList\t2\n")
+
+    def test_database_identity_parses_separate_mysql_batch_columns(self):
+        self.assertEqual(
+            parse_database_identity("DARKEDEN\t47603b6b4e0d\t5.7.44\n"),
+            ("DARKEDEN", "47603b6b4e0d", "5.7.44"),
+        )
+
+    def test_database_identity_rejects_mysql_escaped_tabs_inside_one_field(self):
+        # CONCAT(..., CHAR(9), ...) is escaped by mysql -B as literal backslash-t.
+        with self.assertRaisesRegex(DatabaseIdentityError, "exactly three"):
+            parse_database_identity(r"DARKEDEN\t47603b6b4e0d\t5.7.44")
+        for malformed in ("DARKEDEN\t\t5.7.44", "DARKEDEN\thost", "USERINFO\thost\t5.7.44",
+                          "DARKEDEN\thost\t5.7.44\textra"):
+            with self.subTest(value=malformed), self.assertRaises(DatabaseIdentityError):
+                parse_database_identity(malformed)
 
     def test_edit_compiles_to_only_keyed_upsert(self):
         edited = json.loads(json.dumps(self.doc))

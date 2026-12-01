@@ -46,8 +46,41 @@ standalone/sql-content-verify.sh fresh-init-check
 
 This starts only MySQL under a unique temporary Compose project and volume,
 compares every actual table row count with the checked-in seed, then removes
-only that temporary project/volume. Expected: 374 tables, 234 populated,
+only that temporary project/volume, including when verification exits with an
+error or receives an interrupt. Expected: 374 tables, 234 populated,
 65,397 rows match. It does not use either permanent database volume.
+
+If a temporary project was left behind by an older verifier version, inspect
+its Compose labels before removing anything:
+
+```bash
+docker ps -a --filter 'label=com.docker.compose.project' \
+  --format 'table {{.ID}}\t{{.Names}}\t{{.Label "com.docker.compose.project"}}'
+docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }} {{range .Mounts}}{{if eq .Destination "/var/lib/mysql"}}{{.Name}}{{end}}{{end}}' <container-id>
+```
+
+Only for a confirmed `darkeden-sqlfresh-*` project with its matching
+`darkeden-sqlfresh-*-world` volume, remove that exact container and volume:
+
+```bash
+docker rm -f <confirmed-container-id>
+docker volume rm <confirmed-temporary-volume>
+```
+
+### MySQL stale bind-mount recovery
+
+If the existing selfbuilt MySQL container reports
+`/opt/darkeden-admin: Stale file handle` after a Git update, recreate only that
+service. This keeps its named database volume and does not recreate the game
+service or production stack:
+
+```bash
+docker compose --env-file standalone/.env.selfbuilt -p darkeden-selfbuilt \
+  -f standalone/compose.selfbuilt.yaml up -d --force-recreate --no-deps odk-mysql
+standalone/sql-content-verify.sh target
+```
+
+Do not add `down -v`; it would remove the persistent selfbuilt database volume.
 
 ## Target identity and recovery checkpoint
 

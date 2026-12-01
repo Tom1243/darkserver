@@ -8,6 +8,10 @@ cd "$ROOT"
 COMPOSE=(docker compose --env-file standalone/.env.selfbuilt -p darkeden-selfbuilt -f standalone/compose.selfbuilt.yaml)
 EXPECTED_VOLUME=darkeden_selfbuilt_world
 DB_SERVICE=odk-mysql
+FRESH_COMPOSE=()
+FRESH_OVERRIDE=
+FRESH_TMP=
+FRESH_CLEANUP_DONE=false
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
 usage() {
@@ -31,8 +35,17 @@ dc() { "${COMPOSE[@]}" "$@"; }
 db_client() { dc exec -T "$DB_SERVICE" bash /opt/darkeden-admin sql "$@"; }
 db_query() { db_client mysql --protocol=tcp -h127.0.0.1 -uelcastle -N -B -D DARKEDEN "$@"; }
 
+cleanup_fresh() {
+  [[ "$FRESH_CLEANUP_DONE" == false ]] || return 0
+  FRESH_CLEANUP_DONE=true
+  "${FRESH_COMPOSE[@]}" down -v >/dev/null 2>&1 || true
+  rm -f "$FRESH_OVERRIDE"
+  rm -rf "$FRESH_TMP"
+}
+
 target_guard() {
-  local cid project service volume identity
+  local cid project service volume identity identity_fields_text
+  local -a identity_fields
   cid=$(dc ps -q "$DB_SERVICE")
   [[ -n "$cid" ]] || die "selfbuilt database service is not running"
   project=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$cid")
@@ -41,10 +54,23 @@ target_guard() {
   [[ "$project" == darkeden-selfbuilt ]] || die "database container belongs to Compose project '$project'"
   [[ "$service" == "$DB_SERVICE" ]] || die "unexpected database service label '$service'"
   [[ "$volume" == "$EXPECTED_VOLUME" ]] || die "database uses volume '$volume', expected '$EXPECTED_VOLUME'"
-  identity=$(db_query -e 'SELECT CONCAT(DATABASE(), CHAR(9), @@hostname, CHAR(9), VERSION())')
-  [[ "$identity" == DARKEDEN$'\t'* ]] || die "database identity check failed: $identity"
-  printf 'TARGET OK: project=%s service=%s volume=%s database=%s\n' "$project" "$service" "$volume" "${identity%%$'\t'*}"
-  printf 'SERVER: %s\n' "${identity#*$'\t'}"
+  identity=$(db_query -e 'SELECT DATABASE(), @@hostname, VERSION()')
+  if ! identity_fields_text=$(python3 - "$identity" <<'PY'
+import sys
+from content_tools.sql_verify import DatabaseIdentityError, parse_database_identity
+try:
+    print("\n".join(parse_database_identity(sys.argv[1])))
+except DatabaseIdentityError as exc:
+    print(exc, file=sys.stderr)
+    raise SystemExit(1)
+PY
+  ); then
+    die "database identity check failed: $identity"
+  fi
+  mapfile -t identity_fields <<< "$identity_fields_text"
+  ((${#identity_fields[@]} == 3)) || die "database identity check failed: $identity"
+  printf 'TARGET OK: project=%s service=%s volume=%s database=%s\n' "$project" "$service" "$volume" "${identity_fields[0]}"
+  printf 'SERVER: %s %s\n' "${identity_fields[1]}" "${identity_fields[2]}"
   printf '%s\n' "$cid"
 }
 
@@ -190,33 +216,33 @@ deploy_sql() {
 }
 
 fresh_init_check() {
-  local stamp project volume override seed_expected actual_expected tmp
+  local stamp project volume
   stamp=$(date -u +%Y%m%d%H%M%S)-$$
   project="darkeden-sqlfresh-$stamp"
   volume="${project}-world"
-  override=$(mktemp)
-  tmp=$(mktemp -d)
-  cat > "$override" <<EOF
+  FRESH_OVERRIDE=$(mktemp)
+  FRESH_TMP=$(mktemp -d)
+  FRESH_CLEANUP_DONE=false
+  cat > "$FRESH_OVERRIDE" <<EOF
 volumes:
   selfbuilt_world:
     name: $volume
 EOF
-  local fresh_compose=(docker compose --env-file standalone/.env.selfbuilt -p "$project" -f standalone/compose.selfbuilt.yaml -f "$override")
-  cleanup_fresh() {
-    "${fresh_compose[@]}" down -v >/dev/null 2>&1 || true
-    rm -f "$override"
-    rm -rf "$tmp"
-  }
-  trap cleanup_fresh RETURN
-  "${fresh_compose[@]}" up -d --wait "$DB_SERVICE"
+  FRESH_COMPOSE=(docker compose --env-file standalone/.env.selfbuilt -p "$project" -f standalone/compose.selfbuilt.yaml -f "$FRESH_OVERRIDE")
+  # EXIT handles die/errexit paths too; RETURN only runs on a normal function
+  # return and previously left the disposable MySQL container behind on errors.
+  trap cleanup_fresh EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  "${FRESH_COMPOSE[@]}" up -d --wait "$DB_SERVICE"
   local cid label mounted
-  cid=$("${fresh_compose[@]}" ps -q "$DB_SERVICE")
+  cid=$("${FRESH_COMPOSE[@]}" ps -q "$DB_SERVICE")
   label=$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$cid")
   mounted=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/mysql"}}{{.Name}}{{end}}{{end}}' "$cid")
   [[ "$label" == "$project" && "$mounted" == "$volume" ]] || die "fresh-init container/volume identity mismatch"
   printf 'FRESH TARGET: project=%s volume=%s\n' "$label" "$mounted"
   # Use the same credential-extracting helper mounted into this service.
-  python3 - "$tmp/expected.tsv" "$tmp/query.sql" <<'PY'
+  python3 - "$FRESH_TMP/expected.tsv" "$FRESH_TMP/query.sql" <<'PY'
 import sys
 from pathlib import Path
 from content_tools.sql_content import DEFAULT_SEED, parse_schema, parse_seed_rows
@@ -227,9 +253,9 @@ Path(sys.argv[1]).write_text("".join(f"{name}\t{counts[name]}\n" for name in sor
 queries = [f"SELECT '{name}', COUNT(*) FROM DARKEDEN.`{name}`" for name in sorted(tables)]
 Path(sys.argv[2]).write_text(" UNION ALL\n".join(queries) + ";\n", encoding="utf-8")
 PY
-  "${fresh_compose[@]}" exec -T "$DB_SERVICE" bash /opt/darkeden-admin sql mysql \
-    --protocol=tcp -h127.0.0.1 -uelcastle -D DARKEDEN -N -B < "$tmp/query.sql" > "$tmp/actual.tsv"
-  python3 - "$tmp/expected.tsv" "$tmp/actual.tsv" <<'PY'
+  "${FRESH_COMPOSE[@]}" exec -T "$DB_SERVICE" bash /opt/darkeden-admin sql mysql \
+    --protocol=tcp -h127.0.0.1 -uelcastle -D DARKEDEN -N -B < "$FRESH_TMP/query.sql" > "$FRESH_TMP/actual.tsv"
+  python3 - "$FRESH_TMP/expected.tsv" "$FRESH_TMP/actual.tsv" <<'PY'
 import sys
 from pathlib import Path
 from content_tools.sql_verify import TableCountMismatch, compare_table_counts
@@ -241,7 +267,7 @@ except TableCountMismatch as exc:
     raise SystemExit(1)
 PY
   local table_count populated row_count
-  read -r table_count populated row_count < <(python3 - "$tmp/expected.tsv" <<'PY'
+  read -r table_count populated row_count < <(python3 - "$FRESH_TMP/expected.tsv" <<'PY'
 import sys
 rows = [line.rstrip("\n").split("\t") for line in open(sys.argv[1], encoding="utf-8")]
 print(len(rows), sum(int(count) > 0 for _, count in rows), sum(int(count) for _, count in rows))
@@ -250,7 +276,7 @@ PY
   [[ "$table_count" == 374 && "$populated" == 234 && "$row_count" == 65397 ]] || die "repository seed totals changed: $table_count/$populated/$row_count"
   printf 'FRESH INIT OK: %s tables, %s populated, %s data rows match the SQL seed exactly.\n' "$table_count" "$populated" "$row_count"
   cleanup_fresh
-  trap - RETURN
+  trap - EXIT INT TERM
 }
 
 case "${1:-}" in

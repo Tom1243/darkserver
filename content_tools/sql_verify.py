@@ -9,6 +9,28 @@ class TableCountMismatch(ValueError):
     """The database's table row counts differ from the expected seed."""
 
 
+class DatabaseIdentityError(ValueError):
+    """The MySQL identity query did not return its three expected columns."""
+
+
+def parse_database_identity(report: str) -> tuple[str, str, str]:
+    """Parse the three-column MySQL batch result without accepting escaped joins.
+
+    MySQL's batch mode escapes tabs embedded in a single field as the two
+    characters ``\\t``. Returning DATABASE(), @@hostname, and VERSION() as
+    separate columns instead produces literal tab delimiters between fields.
+    """
+    fields = report.rstrip("\r\n").split("\t")
+    if len(fields) != 3 or any(not field for field in fields):
+        raise DatabaseIdentityError(
+            "expected exactly three non-empty tab-separated database identity fields"
+        )
+    database, hostname, version = fields
+    if database != "DARKEDEN":
+        raise DatabaseIdentityError(f"unexpected database name {database!r}")
+    return database, hostname, version
+
+
 def _table_counts(report: str, label: str) -> dict[str, int]:
     counts: dict[str, int] = {}
     for line_number, line in enumerate(report.splitlines(), 1):
