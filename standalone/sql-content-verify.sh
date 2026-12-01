@@ -101,7 +101,7 @@ write_checkpoint() {
   umask 077
   temporary=$(mktemp "${dump}.partial.XXXXXX")
   trap 'rm -f "$temporary"' RETURN
-  db_client mysqldump --protocol=tcp -h127.0.0.1 -uelcastle \
+  db_client mysqldump --no-tablespaces --protocol=tcp -h127.0.0.1 -uelcastle \
     --single-transaction --hex-blob \
     --skip-comments --skip-dump-date --databases DARKEDEN USERINFO | gzip -n > "$temporary"
   mv "$temporary" "$dump"
@@ -172,7 +172,7 @@ PY
   local ignores=()
   local table
   for table in "${tables[@]}"; do ignores+=("--ignore-table=DARKEDEN.$table"); done
-  db_client mysqldump --protocol=tcp -h127.0.0.1 -uelcastle \
+  db_client mysqldump --no-tablespaces --protocol=tcp -h127.0.0.1 -uelcastle \
     --single-transaction --skip-comments --skip-dump-date --skip-add-locks \
     --skip-extended-insert --order-by-primary "${ignores[@]}" \
     --databases DARKEDEN USERINFO | sha256sum | awk '{print $1}' > "$output"

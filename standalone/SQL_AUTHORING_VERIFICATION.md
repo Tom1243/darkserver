@@ -21,7 +21,7 @@ python3 -m content_tools sql-compile --output /tmp/darkeden-definitions.sql
 The publication script checks `origin/selfbuilt` with `git ls-remote`, verifies
 HEAD, then compares sizes and SHA-256 hashes for the seed, schema inventory,
 and all editable SQL JSON files against the commit's Git objects. Expected:
-45 tests pass; full seed 374 tables / 234 populated / 65,397 rows; all 83
+49 tests pass; full seed 374 tables / 234 populated / 65,397 rows; all 83
 sources and 7,046 records validate; baseline compile has zero DML.
 
 To reproduce the combined catalog, use the same two roots as the prior Tower
@@ -106,6 +106,9 @@ cat "${CHECKPOINT}.manifest"
 ```
 
 The dump contains private account/character records; do not commit or share it.
+The checkpoint and deployment fingerprint helpers pass `--no-tablespaces` to
+`mysqldump`, avoiding the MySQL 5.7 PROCESS-privilege warning without changing
+the captured table data.
 To restore, keep the game stopped, rerun `target`, verify the sidecar SHA-256,
 then replay only to the selfbuilt container:
 
@@ -157,7 +160,7 @@ umask 077
 PROBE_DIR=$(mktemp -d /tmp/darkeden-sql-probe.XXXXXX)
 TARGET_ID=4
 DB=(docker compose --env-file standalone/.env.selfbuilt -p darkeden-selfbuilt -f standalone/compose.selfbuilt.yaml exec -T odk-mysql)
-"${DB[@]}" bash /opt/darkeden-admin sql mysqldump --protocol=tcp -h127.0.0.1 -uelcastle \
+"${DB[@]}" bash /opt/darkeden-admin sql mysqldump --no-tablespaces --protocol=tcp -h127.0.0.1 -uelcastle \
   --no-create-info --replace --skip-comments --skip-dump-date --skip-add-locks \
   --where="MType=$TARGET_ID" DARKEDEN MonsterInfo \
   > "/mnt/user/appdata/darkeden-selfbuilt/checkpoints/MonsterInfo-$TARGET_ID-before.sql"
@@ -219,3 +222,6 @@ The inventory currently classifies 82 static tables, one dormant definition,
 candidates, and 241 `unclassified_preserved` tables. Those 241 remain outside
 the authoring allowlist until loader and write-path evidence establishes
 ownership. No practical custom-content milestone is included.
+
+The verified Tower results and the precise remaining limitations are recorded
+in [`SQL_AUTHORING_CHECKPOINT.md`](SQL_AUTHORING_CHECKPOINT.md).

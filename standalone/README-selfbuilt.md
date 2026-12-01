@@ -11,6 +11,8 @@ checkpoints, fresh-seed checks, repeat-safe composite-index migration, and
 transactional generated-SQL exercises, is in
 [`SQL_AUTHORING_VERIFICATION.md`](SQL_AUTHORING_VERIFICATION.md). It uses only
 the isolated `darkeden-selfbuilt` project and volume.
+Tower's completed SQL authoring verification and current limitations are
+recorded in [`SQL_AUTHORING_CHECKPOINT.md`](SQL_AUTHORING_CHECKPOINT.md).
 
 ## Build
 
