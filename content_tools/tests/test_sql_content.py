@@ -1,10 +1,13 @@
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from content_tools.catalog import _rows as parse_catalog_seed_rows
+from content_tools.sql_verify import TableCountMismatch, compare_table_counts
 from content_tools.sql_content import (DEPLOYABLE_TABLES, SqlContentError, compile_sources,
                                       parse_schema, parse_seed_rows, verify_database_seed,
                                       verify_seed_roundtrip)
@@ -74,6 +77,24 @@ class SqlContentTests(unittest.TestCase):
         self.assertEqual(len(coat_rows), len(coat_source["rows"]))
         self.assertEqual([dict(zip(coat_source["columns"], row)) for row in coat_rows], coat_source["rows"])
         self.assertEqual(len(list(parse_catalog_seed_rows(raw, "CoatInfo"))), len(coat_source["rows"]))
+
+    def test_seed_count_comparison_uses_exact_mixed_case_keys_not_order_or_locale(self):
+        expected = "ARInfo\t15\nARObject\t7\nAbnormalList\t2\nAdvancementClassEXPInfo\t4\n"
+        actual = "AbnormalList\t2\nAdvancementClassEXPInfo\t4\nARObject\t7\nARInfo\t15\n"
+        for locale_name in ("C", "C.UTF-8"):
+            with self.subTest(locale=locale_name), patch.dict(os.environ, {"LC_ALL": locale_name}):
+                compare_table_counts(expected, actual)
+
+    def test_seed_count_comparison_rejects_missing_additional_case_changed_and_wrong_counts(self):
+        expected = "ARInfo\t15\nAbnormalList\t2\n"
+        with self.assertRaisesRegex(TableCountMismatch, "missing tables"):
+            compare_table_counts(expected, "abnormalList\t2\n")
+        with self.assertRaisesRegex(TableCountMismatch, "additional tables: 'arinfo'"):
+            compare_table_counts(expected, "AbnormalList\t2\narinfo\t15\n")
+        with self.assertRaisesRegex(TableCountMismatch, "row-count mismatches: 'ARInfo' expected 15, got 16"):
+            compare_table_counts(expected, "AbnormalList\t2\nARInfo\t16\n")
+        with self.assertRaisesRegex(TableCountMismatch, "duplicate table name"):
+            compare_table_counts(expected, "ARInfo\t15\nARInfo\t15\nAbnormalList\t2\n")
 
     def test_edit_compiles_to_only_keyed_upsert(self):
         edited = json.loads(json.dumps(self.doc))

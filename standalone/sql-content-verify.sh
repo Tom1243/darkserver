@@ -225,13 +225,21 @@ tables = parse_schema(raw)["tables"]
 counts = {name: len(parse_seed_rows(raw, name)) for name in tables}
 Path(sys.argv[1]).write_text("".join(f"{name}\t{counts[name]}\n" for name in sorted(tables)), encoding="utf-8")
 queries = [f"SELECT '{name}', COUNT(*) FROM DARKEDEN.`{name}`" for name in sorted(tables)]
-Path(sys.argv[2]).write_text(" UNION ALL\n".join(queries) + " ORDER BY 1;\n", encoding="utf-8")
+Path(sys.argv[2]).write_text(" UNION ALL\n".join(queries) + ";\n", encoding="utf-8")
 PY
   "${fresh_compose[@]}" exec -T "$DB_SERVICE" bash /opt/darkeden-admin sql mysql \
     --protocol=tcp -h127.0.0.1 -uelcastle -D DARKEDEN -N -B < "$tmp/query.sql" > "$tmp/actual.tsv"
-  if ! diff -u "$tmp/expected.tsv" "$tmp/actual.tsv"; then
-    die "fresh database row counts differ from checked-in seed; temporary database will be removed"
-  fi
+  python3 - "$tmp/expected.tsv" "$tmp/actual.tsv" <<'PY'
+import sys
+from pathlib import Path
+from content_tools.sql_verify import TableCountMismatch, compare_table_counts
+try:
+    compare_table_counts(Path(sys.argv[1]).read_text(encoding="utf-8"),
+                         Path(sys.argv[2]).read_text(encoding="utf-8"))
+except TableCountMismatch as exc:
+    print(f"FRESH SEED COUNT MISMATCH: {exc}", file=sys.stderr)
+    raise SystemExit(1)
+PY
   local table_count populated row_count
   read -r table_count populated row_count < <(python3 - "$tmp/expected.tsv" <<'PY'
 import sys
