@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 
 from content_tools.maps import (decode_client_map, decode_smp, decode_ssi, encode_client_map,
-                                encode_smp, encode_ssi, verify_client_map_roundtrips)
+                                encode_smp, encode_ssi, export_map_source, compile_map_sources,
+                                verify_client_map_roundtrips, verify_client_server_collision_pair,
+                                MapFormatError)
 from content_tools.resources import build_resource_catalog, validate_resource_catalog
 
 
@@ -163,6 +165,43 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         self.assertEqual(doc["tiles"], decoded["tiles"])
         self.assertEqual(doc["objects"], decoded["objects"])
         self.assertEqual(b"future-field", decoded["trailing_bytes"])
+
+    def test_map_source_export_and_compile_preserve_client_and_server_bytes(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="darkeden-map-source-") as temp:
+            root = Path(temp)
+            source_dir = root / "source"
+            output_dir = root / "output"
+            client_map = self.install_root / "Data" / "Map" / "test.map"
+            export_map_source(client_map, source_dir / "client" / "test.json")
+            for suffix in ("smp", "ssi"):
+                original = ROOT / "data" / f"devt.{suffix}"
+                export_map_source(original, source_dir / "server" / f"devt-{suffix}.json")
+            generated = compile_map_sources(source_dir, output_dir)
+            self.assertEqual(["client/test.map", "server/devt.smp", "server/devt.ssi"], generated)
+            for rel in generated:
+                original = (client_map if rel == "client/test.map" else ROOT / "data" / Path(rel).name)
+                self.assertEqual(original.read_bytes(), (output_dir / rel).read_bytes(), rel)
+
+    def test_client_server_collision_pair_verification_is_exact(self) -> None:
+        client_doc = {"format": "darkeden-client-map", "version": 1,
+                      "header": {"version": b"=MAP_2000_05_10=", "zone_id": 8002,
+                                 "zone_group_id": 0, "zone_name": b"Project Mang", "zone_type": 0,
+                                 "zone_level": 0, "description": b"", "type_width": 1},
+                      "tile_file_position": 0, "object_file_position": 0, "width": 1, "height": 1,
+                      "tiles": [{"x": 0, "y": 0, "sprite_id": 1, "properties": 2, "light": 0}],
+                      "objects": [], "trailing_bytes": b""}
+        server_doc = {"format": "darkeden-server-smp", "version": 1,
+                      "header": {"version": b"=SMP=", "zone_id": 8002, "zone_group_id": 0,
+                                 "zone_name": b"Project Mang", "zone_type": 0, "zone_level": 0,
+                                 "description": b""},
+                      "width": 1, "height": 1,
+                      "cells": [{"x": 0, "y": 0, "flags": 2}], "trailing_bytes": b""}
+        summary = verify_client_server_collision_pair(encode_client_map(client_doc), encode_smp(server_doc))
+        self.assertEqual({"zone_id": 8002, "width": 1, "height": 1, "cells": 1,
+                          "matching_cells": 1, "mismatches": 0}, summary)
+        client_doc["tiles"][0]["properties"] = 0
+        with self.assertRaisesRegex(MapFormatError, "collision grids differ"):
+            verify_client_server_collision_pair(encode_client_map(client_doc), encode_smp(server_doc))
 
     def test_catalog_includes_every_seed_table_and_classifies_state(self) -> None:
         entities = self.catalog["entities"]

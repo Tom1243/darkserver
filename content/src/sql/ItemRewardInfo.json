@@ -1577,6 +1577,33 @@
       "IType": 12,
       "OptionType": "",
       "TimeLimitSec": 14400
+    },
+    {
+      "RewardClass": 109,
+      "NPC": "MangKeeper",
+      "RewardID": 174,
+      "IClass": 46,
+      "IType": 4,
+      "OptionType": "",
+      "TimeLimitSec": 0
+    },
+    {
+      "RewardClass": 110,
+      "NPC": "MangKeeper",
+      "RewardID": 175,
+      "IClass": 46,
+      "IType": 4,
+      "OptionType": "",
+      "TimeLimitSec": 0
+    },
+    {
+      "RewardClass": 111,
+      "NPC": "MangKeeper",
+      "RewardID": 176,
+      "IClass": 46,
+      "IType": 4,
+      "OptionType": "",
+      "TimeLimitSec": 0
     }
   ],
   "delete": []

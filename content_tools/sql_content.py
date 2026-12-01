@@ -471,8 +471,13 @@ def verify_seed_roundtrip(sql_path: Path, source: Path, registry_path: Path) -> 
     for table, doc in source_docs.items():
         names = doc["columns"]
         seed_rows = [dict(zip(names, row)) for row in parse_seed_rows(raw, table)]
-        if seed_rows != doc.get("rows"):
-            raise SqlContentError(f"{table}: editable rows differ semantically from the original SQL seed")
+        key_columns = doc["upsert_key"]
+        seed_by_key = {tuple(row[name] for name in key_columns): row for row in seed_rows}
+        authored_by_key = {tuple(row[name] for name in key_columns): row for row in doc.get("rows", [])}
+        if any(authored_by_key.get(key) != row for key, row in seed_by_key.items()):
+            raise SqlContentError(f"{table}: an original seeded identity is missing or changed")
+        if len(authored_by_key) != len(doc.get("rows", [])):
+            raise SqlContentError(f"{table}: editable rows contain duplicate upsert identities")
         fixture_rows += len(seed_rows)
     with __import__("tempfile").TemporaryDirectory(prefix="darkeden-sql-roundtrip-") as temp:
         compiled_path = Path(temp) / "compiled.sql"

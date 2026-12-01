@@ -12,11 +12,14 @@ import tempfile
 from pathlib import Path
 
 from . import __version__
-from .maps import MapFormatError, verify_client_map_roundtrips
+from .maps import (MapFormatError, compile_map_sources, export_map_source,
+                   verify_client_map_roundtrips, verify_client_server_collision_pair)
 from .visual import (VisualFormatError, decode_visual_bytes, encode_visual_document,
                      verify_visual_tree)
 from .catalog import make_catalog
 from .rpk import RpkExtractionError, extract_rpk
+from .client_zone import (ClientZoneFormatError, compile_client_zone_source,
+                          export_client_zone_source)
 from .resources import load_resource_catalog, validate_resource_catalog, write_resource_catalog
 from .treasure import ContentError, compile_directory, decode_binary, load_catalog, load_json, source_digest
 from .sql_content import (DEFAULT_SCHEMA as DEFAULT_SQL_SCHEMA, DEFAULT_SOURCE as DEFAULT_SQL_SOURCE,
@@ -201,6 +204,61 @@ def verify_client_maps_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def map_export_cmd(args: argparse.Namespace) -> int:
+    source, output = Path(args.input), Path(args.output)
+    try:
+        export_map_source(source, output)
+    except (OSError, MapFormatError) as exc:
+        raise ContentError(f"cannot export map source {source}: {exc}") from exc
+    print(f"Exported {source} to {output}")
+    return 0
+
+
+def map_compile_cmd(args: argparse.Namespace) -> int:
+    source_dir, output_dir = Path(args.source), Path(args.output)
+    try:
+        ensure_safe_output(source_dir, output_dir)
+        names = compile_map_sources(source_dir, output_dir)
+    except (OSError, MapFormatError, ContentError) as exc:
+        raise ContentError(f"cannot compile map sources in {source_dir}: {exc}") from exc
+    print(f"Compiled {len(names)} map resources into {output_dir}")
+    for name in names:
+        print(f"  {name}")
+    return 0
+
+
+def client_zone_export_cmd(args: argparse.Namespace) -> int:
+    source, output = Path(args.input), Path(args.output)
+    try:
+        export_client_zone_source(source, output)
+    except (OSError, ClientZoneFormatError) as exc:
+        raise ContentError(f"cannot export client Zone.inf {source}: {exc}") from exc
+    print(f"Exported {source} to {output}")
+    return 0
+
+
+def client_zone_compile_cmd(args: argparse.Namespace) -> int:
+    source, output = Path(args.input), Path(args.output)
+    try:
+        ensure_safe_output(source, output.parent)
+        compile_client_zone_source(source, output)
+    except (OSError, json.JSONDecodeError, ClientZoneFormatError, ContentError) as exc:
+        raise ContentError(f"cannot compile client Zone.inf source {source}: {exc}") from exc
+    print(f"Compiled {source} to {output}")
+    return 0
+
+
+def map_verify_pair_cmd(args: argparse.Namespace) -> int:
+    client_map, server_smp = Path(args.client_map), Path(args.server_smp)
+    try:
+        result = verify_client_server_collision_pair(client_map.read_bytes(), server_smp.read_bytes())
+    except (OSError, MapFormatError) as exc:
+        raise ContentError(f"client/server map pair verification failed: {exc}") from exc
+    print(f"PASS: zone {result['zone_id']} {result['width']}x{result['height']}; "
+          f"all {result['matching_cells']:,} client/server collision cells match.")
+    return 0
+
+
 def sql_export_seed_cmd(args: argparse.Namespace) -> int:
     try:
         tables, rows = export_seed(Path(args.sql), Path(args.schema), Path(args.output),
@@ -367,6 +425,26 @@ def main() -> int:
     p = sub.add_parser("verify-client-maps", help="verify installed client MAP files round-trip byte-for-byte")
     p.add_argument("--client-root", required=True, help="installed client root or its Data directory")
     p.set_defaults(run=verify_client_maps_cmd)
+    p = sub.add_parser("map-export", help="export one SMP/SSI/MAP resource to readable JSON source")
+    p.add_argument("input", help="server .smp/.ssi or installed client .map file")
+    p.add_argument("output", help="JSON source output path")
+    p.set_defaults(run=map_export_cmd)
+    p = sub.add_parser("map-compile", help="compile map JSON sources into an isolated staging directory")
+    p.add_argument("--source", required=True, help="map JSON source directory")
+    p.add_argument("--output", required=True, help="generated map staging directory")
+    p.set_defaults(run=map_compile_cmd)
+    p = sub.add_parser("client-zone-export", help="export installed client Data/Info/Zone.inf to readable JSON")
+    p.add_argument("input", help="installed binary Zone.inf")
+    p.add_argument("output", help="JSON source output path")
+    p.set_defaults(run=client_zone_export_cmd)
+    p = sub.add_parser("client-zone-compile", help="compile client Zone.inf JSON to a staging binary")
+    p.add_argument("input", help="JSON exported by client-zone-export")
+    p.add_argument("output", help="generated Zone.inf path")
+    p.set_defaults(run=client_zone_compile_cmd)
+    p = sub.add_parser("map-verify-pair", help="strictly verify a client MAP and server SMP collision pair")
+    p.add_argument("client_map", help="installed or generated client .map file")
+    p.add_argument("server_smp", help="server .smp file for the same zone")
+    p.set_defaults(run=map_verify_pair_cmd)
     p = sub.add_parser("sql-export-seed", help="inventory the full seed schema and export supported static definitions to JSON")
     p.add_argument("--sql", default=str(DEFAULT_SQL_SEED))
     p.add_argument("--userinfo-sql", default=str(ROOT / "initdb" / "USERINFO.sql"),

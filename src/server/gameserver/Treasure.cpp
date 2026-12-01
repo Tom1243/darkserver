@@ -738,7 +738,10 @@ bool Treasure::getRandomItem(ITEM_TEMPLATE* pTemplate)
     else
         EventMultiplier = 1;
 
-    if (ItemRatio < m_ItemRatio * EventMultiplier) {
+    int effectiveItemRatio = (m_ItemRatio >= TREASURE_RATIO_MODULUS)
+                                 ? TREASURE_RATIO_MODULUS
+                                 : static_cast<int>(m_ItemRatio * EventMultiplier);
+    if (ItemRatio < effectiveItemRatio) {
         int OptionRatio = rand() % TREASURE_RATIO_MODULUS;
 
         if (OptionRatio < m_OptionRatio) {
@@ -759,7 +762,7 @@ bool Treasure::getRandomItem(ITEM_TEMPLATE* pTemplate)
             preRatioSum = ratioSum;
             ratioSum += pTIC->getRatio();
 
-            if (itemClassRatio > preRatioSum && itemClassRatio < ratioSum) {
+            if (itemClassRatio >= preRatioSum && itemClassRatio < ratioSum) {
                 pTemplate->ItemClass = pTIC->getItemClass();
                 if (pTIC->getRandomItem(pTemplate))
                     return true;
@@ -781,7 +784,9 @@ bool Treasure::getRandomItem(ITEM_TEMPLATE* pTemplate, int nPercent)
 
     int ItemRatio = rand() % TREASURE_RATIO_MODULUS;
 
-    int ModifyItemRatio = getPercentValue(m_ItemRatio, nPercent);
+    int ModifyItemRatio = (m_ItemRatio >= TREASURE_RATIO_MODULUS)
+                              ? TREASURE_RATIO_MODULUS
+                              : getPercentValue(m_ItemRatio, nPercent);
 
     //	cout << "Item value : " << ItemRatio << endl;
     //	cout << "Bonus Ratio : " << nPercent << endl;
@@ -812,7 +817,7 @@ bool Treasure::getRandomItem(ITEM_TEMPLATE* pTemplate, int nPercent)
             preRatioSum = ratioSum;
             ratioSum += pTIC->getRatio();
 
-            if (itemClassRatio > preRatioSum && itemClassRatio < ratioSum) {
+            if (itemClassRatio >= preRatioSum && itemClassRatio < ratioSum) {
                 pTemplate->ItemClass = pTIC->getItemClass();
                 // add by Sonic 2006.10.21
                 pTIC->setRndItemOptionMax(getRndItemOptionMax());

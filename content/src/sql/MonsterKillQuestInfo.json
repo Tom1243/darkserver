@@ -907,6 +907,48 @@
       "RewardClass": 108,
       "EventQuest": 0,
       "QuestLevel": 0
+    },
+    {
+      "QuestID": 109,
+      "NPC": "MangKeeper",
+      "TargetSType": 249,
+      "IsChief": 0,
+      "Goal": 5,
+      "TimeLimitSec": 3600,
+      "Race": 0,
+      "MinGrade": 1,
+      "MaxGrade": 255,
+      "RewardClass": 109,
+      "EventQuest": 0,
+      "QuestLevel": 0
+    },
+    {
+      "QuestID": 110,
+      "NPC": "MangKeeper",
+      "TargetSType": 249,
+      "IsChief": 0,
+      "Goal": 5,
+      "TimeLimitSec": 3600,
+      "Race": 1,
+      "MinGrade": 1,
+      "MaxGrade": 255,
+      "RewardClass": 110,
+      "EventQuest": 0,
+      "QuestLevel": 0
+    },
+    {
+      "QuestID": 111,
+      "NPC": "MangKeeper",
+      "TargetSType": 249,
+      "IsChief": 0,
+      "Goal": 5,
+      "TimeLimitSec": 3600,
+      "Race": 2,
+      "MinGrade": 1,
+      "MaxGrade": 255,
+      "RewardClass": 111,
+      "EventQuest": 0,
+      "QuestLevel": 0
     }
   ],
   "delete": []

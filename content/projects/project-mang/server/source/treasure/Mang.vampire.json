@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../schema/treasure.schema.json",
+  "format": "darkeden-treasure",
+  "schema_version": 1,
+  "source_file": "Mang.vampire.bin",
+  "treasures": [
+    {
+      "item_chance": 100000,
+      "option_chance": 0,
+      "item_classes": [
+        {
+          "id": 6,
+          "weight": 100000,
+          "items": [
+            {
+              "type_id": 0,
+              "weight": 100000,
+              "options": [],
+              "label": "Tool Kit"
+            }
+          ],
+          "label": "ETC"
+        }
+      ]
+    }
+  ]
+}

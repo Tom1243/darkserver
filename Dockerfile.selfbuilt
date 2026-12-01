@@ -113,6 +113,9 @@ COPY data/ /home/darkeden/vs/data/
 COPY --from=content-builder /compiled/data/ /home/darkeden/vs/data/
 COPY --from=content-builder /compiled/content-build-info.txt \
     /usr/share/darkeden-build/content-build-info.txt
+# Project-specific generated maps and Mang race loot tables are reviewed,
+# reproducible binary outputs kept with the authored project sources.
+COPY content/projects/project-mang/server/output/data/ /home/darkeden/vs/data/
 COPY docker/conf/ /home/darkeden/vs/conf/
 COPY standalone/start.sh /opt/darkeden-start.sh
 

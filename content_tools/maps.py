@@ -8,6 +8,7 @@ bytes so decode/encode can be used as a lossless editing foundation.
 from __future__ import annotations
 
 import hashlib
+import json
 import struct
 from collections import Counter
 from pathlib import Path
@@ -16,6 +17,143 @@ from typing import Any
 
 class MapFormatError(ValueError):
     pass
+
+
+_MAP_FORMATS = {".smp": "darkeden-server-smp", ".ssi": "darkeden-server-ssi",
+                ".map": "darkeden-client-map"}
+
+
+def _map_document_to_json(doc: dict[str, Any], source_file: str) -> dict[str, Any]:
+    """Convert a decoded map to stable, editable JSON (byte fields use hex)."""
+    result = dict(doc)
+    result["source_file"] = source_file
+    if "header" in result:
+        header = dict(result["header"])
+        for field in ("version", "zone_name", "description"):
+            if field in header:
+                header[field + "_hex"] = bytes(header.pop(field)).hex()
+        result["header"] = header
+    if "trailing_bytes" in result:
+        result["trailing_bytes_hex"] = bytes(result.pop("trailing_bytes")).hex()
+    return result
+
+
+def _map_document_from_json(value: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """Restore a map document exported by :func:`export_map_source`.
+
+    Hex is used only for opaque byte fields. Tile, collision, portal, region,
+    and placed-object records remain ordinary editable JSON values.
+    """
+    source_file = value.get("source_file")
+    if not isinstance(source_file, str) or Path(source_file).name != source_file:
+        raise MapFormatError("map source_file must be a plain filename")
+    suffix = Path(source_file).suffix.lower()
+    if suffix not in _MAP_FORMATS or value.get("format") != _MAP_FORMATS[suffix]:
+        raise MapFormatError(f"source_file extension {suffix!r} does not match map format {value.get('format')!r}")
+    doc = dict(value)
+    doc.pop("source_file")
+    if "header" in doc:
+        header = dict(doc["header"])
+        for field in ("version", "zone_name", "description"):
+            encoded = header.pop(field + "_hex", None)
+            if encoded is not None:
+                if not isinstance(encoded, str) or len(encoded) % 2:
+                    raise MapFormatError(f"header.{field}_hex must be an even-length hex string")
+                try:
+                    header[field] = bytes.fromhex(encoded)
+                except ValueError as exc:
+                    raise MapFormatError(f"header.{field}_hex is not valid hexadecimal") from exc
+        doc["header"] = header
+    trailing = doc.pop("trailing_bytes_hex", "")
+    if not isinstance(trailing, str) or len(trailing) % 2:
+        raise MapFormatError("trailing_bytes_hex must be an even-length hex string")
+    try:
+        doc["trailing_bytes"] = bytes.fromhex(trailing)
+    except ValueError as exc:
+        raise MapFormatError("trailing_bytes_hex is not valid hexadecimal") from exc
+    return source_file, doc
+
+
+def export_map_source(binary_path: Path, json_path: Path) -> None:
+    """Export one server SMP/SSI or client MAP to a readable JSON source."""
+    binary_path, json_path = Path(binary_path), Path(json_path)
+    suffix = binary_path.suffix.lower()
+    if suffix == ".smp":
+        doc = decode_smp(binary_path.read_bytes())
+    elif suffix == ".ssi":
+        doc = decode_ssi(binary_path.read_bytes())
+    elif suffix == ".map":
+        doc = decode_client_map(binary_path.read_bytes())
+    else:
+        raise MapFormatError(f"unsupported map source extension: {binary_path.suffix}")
+    source = _map_document_to_json(doc, binary_path.name)
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    json_path.write_text(json.dumps(source, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def compile_map_sources(source_dir: Path, output_dir: Path) -> list[str]:
+    """Compile all exported map JSON sources to a separate staging directory."""
+    source_dir, output_dir = Path(source_dir).resolve(), Path(output_dir).resolve()
+    if source_dir == output_dir or source_dir in output_dir.parents:
+        raise MapFormatError("map output directory cannot be inside the JSON source directory")
+    paths = sorted(source_dir.rglob("*.json"), key=lambda path: path.relative_to(source_dir).as_posix())
+    if not paths:
+        raise MapFormatError(f"no map JSON source files found in {source_dir}")
+    compiled: list[str] = []
+    destinations: set[Path] = set()
+    for path in paths:
+        try:
+            source = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise MapFormatError(f"cannot read map JSON source {path}: {exc}") from exc
+        if not isinstance(source, dict):
+            raise MapFormatError(f"map JSON source must be an object: {path}")
+        source_file, doc = _map_document_from_json(source)
+        suffix = Path(source_file).suffix.lower()
+        try:
+            if suffix == ".smp":
+                raw = encode_smp(doc)
+            elif suffix == ".ssi":
+                raw = encode_ssi(doc)
+            else:
+                raw = encode_client_map(doc)
+        except (struct.error, KeyError, TypeError) as exc:
+            raise MapFormatError(f"invalid {suffix} source {path}: {exc}") from exc
+        relative = path.relative_to(source_dir).with_name(source_file)
+        destination = output_dir / relative
+        if destination in destinations:
+            raise MapFormatError(f"multiple map sources generate the same output: {relative.as_posix()}")
+        destinations.add(destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(raw)
+        compiled.append(relative.as_posix())
+    return compiled
+
+
+def verify_client_server_collision_pair(client_map: bytes, server_smp: bytes) -> dict[str, Any]:
+    """Strictly compare the client movement-property grid with server SMP flags.
+
+    The original installed devt pair uses identical per-cell bytes. Project
+    maps can use this check before deployment to ensure client prediction and
+    server movement restrictions agree at every coordinate.
+    """
+    client = decode_client_map(client_map)
+    server = decode_smp(server_smp)
+    if (client["width"], client["height"]) != (server["width"], server["height"]):
+        raise MapFormatError(f"client/server map dimensions differ: {client['width']}x{client['height']} vs "
+                             f"{server['width']}x{server['height']}")
+    if client["header"]["zone_id"] != server["header"]["zone_id"]:
+        raise MapFormatError(f"client/server ZoneID differs: {client['header']['zone_id']} vs "
+                             f"{server['header']['zone_id']}")
+    mismatches = [(cell["x"], cell["y"], tile["properties"], cell["flags"])
+                  for tile, cell in zip(client["tiles"], server["cells"])
+                  if tile["properties"] != cell["flags"]]
+    if mismatches:
+        sample = ", ".join(f"({x},{y}) client=0x{client_flag:02x}/server=0x{server_flag:02x}"
+                            for x, y, client_flag, server_flag in mismatches[:10])
+        raise MapFormatError(f"client/server collision grids differ at {len(mismatches)} cell(s): {sample}")
+    return {"zone_id": client["header"]["zone_id"], "width": client["width"], "height": client["height"],
+            "cells": len(client["tiles"]), "matching_cells": len(client["tiles"]), "mismatches": 0}
 
 
 class _Reader:
