@@ -40,11 +40,52 @@ Packed sprite and animation formats are documented in
 Installed client identity, runtime path, and cross-resource requirements are
 documented in [`CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md`](CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md).
 
+For a large installed `Data/` tree, inventory files in flushed JSONL batches
+before the dependency join. Hashes are streamed and visual payloads can be
+left unopened; batch size is configurable. The relationship checkpoint is
+written after all resource families have been joined against the complete
+entity inventory, so cross-batch targets are not treated as missing:
+
+```sh
+python3 -m content_tools resource-catalog \
+  --client-root /path/to/installed-client \
+  --defer-client-visual-decode \
+  --inventory-checkpoint /tmp/darkeden-client-inventory.jsonl \
+  --inventory-batch-size 64 \
+  --output /tmp/resource-catalog.json.gz
+python3 -m content_tools verify-resource-catalog \
+  --catalog /tmp/resource-catalog.json.gz
+```
+
+The inventory checkpoint records logical root, root-relative path, size,
+SHA-256, and an explicitly inferred coarse family hint. The companion
+`.relationships.jsonl` records the final globally reconciled edges and
+unresolved-reference batches, including endpoint identities. These files are
+reproducible checkpoints, not a competing catalog format. The catalog remains
+the authoritative graph. The generator holds compact graph metadata in memory;
+it does not retain sprite or map payloads, and lazy visual access is used for
+indexed pack inspection.
+
 File entities carry root-qualified identities and root-relative `source`
 paths: `file:server:<path>`, `file:client-source:<path>`, and
-`file:client-install:<path>`. Catalog paths never depend on a developer's
-workspace extraction location. Tools resolve a file by mapping the identity's
-logical root to a user-configured directory.
+`file:client-install:<path>`. Registered projects and outputs use
+`file:project/<project-id>:<path>` and
+`file:generated/<project-id>/<artifact-kind>:<path>`. Catalog paths never
+depend on a developer's workspace extraction location. Tools resolve a file
+by mapping the identity's logical root to a user-configured directory. A
+project manifest records dependencies, resource groups, generated outputs,
+checksums, and native identity claims; the builder registers these in this
+same graph and flags unregistered project dependencies and ID collisions for
+review. `base-game` dependencies point to the supplied server, client-source,
+and installed-client logical root entities rather than pretending the base
+game is a separately authored content project.
+
+Catalogs include a `tooling` selector registry that points from resource
+roots, suffixes, entity kinds, or declared paths to existing parsers,
+compilers, validators, commands, and documentation. Entries explicitly mark
+inventory-only or unsupported formats; they do not duplicate decoded resource
+properties. Studio derives project/generated root locations from loaded
+manifests and resolves catalog identities through the user's configured roots.
 
 ## Current coverage
 

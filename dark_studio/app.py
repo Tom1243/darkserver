@@ -23,7 +23,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDockWidget, QFileDialog
 from core import (categorized_entities, discover_projects, load_catalog, load_map,
                   resolve_catalog_asset_path,
                   resolve_catalog_resource_path,
-                  resource_neighbors, match_map_catalog_entity, resolve_map_visual_resources)
+                  resource_neighbors, match_map_catalog_entity, resolve_map_visual_resources,
+                  project_resource_roots)
 from rendering import AnimationFrameSource, IndexedSpriteSource, sprite_rgba
 
 DEFAULT_CATALOG = ROOT / "content/catalogs/resource-catalog.json.gz"
@@ -417,6 +418,9 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Catalog load failed", f"{self.catalog_path}\n\n{exc}")
             self.catalog = {"entities": {}, "dependencies": [], "unresolved_references": []}
         self.projects = discover_projects(self.projects_root)
+        # Logical project and generated roots come from each manifest. The
+        # catalog stores paths relative to these roots, never checkout paths.
+        self.resource_roots.update(project_resource_roots(self.projects))
         self._build_ui()
         self.statusBar().showMessage(f"Catalog: {len(self.catalog['entities']):,} resources · {len(self.projects)} project(s) loaded")
         self._select_default_map()

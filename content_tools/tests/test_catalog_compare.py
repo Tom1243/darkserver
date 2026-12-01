@@ -50,6 +50,24 @@ class CatalogComparisonTests(unittest.TestCase):
         self.assertEqual(len(report["unresolved_resolved_with_verified_edge"]), 1)
         self.assertEqual(report["unresolved_disappeared_unconfirmed"], [])
 
+    def test_basename_only_client_asset_match_stays_explicitly_inferred(self):
+        before = {"entities": {}, "dependencies": [],
+                  "unresolved_references": [{"source": "client-macro:SPK_TEST",
+                                              "reference": "sample.spk", "field": "macro_path",
+                                              "reason": "not present in client source checkout"}]}
+        after = {"entities": {"file:client-install:Data/Image/Sample.SPK": {
+                    "kind": "client_asset", "source": "Data/Image/Sample.SPK",
+                    "logical_root": "client-install"}},
+                 "dependencies": [{"from": "client-macro:SPK_TEST",
+                                   "to": "file:client-install:Data/Image/Sample.SPK",
+                                   "relation": "declares_asset_path", "status": "inferred",
+                                   "evidence": "only installed asset with this basename; directory path was not declared"}],
+                 "unresolved_references": []}
+        report = compare_catalogs(before, after)
+        self.assertEqual(len(report["unresolved_matched_by_inferred_edge"]), 1)
+        self.assertEqual(report["unresolved_resolved_with_verified_edge"], [])
+        self.assertEqual(report["unresolved_disappeared_unconfirmed"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

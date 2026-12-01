@@ -161,7 +161,10 @@ def resource_catalog(args: argparse.Namespace) -> int:
     client_roots = [Path(path) for path in args.client_root] if args.client_root else None
     catalog = write_resource_catalog(ROOT, output, client_roots,
                                      Path(args.sql_source) if args.sql_source else None,
-                                     inspect_client_visuals=not args.defer_client_visual_decode)
+                                     inspect_client_visuals=not args.defer_client_visual_decode,
+                                     inventory_checkpoint=Path(args.inventory_checkpoint)
+                                     if args.inventory_checkpoint else None,
+                                     inventory_batch_size=args.inventory_batch_size)
     validate_resource_catalog(catalog)
     summary = catalog["summary"]
     print(f"Wrote unified resource catalog to {output}")
@@ -171,6 +174,10 @@ def resource_catalog(args: argparse.Namespace) -> int:
         print(f"Client declarations: {summary['client']['declared_resources']}; "
               f"client assets present: {summary['client']['assets']} "
               f"({summary['client']['installed_assets']} installed)")
+    if catalog["generated_from"].get("client_inventory"):
+        inventory = catalog["generated_from"]["client_inventory"]
+        print(f"Client inventory checkpoint: {inventory['entities']} files in {inventory['batches']} batches "
+              f"(batch size {inventory['batch_size']}; sha256 {inventory['manifest_sha256']})")
     return 0
 
 
@@ -443,6 +450,9 @@ def main() -> int:
     p.add_argument("--sql-source", help="overlay validated SQL JSON definition sources onto seed rows for relationship review")
     p.add_argument("--defer-client-visual-decode", action="store_true",
                    help="index client visual assets and dependencies without fully decoding every sprite pack; interactive consumers validate referenced records on demand")
+    p.add_argument("--inventory-checkpoint", help="write a root-relative JSONL client inventory in flushed batches before catalog relationship reconciliation")
+    p.add_argument("--inventory-batch-size", type=int, default=128,
+                   help="number of file records per durable inventory checkpoint batch (default: 128)")
     p.set_defaults(run=resource_catalog)
     p = sub.add_parser("verify-resource-catalog", help="validate catalog entity and dependency references")
     p.add_argument("--catalog", default=str(DEFAULT_RESOURCE_CATALOG))

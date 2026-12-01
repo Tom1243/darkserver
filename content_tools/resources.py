@@ -11,6 +11,7 @@ import hashlib
 import gzip
 import json
 import re
+import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
@@ -21,17 +22,219 @@ from .quests import parse_quest_documents
 from .treasure import ContentError, decode_binary, encode_binary, load_json
 from .visual import VisualFormatError, inspect_visual_bytes
 from .sql_content import DEFAULT_SCHEMA as SQL_CONTENT_SCHEMA, validate_sources
-from .client_dependencies import add_installed_client_dependencies
+from .client_dependencies import add_installed_client_dependencies, resolve_client_path
 
 
 CATALOG_FORMAT = "darkeden-resource-catalog"
 CATALOG_VERSION = 1
 VISUAL_SUFFIXES = {".spk", ".spki", ".ispk", ".ispki", ".aspk", ".sspk", ".cfpk", ".cfpki", ".efpk", ".efpki", ".afpk", ".afpki", ".ppk"}
 UNPARSED_PACK_SUFFIXES = {".rpk", ".pal", ".col"}
+CLIENT_INVENTORY_FORMAT = "darkeden-client-resource-inventory"
+CLIENT_INVENTORY_VERSION = 1
+RESOURCE_TOOLING = [
+    {"id": "client-map", "applies_to": {"roots": ["client-install", "client-source", "project/*", "generated/*"], "suffixes": [".map"]},
+     "parser": "content_tools.maps.decode_client_map", "compiler": "content_tools.maps.encode_client_map",
+     "validators": ["content_tools.maps.verify_client_map_roundtrips", "content_tools.maps.verify_client_server_collision_pair"],
+     "commands": ["map-export", "map-compile", "verify-client-maps"],
+     "documentation": ["content/MAP_ZONE_FOUNDATION.md"], "status": "available",
+     "evidence": "Shared codec and round-trip/collision tests; active client loader relationships are indexed from FileDef.inf and Zone.inf."},
+    {"id": "server-map", "applies_to": {"roots": ["server", "project/*", "generated/*"], "suffixes": [".smp", ".ssi"]},
+     "parser": "content_tools.maps.decode_smp / decode_ssi", "compiler": "content_tools.maps.encode_smp / encode_ssi",
+     "validators": ["content_tools.maps.verify_client_server_collision_pair"],
+     "commands": ["map-export", "map-compile"],
+     "documentation": ["content/MAP_ZONE_FOUNDATION.md"], "status": "available",
+     "evidence": "Shared lossless codecs and installed map collision-pair verification."},
+    {"id": "treasure-table", "applies_to": {"roots": ["server", "project/*", "generated/*"], "suffixes": [".bin"]},
+     "parser": "content_tools.treasure.decode_binary", "compiler": "content_tools.treasure.encode_binary",
+     "validators": ["content_tools.treasure.validate_document"], "commands": ["compile", "verify"],
+     "documentation": ["content/RESOURCE_CATALOG.md"], "status": "available",
+     "evidence": "The server data catalog classifies these BIN tables as treasure resources and checks source/fixture byte equality."},
+    {"id": "visual-pack", "applies_to": {"roots": ["client-install", "client-source", "project/*", "generated/*"],
+                                           "suffixes": sorted(VISUAL_SUFFIXES)},
+     "parser": "content_tools.visual.decode_visual_bytes / decode_sprite_record",
+     "compiler": "content_tools.visual.encode_visual_document", "validators": ["content_tools.visual.verify_visual_tree", "content_tools.client_dependencies.validate_creature_facing_direction"],
+     "commands": ["visual-export", "visual-compile", "verify-visual-resources"],
+     "documentation": ["content/VISUAL_RESOURCE_FOUNDATION.md", "content/CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md"],
+     "status": "available; indexed sprite access is lazy; full pack decoding is optional during catalog generation",
+     "evidence": "Shared binary codecs; renderer-facing frame and direction checks are source-backed and tested."},
+    {"id": "client-resource-definitions", "applies_to": {"roots": ["client-install", "client-source"],
+         "paths": ["Data/Info/FileDef.inf", "Data/Info/Zone.inf", "Data/Info/Creature.inf", "Data/Info/CreatureSprite.inf", "Data/Info/NPC.inf",
+                   "English/Data/Info/FileDef.inf", "English/Data/Info/Zone.inf", "English/Data/Info/Creature.inf", "English/Data/Info/CreatureSprite.inf", "English/Data/Info/NPC.inf",
+                   "DarkEden/Data/Info/FileDef.inf", "DarkEden/Data/Info/Zone.inf", "DarkEden/Data/Info/Creature.inf", "DarkEden/Data/Info/CreatureSprite.inf", "DarkEden/Data/Info/NPC.inf"]},
+     "parser": "content_tools.client_dependencies.parse_file_def; content_tools.client_zone.decode_client_zone_table; content_tools.client_creature.iter_creature_entries; content_tools.client_npc.npc_info_entries / creature_sprite_entry",
+     "compiler": "content_tools.client_zone.encode_client_zone_table; per-format source compilers where available",
+     "validators": ["content_tools.client_dependencies.add_installed_client_dependencies", "content_tools.client_dependencies.validate_creature_facing_direction"],
+     "commands": ["resource-catalog", "verify-resource-catalog"],
+     "documentation": ["content/CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md"], "status": "available for listed tables",
+     "evidence": "Active FileDef.inf/Zone.inf client loader associations and identity tables are parsed by shared modules."},
+    {"id": "client-quest-info", "applies_to": {"roots": ["client-install", "client-source"],
+         "paths": ["Data/Info/QuestInfo.inf"]},
+     "validators": [], "commands": ["resource-catalog"],
+     "documentation": ["content/QUEST_EDITOR_FOUNDATION.md"],
+     "status": "inventory-only; no lossless QuestInfo.inf parser is implemented",
+     "evidence": "The complete installed resource is cataloged by root-relative identity and hash; the current shared codec set has no QuestInfo.inf reader."},
+    {"id": "client-npc-script-info", "applies_to": {"roots": ["client-install", "client-source"],
+         "paths": ["Data/Info/NPCScript.inf"]},
+     "validators": [], "commands": ["resource-catalog"],
+     "documentation": ["content/CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md"],
+     "status": "inventory-only; string-by-string NPCScript.inf comparison is unsupported",
+     "evidence": "Server dialogue relationships are cataloged, but this installed client table lacks a shared parser for text comparison."},
+    {"id": "quest-and-dialogue", "applies_to": {"entity_prefixes": ["xml-quest:", "db:Script:"]},
+     "parser": "content_tools.quests.parse_quest_documents / content_tools.resources._database_script_dialogue_model",
+     "compiler": "content_tools.dialogue_text.compile_legacy_dialogue",
+     "validators": ["content_tools.resources.validate_resource_catalog"], "commands": ["resource-catalog", "verify-resource-catalog"],
+     "documentation": ["content/QUEST_EDITOR_FOUNDATION.md", "content/CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md"],
+     "status": "available; dynamic dialogue formatting is legacy-client constrained",
+     "evidence": "Server quest/XML and dialogue parsers plus the client-verified 137-byte dynamic dialogue alignment compiler."},
+    {"id": "rpk-archive", "applies_to": {"roots": ["client-install", "client-source"], "suffixes": [".rpk"]},
+     "parser": "content_tools.rpk.extract_rpk", "validators": [],
+     "commands": ["extract-rpk"], "documentation": ["content/VISUAL_RESOURCE_FOUNDATION.md"],
+     "status": "extract-only; archive reconstruction is unsupported",
+     "evidence": "The legacy client reads loose sibling members through CRarFile; extracted files are inventoried as ordinary resources."},
+    {"id": "legacy-color-sidecars", "applies_to": {"roots": ["client-install", "client-source"], "suffixes": [".pal", ".col"]},
+     "validators": [], "commands": ["resource-catalog"],
+     "documentation": ["content/VISUAL_RESOURCE_FOUNDATION.md"],
+     "status": "inventory-only; no lossless palette/color-sidecar codec is implemented",
+     "evidence": "Paths, sizes, and hashes are cataloged; semantic interpretation remains explicitly unsupported."},
+    {"id": "audio-resource", "applies_to": {"roots": ["client-install", "client-source"], "suffixes": [".mid", ".ogg", ".wav", ".mp3"]},
+     "validators": [], "commands": ["resource-catalog"],
+     "documentation": ["content/RESOURCE_CATALOG.md"],
+     "status": "inventory-only; no audio codec or editor is part of content_tools",
+     "evidence": "Audio files are inventoried by root-relative identity and fingerprint; no semantic/audio editing support is claimed."}
+]
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _iter_files_sorted(root: Path):
+    """Yield files in deterministic order without materializing an entire tree."""
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        try:
+            entries = sorted(directory.iterdir(), key=lambda item: (item.name.casefold(), item.name))
+        except OSError:
+            continue
+        directories = [entry for entry in entries if entry.is_dir()]
+        for entry in entries:
+            if entry.is_file():
+                yield entry
+        pending.extend(reversed(directories))
+
+
+def _client_relative_path(root: Path, path: Path) -> str:
+    parts = list(path.relative_to(root).parts)
+    if parts and parts[0].casefold() == "data":
+        # FileDef.inf and client loader declarations use the canonical Data/
+        # spelling. Preserve that stable identity even when an extracted root
+        # was lowercased on a case-sensitive host.
+        parts[0] = "Data"
+    return Path(*parts).as_posix()
+
+
+def _client_family_hint(relative: str) -> str:
+    """Coarse inventory grouping only; it does not assert semantic use."""
+    path = Path(relative)
+    suffix = path.suffix.casefold()
+    first = path.parts[0].casefold() if path.parts else ""
+    if first in {"map", "maps"} or suffix in {".map", ".mip", ".smp", ".ssi"}:
+        return "maps_world"
+    if suffix in {".cfpk", ".cfpki", ".efpk", ".efpki", ".afpk", ".afpki", ".spk", ".spki",
+                  ".ispk", ".ispki", ".aspk", ".aspki", ".sspk", ".sspki", ".ppk", ".pal", ".col"}:
+        return "visual"
+    if suffix in {".mid", ".ogg", ".wav", ".mp3"} or first in {"music", "sound", "audio"}:
+        return "audio"
+    if suffix in {".inf", ".txt", ".xml", ".ifr"} or first in {"info", "ui"}:
+        return "definitions_interface_dialogue"
+    if suffix == ".rpk":
+        return "packed_text_archive"
+    return "other"
+
+
+def inventory_client_resources(client_roots: list[Path], checkpoint: Path,
+                               batch_size: int = 128) -> tuple[dict[tuple[int, str], dict[str, Any]], dict[str, Any]]:
+    """Stream file identities and hashes to a JSONL checkpoint before decoding.
+
+    The checkpoint is an inventory aid for the unified catalog, not a second
+    dependency graph. Relationship construction still happens against the
+    complete entity inventory in ``build_resource_catalog``.
+    """
+    if batch_size < 1:
+        raise ContentError("client inventory batch size must be at least 1")
+    layouts = [_client_layout(root) for root in client_roots]
+    tmp = checkpoint.with_name(checkpoint.name + ".partial")
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    indexed: dict[tuple[int, str], dict[str, Any]] = {}
+    batch: list[dict[str, Any]] = []
+    batch_number = total = 0
+    family_counts: dict[str, int] = {}
+    root_rows = [{"input_index": i, "layout": layout["layout"]}
+                 for i, layout in enumerate(layouts, 1)]
+
+    with tmp.open("w", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps({"record_type": "header", "format": CLIENT_INVENTORY_FORMAT,
+                                 "version": CLIENT_INVENTORY_VERSION, "roots": root_rows,
+                                 "batch_size": batch_size}, sort_keys=True) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+
+        def flush_batch() -> None:
+            nonlocal batch, batch_number
+            if not batch:
+                return
+            batch_number += 1
+            stream.write(json.dumps({"record_type": "batch", "sequence": batch_number,
+                                     "count": len(batch), "entities": batch},
+                                    sort_keys=True, separators=(",", ":")) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+            batch = []
+
+        for root_index, layout in enumerate(layouts, 1):
+            if layout["layout"] == "installed_client":
+                file_roots = [layout["data_root"]]
+                logical_root = "client-install"
+            elif layout["layout"] == "source_checkout":
+                file_roots = [layout["root"] / "English" / "Data",
+                              layout["root"] / "DarkEden" / "Data"]
+                logical_root = "client-source"
+            else:
+                continue
+            seen: set[str] = set()
+            for file_root in file_roots:
+                if not file_root.is_dir():
+                    continue
+                for path in _iter_files_sorted(file_root):
+                    relative = _client_relative_path(layout["root"], path)
+                    identity = relative.casefold()
+                    if identity in seen:
+                        continue
+                    seen.add(identity)
+                    family = _client_family_hint(relative)
+                    row = {"logical_root": logical_root, "root_index": root_index,
+                           "path": relative, "size": path.stat().st_size,
+                           "sha256": _sha256(path), "family_hint": family,
+                           "classification_status": "inferred",
+                           "classification_evidence": "coarse directory and extension grouping; no runtime dependency asserted"}
+                    indexed[(root_index, identity)] = row
+                    batch.append(row)
+                    family_counts[family] = family_counts.get(family, 0) + 1
+                    total += 1
+                    if len(batch) >= batch_size:
+                        flush_batch()
+        flush_batch()
+
+    tmp.replace(checkpoint)
+    return indexed, {"format": CLIENT_INVENTORY_FORMAT, "version": CLIENT_INVENTORY_VERSION,
+                     "entities": total, "batches": batch_number, "batch_size": batch_size,
+                     "entities_by_family_hint": dict(sorted(family_counts.items())),
+                     "manifest_sha256": _sha256(checkpoint)}
 
 
 def _resource_tables(sql: str) -> list[str]:
@@ -833,9 +1036,11 @@ def _client_layout(root: Path) -> dict[str, Any]:
     header = root / "VS_UI" / "src" / "header" / "VS_UI_filepath.h"
     if header.is_file():
         return {"root": root, "layout": "source_checkout", "header": header, "data_root": None}
-    candidates = [root / "Data", root / "DARKEDEN" / "Data",
-                  root / "DARKEDEN" / "DARKEDEN" / "Data"]
-    data_root = next((candidate for candidate in candidates if candidate.is_dir()), None)
+    if root.name.casefold() == "data" and (root / "Info").is_dir():
+        return {"root": root.parent, "layout": "installed_client", "header": None, "data_root": root}
+    candidates = ["Data", "DARKEDEN/Data", "DARKEDEN/DARKEDEN/Data"]
+    data_root = next((resolve_client_path(root, relative) for relative in candidates
+                      if resolve_client_path(root, relative).is_dir()), None)
     if data_root:
         return {"root": root, "layout": "installed_client", "header": None, "data_root": data_root}
     return {"root": root, "layout": "unrecognized", "header": None, "data_root": None}
@@ -859,10 +1064,20 @@ def _visual_asset_model(path: Path, entity_id: str, unresolved: list[dict[str, s
     return None
 
 
+def _client_inventory_metadata(path: Path, root_index: int, layout: dict[str, Any],
+                               inventory: dict[tuple[int, str], dict[str, Any]] | None) -> dict[str, Any]:
+    relative = _client_relative_path(layout["root"], path)
+    row = inventory.get((root_index, relative.casefold())) if inventory is not None else None
+    if row:
+        return row
+    return {"path": relative, "size": path.stat().st_size, "sha256": _sha256(path)}
+
+
 def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[str, str], item_catalog: dict[str, Any],
                entities: dict[str, dict[str, Any]],
                edges: list[dict[str, str]], unresolved: list[dict[str, str]],
-               inspect_client_visuals: bool = True) -> dict[str, Any]:
+               inspect_client_visuals: bool = True,
+               client_inventory: dict[tuple[int, str], dict[str, Any]] | None = None) -> dict[str, Any]:
     server_data = server_root / "data"
     file_counts: dict[str, int] = {}
     data_files = sorted(p for p in server_data.rglob("*") if p.is_file() and not p.name.startswith("."))
@@ -872,7 +1087,8 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
         suffix = path.suffix.lower()
         kind = {".bin": "treasure", ".smp": "map_surface", ".ssi": "map_index", ".lua": "lua_script", ".luc": "lua_bytecode", ".xml": "xml_resource"}.get(suffix, "server_resource")
         entity_id = f"file:server:{rel}"
-        entities[entity_id] = {"kind": kind, "source": rel, "sha256": _sha256(path), "size": path.stat().st_size}
+        entities[entity_id] = {"kind": kind, "source": rel, "logical_root": "server",
+                               "sha256": _sha256(path), "size": path.stat().st_size}
         if suffix in {".smp", ".ssi"}:
             try:
                 map_model = inspect_map_bytes(path.read_bytes(), suffix)
@@ -894,6 +1110,7 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
         doc = load_json(path)
         source_id = f"file:server:content/src/treasure/{path.name}"
         entities[source_id] = {"kind": "treasure_source", "source": path.relative_to(server_root).as_posix(),
+                               "logical_root": "server",
                                "sha256": _sha256(path), "size": path.stat().st_size}
         for ti, treasure in enumerate(doc["treasures"]):
             for group in treasure["item_classes"]:
@@ -918,6 +1135,7 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                 if compiled == fixture.read_bytes():
                     target = f"file:server:content/reference/treasure/{fixture.name}"
                     entities.setdefault(target, {"kind": "treasure_fixture", "source": fixture.relative_to(server_root).as_posix(),
+                                                  "logical_root": "server",
                                                   "sha256": _sha256(fixture), "size": fixture.stat().st_size})
                     _add_edge(edges, source_id, target, "compiles_byte_for_byte_to")
                 else:
@@ -951,6 +1169,10 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
         return {"server_file_counts": file_counts, "client": client_summary}
     client_summary["source_repositories"] = len(source_layouts)
     client_summary["installed_clients"] = len(installed_layouts)
+    installed_by_basename: dict[str, list[Path]] = {}
+    for installed in installed_layouts:
+        for asset_path in _iter_files_sorted(installed["data_root"]):
+            installed_by_basename.setdefault(asset_path.name.casefold(), []).append(asset_path)
     for index, layout in enumerate(layouts, 1):
         if layout["layout"] == "unrecognized":
             unresolved.append({"source": f"client:root:{index}", "reference": f"client_root_{index}", "field": "client_root",
@@ -975,7 +1197,9 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
             for literal in literals:
                 refs.append(literal.replace("\\", "/"))
             entity_id = f"client-macro:{macro}"
-            entities[entity_id] = {"kind": "client_asset_declaration", "source": "client-source:VS_UI/src/header/VS_UI_filepath.h", "line": line_no, "expression": expression.strip(), "paths": refs}
+            entities[entity_id] = {"kind": "client_asset_declaration", "source": "VS_UI/src/header/VS_UI_filepath.h",
+                                   "logical_root": "client-source", "line": line_no,
+                                   "expression": expression.strip(), "paths": refs}
             client_summary["declared_resources"] += 1
             if refs:
                 for literal in refs:
@@ -986,8 +1210,7 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                     existing = next((p for p in possible if p.is_file()), None)
                     asset_status, evidence = "verified", "macro literal path resolves exactly"
                     if existing is None:
-                        basename_matches = [path for installed in installed_layouts
-                                            for path in installed["data_root"].rglob(normalized.name) if path.is_file()]
+                        basename_matches = installed_by_basename.get(normalized.name.casefold(), [])
                         if len(basename_matches) == 1:
                             existing = basename_matches[0]
                             asset_status, evidence = "inferred", "only installed asset with this basename; directory path was not declared"
@@ -997,11 +1220,16 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                             continue
                     if existing:
                         owner = next((candidate for candidate in layouts if candidate["root"] in existing.parents or candidate["root"] == existing), layout)
-                        rel = existing.relative_to(owner["root"]).as_posix()
+                        owner_index = next((i for i, candidate in enumerate(layouts, 1)
+                                            if candidate is owner), 0)
+                        metadata = _client_inventory_metadata(existing, owner_index, owner, client_inventory)
+                        rel = metadata["path"]
                         target = (f"file:client-install:{rel}" if owner["layout"] == "installed_client"
                                   else f"file:client-source:{rel}")
-                        asset_entity = {"kind": "client_asset", "source": rel, "sha256": _sha256(existing),
-                                        "size": existing.stat().st_size, "layout": owner["layout"]}
+                        asset_entity = {"kind": "client_asset", "source": rel,
+                                        "logical_root": ("client-install" if owner["layout"] == "installed_client" else "client-source"),
+                                        "sha256": metadata["sha256"], "size": metadata["size"],
+                                        "layout": owner["layout"]}
                         if existing.suffix.lower() in {".map", ".smp", ".ssi"}:
                             try:
                                 asset_entity["map_model"] = inspect_map_bytes(existing.read_bytes(), existing.suffix)
@@ -1025,7 +1253,9 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                         unresolved.append({"source": entity_id, "reference": literal, "field": "macro_path", "reason": "declared by client source but asset is not in checkout"})
             else:
                 unresolved.append({"source": entity_id, "reference": expression.strip(), "field": "macro_expression", "reason": "macro concatenation or symbolic path was not expanded"})
-    for layout in source_layouts:
+    for source_index, layout in enumerate(layouts, 1):
+        if layout["layout"] != "source_checkout":
+            continue
         client_root = layout["root"]
         for rel in ("tools/viewers/item_viewer", "tools/viewers/creature_viewer", "tools/viewers/effect_viewer", "tools/viewers/map_viewer", "tools/viewers/sprite_viewer", "tools/viewers/zone_parser", "tools/resource_management"):
             if (client_root / rel).is_dir() and rel not in client_summary["tools"]:
@@ -1034,11 +1264,13 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
         for asset_root in source_asset_roots:
             for path in sorted(asset_root.rglob("*")) if asset_root.is_dir() else []:
                 if path.is_file():
-                    rel = path.relative_to(client_root).as_posix()
+                    metadata = _client_inventory_metadata(path, source_index, layout, client_inventory)
+                    rel = metadata["path"]
                     target = f"file:client-source:{rel}"
                     if target not in entities:
-                        asset_entity = {"kind": "client_asset", "source": rel, "sha256": _sha256(path),
-                                        "size": path.stat().st_size, "layout": "source_checkout"}
+                        asset_entity = {"kind": "client_asset", "source": rel, "logical_root": "client-source",
+                                        "sha256": metadata["sha256"], "size": metadata["size"],
+                                        "layout": "source_checkout"}
                         if path.suffix.lower() in {".map", ".smp", ".ssi"}:
                             try:
                                 asset_entity["map_model"] = inspect_map_bytes(path.read_bytes(), path.suffix)
@@ -1053,14 +1285,16 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                             asset_entity["visual_model"] = visual_model
                         entities[target] = asset_entity
                         client_summary["assets"] += 1
-    for layout in installed_layouts:
+    for root_index, layout in enumerate(layouts, 1):
+        if layout["layout"] != "installed_client":
+            continue
         client_root, data_root = layout["root"], layout["data_root"]
-        for path in sorted(data_root.rglob("*")):
-            if not path.is_file():
-                continue
-            rel = path.relative_to(client_root).as_posix()
+        for path in _iter_files_sorted(data_root):
+            metadata = _client_inventory_metadata(path, root_index, layout, client_inventory)
+            rel = metadata["path"]
             target = f"file:client-install:{rel}"
-            entity = {"kind": "client_asset", "source": rel, "sha256": _sha256(path), "size": path.stat().st_size,
+            entity = {"kind": "client_asset", "source": rel, "logical_root": "client-install",
+                      "sha256": metadata["sha256"], "size": metadata["size"],
                       "layout": "installed_client"}
             suffix = path.suffix.lower()
             if suffix in {".map", ".smp", ".ssi"}:
@@ -1111,6 +1345,287 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                           evidence="client CRarFile::SetRAR maps .rpk to a same-stem directory; Open reads its member files")
     client_summary.update(client_dependency_counts)
     return {"server_file_counts": file_counts, "client": client_summary}
+
+
+def _add_project_resources(server_root: Path, entities: dict[str, dict[str, Any]],
+                           edges: list[dict[str, str]], unresolved: list[dict[str, str]],
+                           available_roots: set[str]) -> dict[str, Any]:
+    """Index registered project inputs and manifest-declared generated outputs.
+
+    This extends the existing unified graph with project and generated roots.
+    Project-owned files retain project-relative paths; artifact files retain
+    paths relative to each declared output directory. No decoded resource
+    properties are copied into the project nodes.
+    """
+    projects_root = server_root / "content" / "projects"
+    manifests = sorted(projects_root.rglob("studio-project.json")) if projects_root.is_dir() else []
+    parsed: list[tuple[Path, Path, dict[str, Any]]] = []
+    for manifest in manifests:
+        try:
+            document = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            unresolved.append({"source": f"file:server:{manifest.relative_to(server_root).as_posix()}",
+                               "reference": manifest.name, "field": "project_manifest",
+                               "reason": f"project manifest could not be decoded: {exc}",
+                               "target_kind": "project"})
+            continue
+        project_id = str(document.get("project_id", ""))
+        if document.get("format") != "darkeden-content-project" or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", project_id):
+            unresolved.append({"source": f"file:server:{manifest.relative_to(server_root).as_posix()}",
+                               "reference": project_id or manifest.name, "field": "project_id",
+                               "reason": "manifest does not declare a supported content project identity",
+                               "target_kind": "project"})
+            continue
+        project_root = manifest.parent.resolve()
+        parsed.append((manifest, project_root, document))
+
+    registered = {str(document["project_id"]) for _, _, document in parsed}
+    projects = []
+    generated_files = 0
+    owned_files = 0
+    installed_assets_by_path = {str(value.get("source", "")).casefold(): key
+                                for key, value in entities.items()
+                                if key.startswith("file:client-install:")}
+    server_files_by_path = {str(value.get("source", "")).casefold(): key
+                            for key, value in entities.items()
+                            if key.startswith("file:server:")}
+    for manifest, project_root, document in parsed:
+        project_id = str(document["project_id"])
+        project_root_key = f"project/{project_id}"
+        project_entity = f"project:{project_id}"
+        manifest_id = f"file:{project_root_key}:studio-project.json"
+        manifest_rel = "studio-project.json"
+        manifest_entity = {"kind": "project_manifest", "source": manifest_rel,
+                           "logical_root": project_root_key, "sha256": _sha256(manifest),
+                           "size": manifest.stat().st_size}
+        entities[manifest_id] = manifest_entity
+        entities[project_entity] = {"kind": "content_project", "source": manifest_rel,
+                                    "logical_root": project_root_key, "name": document.get("name", project_id),
+                                    "project_version": document.get("project_version", ""),
+                                    "manifest": manifest_id}
+        _add_edge(edges, project_entity, manifest_id, "defined_by_project_manifest",
+                  evidence="project_id and manifest format are read from studio-project.json")
+        projects.append({"project_id": project_id, "manifest": manifest.relative_to(server_root).as_posix(),
+                         "manifest_sha256": _sha256(manifest), "project_root": project_root_key})
+
+        project_root_resolved = project_root.resolve()
+        project_output_prefixes: list[Path] = []
+        for declaration in document.get("artifacts", []):
+            if not isinstance(declaration, dict) or not isinstance(declaration.get("output"), str):
+                continue
+            candidate = (project_root / declaration["output"]).resolve()
+            if candidate == project_root_resolved or project_root_resolved in candidate.parents:
+                project_output_prefixes.append(candidate)
+
+        def register_file(path: Path, logical_root: str, relative: str, kind: str) -> str | None:
+            resource_id = f"file:{logical_root}:{relative}"
+            digest = _sha256(path)
+            entity = {"kind": kind, "source": relative, "logical_root": logical_root,
+                      "sha256": digest, "size": path.stat().st_size}
+            previous = entities.get(resource_id)
+            if previous:
+                if previous.get("sha256") != digest:
+                    unresolved.append({"source": resource_id, "reference": f"{logical_root}:{relative}",
+                                       "logical_root": logical_root,
+                                       "field": "resource_identity_collision",
+                                       "reason": "the same root-relative identity resolves to different file bytes",
+                                       "target_kind": "file"})
+                    return None
+                return resource_id
+            entities[resource_id] = entity
+            return resource_id
+
+        # Catalog all durable project-local files outside transient build/ and
+        # manifest-declared output directories. Directory/extension hints do
+        # not assert which subsystem consumes a file.
+        for path in _iter_files_sorted(project_root):
+            relative = path.relative_to(project_root).as_posix()
+            rel_parts = Path(relative).parts
+            if rel_parts and rel_parts[0].casefold() == "build":
+                continue
+            resolved_path = path.resolve()
+            if any(resolved_path == prefix or prefix in resolved_path.parents for prefix in project_output_prefixes):
+                continue
+            file_id = register_file(path, project_root_key, relative, "project_resource")
+            if file_id:
+                _add_edge(edges, project_entity, file_id, "contains_project_resource",
+                          status="inferred", evidence="file is under the project root and outside transient build/output paths")
+                owned_files += 1
+
+        # Resolve the source paths named by each project resource group. A
+        # path outside the project root may point into this server checkout;
+        # it is represented under the server root only when that containment
+        # is exact and safe.
+        for resource_name, definition in sorted(document.get("resources", {}).items()):
+            if not isinstance(definition, dict) or not isinstance(definition.get("source"), str):
+                unresolved.append({"source": project_entity, "reference": str(resource_name),
+                                   "field": "resources.source", "reason": "resource group has no source path",
+                                   "target_kind": "file"})
+                continue
+            declared = definition["source"]
+            source_path = (project_root / declared).resolve()
+            if source_path == project_root_resolved or project_root_resolved in source_path.parents:
+                logical_root = project_root_key
+                relative_base = project_root_resolved
+            elif source_path == server_root.resolve() or server_root.resolve() in source_path.parents:
+                logical_root = "server"
+                relative_base = server_root.resolve()
+            else:
+                unresolved.append({"source": project_entity, "reference": declared,
+                                   "field": f"resources.{resource_name}.source",
+                                   "reason": "project resource path escapes configured project and server roots",
+                                   "target_kind": "file"})
+                continue
+            if not source_path.exists():
+                unresolved.append({"source": project_entity, "reference": declared,
+                                   "field": f"resources.{resource_name}.source",
+                                   "reason": "declared project resource path does not exist",
+                                   "target_kind": "file"})
+                continue
+            group_id = f"project-resource:{project_id}:{resource_name}"
+            group_rel = source_path.relative_to(relative_base).as_posix()
+            entities[group_id] = {"kind": "project_resource_group", "source": group_rel,
+                                  "logical_root": logical_root, "declared_path": declared}
+            _add_edge(edges, project_entity, group_id, "owns_project_resource_group",
+                      evidence=f"studio-project.json resources.{resource_name}.source")
+            members = [source_path] if source_path.is_file() else list(_iter_files_sorted(source_path))
+            for path in members:
+                relative = path.relative_to(relative_base).as_posix()
+                member_id = register_file(path, logical_root, relative, "project_resource" if logical_root.startswith("project/") else "server_source_resource")
+                if member_id:
+                    _add_edge(edges, group_id, member_id, "contains_project_resource",
+                              evidence=f"studio-project.json resources.{resource_name}.source includes this path")
+
+        checksum_entries: dict[Path, str] = {}
+        for artifact in document.get("artifacts", []):
+            if not isinstance(artifact, dict) or not isinstance(artifact.get("kind"), str) or not isinstance(artifact.get("output"), str):
+                unresolved.append({"source": project_entity, "reference": json.dumps(artifact, sort_keys=True),
+                                   "field": "artifacts", "reason": "artifact must declare kind and output path",
+                                   "target_kind": "generated_file"})
+                continue
+            artifact_kind = artifact["kind"]
+            output_declared = artifact["output"]
+            output_root = (project_root / output_declared).resolve()
+            if not (output_root == project_root_resolved or project_root_resolved in output_root.parents):
+                unresolved.append({"source": project_entity, "reference": output_declared,
+                                   "field": f"artifacts.{artifact_kind}.output",
+                                   "reason": "generated output path escapes its project root",
+                                   "target_kind": "generated_file"})
+                continue
+            if not output_root.is_dir():
+                unresolved.append({"source": project_entity, "reference": output_declared,
+                                   "field": f"artifacts.{artifact_kind}.output",
+                                   "reason": "manifest-declared generated output directory is absent",
+                                   "target_kind": "generated_file"})
+                continue
+            generated_root = f"generated/{project_id}/{artifact_kind}"
+            artifact_group = f"project-artifact:{project_id}:{artifact_kind}"
+            entities[artifact_group] = {"kind": "project_artifact_group", "source": output_declared,
+                                        "logical_root": project_root_key, "generated_root": generated_root,
+                                        "build_info": artifact.get("build_info")}
+            _add_edge(edges, project_entity, artifact_group, "declares_generated_artifact",
+                      evidence="studio-project.json artifacts entry")
+            declared_source = artifact.get("source")
+            if isinstance(declared_source, str):
+                source_path = (project_root / declared_source).resolve()
+                if source_path.exists() and (source_path == project_root_resolved or project_root_resolved in source_path.parents):
+                    members = [source_path] if source_path.is_file() else list(_iter_files_sorted(source_path))
+                    for source_file in members:
+                        source_rel = source_file.relative_to(project_root_resolved).as_posix()
+                        source_id = f"file:{project_root_key}:{source_rel}"
+                        if source_id in entities:
+                            _add_edge(edges, artifact_group, source_id, "uses_declared_project_source",
+                                      evidence=f"studio-project.json artifact {artifact_kind}.source")
+                else:
+                    unresolved.append({"source": artifact_group, "reference": declared_source,
+                                       "field": "artifact.source", "reason": "artifact source path is absent or outside project root",
+                                       "target_kind": "file"})
+            info_name = artifact.get("build_info")
+            if isinstance(info_name, str):
+                build_info = (project_root / info_name).resolve()
+                if build_info.is_file() and (build_info == project_root_resolved or project_root_resolved in build_info.parents):
+                    for line in build_info.read_text(encoding="utf-8").splitlines():
+                        match = re.match(r"^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$", line)
+                        if match:
+                            checksum_path = (server_root / match.group(2)).resolve()
+                            if checksum_path.is_file():
+                                checksum_entries[checksum_path] = match.group(1).lower()
+                else:
+                    unresolved.append({"source": artifact_group, "reference": info_name,
+                                       "field": "artifact.build_info", "reason": "build-info file is absent or outside project root",
+                                       "target_kind": "file"})
+            for path in _iter_files_sorted(output_root):
+                relative = path.relative_to(output_root).as_posix()
+                generated_id = register_file(path, generated_root, relative, "generated_artifact")
+                if not generated_id:
+                    continue
+                digest = entities[generated_id]["sha256"]
+                checksum_path = path.resolve()
+                expected = checksum_entries.get(checksum_path)
+                if expected is not None and expected == digest:
+                    entities[generated_id]["build_info_status"] = "verified"
+                    entities[generated_id]["build_info_source"] = (project_root / str(info_name)).relative_to(server_root).as_posix()
+                else:
+                    entities[generated_id]["build_info_status"] = "unresolved"
+                    unresolved.append({"source": generated_id, "reference": str(checksum_path),
+                                       "field": "artifact.build_info", "reason": "no matching checksum entry verifies this generated output",
+                                       "target_kind": "checksum"})
+                _add_edge(edges, artifact_group, generated_id, "produces_generated_artifact",
+                          evidence="output file is inside the manifest-declared artifact directory")
+                generated_files += 1
+                if artifact_kind == "client":
+                    target = installed_assets_by_path.get(relative.casefold())
+                    if (target and entities[target].get("sha256") == digest
+                            and entities[target].get("size") == entities[generated_id].get("size")):
+                        _add_edge(edges, generated_id, target, "byte_identical_to_installed_client_asset",
+                                  evidence="full SHA-256 and size match between generated artifact and installed client file")
+                elif artifact_kind == "server":
+                    target = server_files_by_path.get(relative.casefold())
+                    if (target and entities[target].get("sha256") == digest
+                            and entities[target].get("size") == entities[generated_id].get("size")):
+                        _add_edge(edges, generated_id, target, "byte_identical_to_server_resource",
+                                  evidence="full SHA-256 and size match between generated artifact and server resource")
+
+        for dependency in document.get("dependencies", []):
+            if not isinstance(dependency, dict) or not isinstance(dependency.get("project_id"), str):
+                continue
+            dependency_id = dependency["project_id"]
+            if dependency_id in registered:
+                _add_edge(edges, project_entity, f"project:{dependency_id}", "depends_on_project",
+                          evidence="studio-project.json dependencies.project_id")
+            elif dependency_id == "base-game":
+                # "base-game" names the shared server/client substrate, not a
+                # separately registered content project. Represent it as a
+                # logical root dependency instead of leaving a false unresolved
+                # project reference in Project Mang and similar manifests.
+                for root in ("server", "client-source", "client-install"):
+                    if root not in available_roots:
+                        continue
+                    root_id = f"resource-root:{root}"
+                    label = {"server": "Base game server resources",
+                             "client-source": "Base game client source resources",
+                             "client-install": "Installed base game client resources"}[root]
+                    entities.setdefault(root_id, {"kind": "resource_root", "source": "",
+                                                   "logical_root": root, "name": label})
+                    _add_edge(edges, project_entity, root_id, "depends_on_resource_root",
+                              evidence=f"studio-project.json dependencies.project_id declares base-game; {root} is a supplied logical root")
+            else:
+                unresolved.append({"source": project_entity, "reference": dependency_id,
+                                   "field": "dependencies.project_id",
+                                   "reason": "declared dependency has no registered project manifest in content/projects",
+                                   "target_kind": "project"})
+        for claim in document.get("identity_claims", []):
+            if not isinstance(claim, dict) or not isinstance(claim.get("namespace"), str) or "id" not in claim:
+                continue
+            namespace, identity = claim["namespace"], str(claim["id"])
+            claim_id = f"project-identity:{project_id}:{namespace}:{identity}"
+            entities[claim_id] = {"kind": "project_identity_claim", "source": manifest_rel,
+                                  "logical_root": project_root_key, "namespace": namespace,
+                                  "identity": identity}
+            _add_edge(edges, project_entity, claim_id, "claims_native_resource_identity",
+                      evidence="identity_claims entry in studio-project.json")
+    return {"registered_projects": len(projects), "project_owned_files": owned_files,
+            "generated_artifact_files": generated_files, "projects": projects}
 
 
 def _add_map_dependencies(records: dict[str, list[dict[str, Any]]], entities: dict[str, dict[str, Any]],
@@ -1297,7 +1812,9 @@ def _load_authored_sql_rows(source_dir: Path) -> tuple[dict[str, list[dict[str, 
 
 def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | None = None,
                            sql_source_dir: Path | None = None,
-                           inspect_client_visuals: bool = True) -> dict[str, Any]:
+                           inspect_client_visuals: bool = True,
+                           inventory_checkpoint: Path | None = None,
+                           inventory_batch_size: int = 128) -> dict[str, Any]:
     sql_path = server_root / "initdb" / "DARKEDEN.sql"
     sql_bytes = sql_path.read_bytes()
     sql = sql_bytes.decode("latin1")
@@ -1309,8 +1826,22 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
     item_catalog = make_catalog_from_records(records, f"{sql_path.name}; sha256={hashlib.sha256(sql_bytes).hexdigest()}" +
                                              (f"; authored_sources_sha256={sql_sources['sha256']}" if sql_sources else ""))
     client_roots = [] if client_root is None else [client_root] if isinstance(client_root, Path) else list(client_root)
+    client_inventory = None
+    client_inventory_summary = None
+    if inventory_checkpoint is not None:
+        client_inventory, client_inventory_summary = inventory_client_resources(
+            client_roots, inventory_checkpoint, inventory_batch_size)
     files = _add_files(server_root, client_roots, item_tables, item_catalog, entities, edges, unresolved,
-                       inspect_client_visuals=inspect_client_visuals)
+                       inspect_client_visuals=inspect_client_visuals,
+                       client_inventory=client_inventory)
+    available_roots = {"server"}
+    for root in client_roots:
+        layout = _client_layout(root)
+        if layout["layout"] == "source_checkout":
+            available_roots.add("client-source")
+        elif layout["layout"] == "installed_client":
+            available_roots.add("client-install")
+    project_counts = _add_project_resources(server_root, entities, edges, unresolved, available_roots)
     map_counts = _add_map_dependencies(records, entities, edges, unresolved)
     visual_counts = _add_visual_dependencies(entities, edges, unresolved)
     _add_monster_treasure_dependencies(server_root, records, edges, unresolved)
@@ -1348,6 +1879,10 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
                 client_source["filepath_header_sha256"] = _sha256(layout["header"])
             client_sources.append(client_source)
         sources["client_resources"] = client_sources
+    if client_inventory_summary:
+        sources["client_inventory"] = client_inventory_summary
+    sources["project_registration"] = {"format": "studio-project.json manifests",
+                                        "projects": project_counts["projects"]}
     compact_edges: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
     for edge in edges:
         key = (edge["from"], edge["to"], edge["relation"], edge["status"], edge.get("condition", ""))
@@ -1385,7 +1920,9 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
                     "database_quest_models": quest_catalog["counts"]["database_quests"],
                     "verified_dependencies": sum(e["status"] == "verified" for e in edges),
                     "inferred_dependencies": sum(e["status"] == "inferred" for e in edges),
-                    "unresolved_references": len(unresolved), "maps": map_counts, "visual_resources": visual_counts, **files},
+                    "unresolved_references": len(unresolved), "maps": map_counts,
+                    "visual_resources": visual_counts, "projects": project_counts, **files},
+        "tooling": RESOURCE_TOOLING,
         "entities": entities, "dependencies": edges, "unresolved_references": unresolved,
         "quest_catalog": quest_catalog,
     }
@@ -1405,9 +1942,20 @@ def _git_state(root: Path) -> tuple[str | None, bool | None]:
 
 def write_resource_catalog(server_root: Path, output: Path, client_root: Path | list[Path] | None = None,
                            sql_source_dir: Path | None = None,
-                           inspect_client_visuals: bool = True) -> dict[str, Any]:
+                           inspect_client_visuals: bool = True,
+                           inventory_checkpoint: Path | None = None,
+                           inventory_batch_size: int = 128) -> dict[str, Any]:
     catalog = build_resource_catalog(server_root, client_root, sql_source_dir,
-                                     inspect_client_visuals=inspect_client_visuals)
+                                     inspect_client_visuals=inspect_client_visuals,
+                                     inventory_checkpoint=inventory_checkpoint,
+                                     inventory_batch_size=inventory_batch_size)
+    if inventory_checkpoint is not None:
+        validate_resource_catalog(catalog)
+        relation_path = inventory_checkpoint.with_name(
+            inventory_checkpoint.stem + ".relationships.jsonl")
+        relation_summary = _write_relationship_checkpoint(
+            relation_path, catalog, inventory_batch_size)
+        catalog["generated_from"]["client_inventory"]["relationship_checkpoint"] = relation_summary
     output.parent.mkdir(parents=True, exist_ok=True)
     # The generated graph can contain tens of thousands of relationships. Keep
     # the checked-in artifact deterministic and small enough for GitHub's blob
@@ -1425,6 +1973,44 @@ def write_resource_catalog(server_root: Path, output: Path, client_root: Path | 
     return catalog
 
 
+def _write_relationship_checkpoint(path: Path, catalog: dict[str, Any], batch_size: int) -> dict[str, Any]:
+    """Persist the fully reconciled edge set in bounded, durable JSONL batches."""
+    tmp = path.with_name(path.name + ".partial")
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    entities = catalog.get("entities", {})
+    identity_digest = hashlib.sha256()
+    for resource_id in sorted(entities):
+        identity_digest.update(resource_id.encode("utf-8"))
+        identity_digest.update(b"\n")
+    dependencies = catalog.get("dependencies", [])
+    unresolved = catalog.get("unresolved_references", [])
+    batches = 0
+    with tmp.open("w", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps({"record_type": "header", "format": "darkeden-resource-reconciliation",
+                                 "version": 1, "entity_count": len(entities),
+                                 "entity_identity_sha256": identity_digest.hexdigest(),
+                                 "dependency_count": len(dependencies),
+                                 "unresolved_reference_count": len(unresolved),
+                                 "note": "Dependency endpoints refer to the final unified catalog; this journal is a checkpoint, not a second catalog."},
+                                sort_keys=True) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+        for phase, records in (("dependencies", dependencies), ("unresolved_references", unresolved)):
+            for start in range(0, len(records), batch_size):
+                group = records[start:start + batch_size]
+                batches += 1
+                stream.write(json.dumps({"record_type": "batch", "phase": phase,
+                                         "sequence": batches, "count": len(group),
+                                         "records": group}, sort_keys=True,
+                                        ensure_ascii=False, separators=(",", ":")) + "\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+    tmp.replace(path)
+    return {"file": path.name, "sha256": _sha256(path), "batches": batches,
+            "dependency_records": len(dependencies), "unresolved_records": len(unresolved),
+            "entity_identity_sha256": identity_digest.hexdigest()}
+
+
 def load_resource_catalog(path: Path) -> dict[str, Any]:
     payload = gzip.decompress(path.read_bytes()) if path.name.endswith(".json.gz") else path.read_bytes()
     return json.loads(payload.decode("utf-8"))
@@ -1439,6 +2025,19 @@ def validate_resource_catalog(catalog: dict[str, Any]) -> None:
     unresolved = catalog.get("unresolved_references")
     if not isinstance(entities, dict) or not isinstance(dependencies, list) or not isinstance(unresolved, list):
         raise ContentError("resource catalog entities/dependencies/unresolved_references have invalid shapes")
+    tooling = catalog.get("tooling", [])
+    if not isinstance(tooling, list):
+        raise ContentError("resource catalog tooling index must be a list")
+    tooling_ids = [entry.get("id") for entry in tooling if isinstance(entry, dict)]
+    if len(tooling_ids) != len(tooling) or any(not isinstance(value, str) or not value for value in tooling_ids):
+        raise ContentError("resource catalog tooling entries require a non-empty id")
+    if len(set(tooling_ids)) != len(tooling_ids):
+        raise ContentError("resource catalog tooling ids must be unique")
+    for entry in tooling:
+        if not isinstance(entry.get("applies_to"), dict) or not isinstance(entry.get("status"), str):
+            raise ContentError(f"resource tooling entry {entry['id']} lacks applicability or status")
+        if not isinstance(entry.get("documentation"), list):
+            raise ContentError(f"resource tooling entry {entry['id']} lacks documentation references")
     for edge in dependencies:
         if edge.get("status") not in {"verified", "inferred"}:
             raise ContentError(f"invalid dependency status: {edge.get('status')}")

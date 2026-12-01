@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:darkeden:content:resource-catalog:1",
   "title": "Dark Eden unified development resource catalog",
-  "description": "Generated, build-time entity and dependency index spanning server definitions, client source declarations, and installed client assets.",
+  "description": "Generated, build-time entity and dependency index spanning server definitions, client source declarations, installed client assets, project resources, and generated artifacts.",
   "type": "object",
   "required": ["$schema", "format", "version", "generated_from", "summary", "entities", "dependencies", "unresolved_references", "quest_catalog"],
   "properties": {
@@ -16,7 +16,7 @@
       "additionalProperties": {
         "type": "object",
         "required": ["kind", "source"],
-        "properties": {"kind": {"type": "string"}, "source": {"type": "string"}},
+        "properties": {"kind": {"type": "string"}, "source": {"type": "string"}, "logical_root": {"type": "string"}},
         "additionalProperties": true
       }
     },
@@ -46,7 +46,29 @@
           "source": {"type": "string"},
           "reference": {"type": "string"},
           "field": {"type": "string"},
-          "reason": {"type": "string"}
+          "reason": {"type": "string"},
+          "target_kind": {"type": "string"},
+          "logical_root": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "tooling": {
+      "type": "array",
+      "description": "Selectors that point to existing parsers, compilers, validators, commands, and documentation; decoded resource properties stay in their codec models.",
+      "items": {
+        "type": "object",
+        "required": ["id", "applies_to", "status", "documentation"],
+        "properties": {
+          "id": {"type": "string"},
+          "applies_to": {"type": "object"},
+          "parser": {"type": "string"},
+          "compiler": {"type": "string"},
+          "validators": {"type": "array", "items": {"type": "string"}},
+          "commands": {"type": "array", "items": {"type": "string"}},
+          "documentation": {"type": "array", "items": {"type": "string"}},
+          "status": {"type": "string"},
+          "evidence": {"type": "string"}
         },
         "additionalProperties": false
       }

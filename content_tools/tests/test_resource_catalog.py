@@ -11,6 +11,7 @@ from content_tools.maps import (decode_client_map, decode_smp, decode_ssi, encod
                                 MapFormatError)
 from content_tools.resources import build_resource_catalog, validate_resource_catalog
 from content_tools.client_zone import encode_client_zone_table
+from content_tools.client_dependencies import resolve_client_path
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -123,6 +124,42 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         if self.catalog["quest_catalog"]["client_source_declarations"]:
             self.assertEqual(2, len(self.catalog["quest_catalog"]["client_source_declarations"]))
 
+    def test_project_and_generated_roots_are_registered_without_absolute_paths(self) -> None:
+        entities = self.catalog["entities"]
+        project = entities["project:project-mang"]
+        self.assertEqual("project/project-mang", project["logical_root"])
+        source_id = "file:project/project-mang:maps/source/client/MangHollow.map.json"
+        generated_id = "file:generated/project-mang/client:Data/Map/MangHollow.map"
+        self.assertIn(source_id, entities)
+        self.assertIn(generated_id, entities)
+        self.assertEqual("project/project-mang", entities[source_id]["logical_root"])
+        self.assertEqual("generated/project-mang/client", entities[generated_id]["logical_root"])
+        self.assertEqual("server", entities["resource-root:server"]["logical_root"])
+        self.assertTrue(any(edge["from"] == "project:project-mang"
+                            and edge["to"] == "resource-root:server"
+                            and edge["relation"] == "depends_on_resource_root"
+                            for edge in self.catalog["dependencies"]))
+        for root in ("client-source", "client-install"):
+            self.assertEqual(root, entities[f"resource-root:{root}"]["logical_root"])
+            self.assertTrue(any(edge["from"] == "project:project-mang"
+                                and edge["to"] == f"resource-root:{root}"
+                                and edge["relation"] == "depends_on_resource_root"
+                                for edge in self.catalog["dependencies"]))
+        self.assertFalse(any(row.get("source") == "project:project-mang"
+                             and row.get("field") == "dependencies.project_id"
+                             for row in self.catalog["unresolved_references"]))
+        generated = [entity for key, entity in entities.items()
+                     if key.startswith("file:generated/project-mang/")]
+        self.assertEqual(15, len(generated))
+        self.assertTrue(all(entity.get("build_info_status") == "verified" for entity in generated))
+        self.assertIn("tooling", self.catalog)
+        tooling_ids = {entry["id"] for entry in self.catalog["tooling"]}
+        self.assertTrue({"client-map", "server-map", "visual-pack", "client-resource-definitions",
+                         "quest-and-dialogue", "client-quest-info", "client-npc-script-info"}.issubset(tooling_ids))
+        client_definitions = next(entry for entry in self.catalog["tooling"]
+                                  if entry["id"] == "client-resource-definitions")
+        self.assertIn("English/Data/Info/NPC.inf", client_definitions["applies_to"]["paths"])
+
     def test_installed_client_assets_coexist_with_source_declarations(self) -> None:
         client = self.catalog["summary"]["client"]
         self.assertEqual(1, client["installed_clients"])
@@ -164,6 +201,25 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
                 "deferred; accessed assets validated on demand by their codecs",
                 catalog["generated_from"]["client_resources"][0]["visual_inspection"],
             )
+
+    def test_client_macro_basename_join_is_casefolded_and_kept_inferred(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="darkeden-client-macro-source-") as source_temp, \
+                tempfile.TemporaryDirectory(prefix="darkeden-client-macro-install-") as install_temp:
+            source = Path(source_temp)
+            installed = Path(install_temp)
+            header = source / "VS_UI" / "src" / "header" / "VS_UI_filepath.h"
+            header.parent.mkdir(parents=True)
+            header.write_text('#define SPK_CASE_TEST "missing.spk"\n', encoding="latin1")
+            asset = installed / "data" / "Image" / "Missing.SPK"
+            asset.parent.mkdir(parents=True)
+            asset.write_bytes(b"indexed on demand")
+            catalog = build_resource_catalog(ROOT, [source, installed], inspect_client_visuals=False)
+            edge = next(item for item in catalog["dependencies"]
+                        if item["from"] == "client-macro:SPK_CASE_TEST"
+                        and item["relation"] == "declares_asset_path")
+            self.assertEqual("file:client-install:Data/Image/Missing.SPK", edge["to"])
+            self.assertEqual("inferred", edge["status"])
+            self.assertIn("basename", edge["evidence"])
 
     def test_installed_client_filedef_and_zone_map_relationships_are_catalogued(self) -> None:
         with tempfile.TemporaryDirectory(prefix="darkeden-client-zone-deps-") as temp:
@@ -214,6 +270,9 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
             self.assertTrue(any(edge["relation"] == "client_zone_id_matches_server_zone"
                                 and edge["to"] == "db:ZoneInfo:72"
                                 and edge["status"] == "inferred" for edge in edges))
+            self.assertTrue(all(entity.get("logical_root") == "client-install"
+                                for entity in catalog["entities"].values()
+                                if entity.get("kind") == "client_definition_record"))
 
     def test_server_map_codecs_round_trip_all_seed_maps(self) -> None:
         for path in (ROOT / "data").glob("*.smp"):
@@ -304,6 +363,62 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         self.assertGreater(self.catalog["summary"]["inferred_dependencies"], 0)
         self.assertTrue(any(edge["status"] == "inferred" for edge in self.catalog["dependencies"]))
         self.assertTrue(any(edge["status"] == "verified" for edge in self.catalog["dependencies"]))
+
+    def test_batched_inventory_keeps_cross_batch_map_dependencies_and_casefolds_data_root(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="darkeden-client-lowercase-data-") as temp:
+            install_root = Path(temp) / "install"
+            data_root = install_root / "data"
+            (data_root / "Map").mkdir(parents=True)
+            (data_root / "Info").mkdir()
+            (data_root / "Visual").mkdir()
+            (data_root / "Info" / "FileDef.inf").write_text(
+                "FILE_INFO_ZONE: Data/Info/Zone.inf\n"
+                "FILE_SPRITE_TILE: Data/Visual/tile.spk\n", encoding="latin1")
+            (data_root / "Info" / "Zone.inf").write_bytes(encode_client_zone_table({
+                "format": "darkeden-client-zone-table", "version": 1,
+                "entries": [{"id": 72, "name": "test", "property": 0,
+                             "music_slayer": 0, "music_vampire": 0,
+                             "filename": r"Data\Map\test.map", "info_filename": "",
+                             "teen_filename": "", "sounds": [], "safety": 0,
+                             "creature_color_set": 0, "minimap_sprite_id": 0,
+                             "holy_land": 0, "chat_mask_by_race": 0,
+                             "cannot_attack_in_safe": 0, "cannot_use_special_item": 0,
+                             "competence_zone": 0, "pk_type": 0}], "trailing_bytes": b""}))
+            (data_root / "Visual" / "tile.spk").write_bytes(b"opaque until a viewer requests a sprite")
+            (data_root / "Map" / "test.map").write_bytes(encode_client_map({
+                "format": "darkeden-client-map", "version": 1,
+                "header": {"version": b"=MAP_2000_05_10=", "zone_id": 72, "zone_group_id": 1,
+                           "zone_name": b"test", "zone_type": 0, "zone_level": 1,
+                           "description": b"", "type_width": 1},
+                "tile_file_position": 34, "object_file_position": 40, "width": 1, "height": 1,
+                "tiles": [{"x": 0, "y": 0, "sprite_id": 0, "properties": 2, "light": 1}],
+                "objects": [], "trailing_bytes": b""}))
+            checkpoint = Path(temp) / "staging" / "client-inventory.jsonl"
+            catalog = build_resource_catalog(ROOT, install_root, inspect_client_visuals=False,
+                                             inventory_checkpoint=checkpoint, inventory_batch_size=1)
+            validate_resource_catalog(catalog)
+
+            map_id = "file:client-install:Data/Map/test.map"
+            tile_id = "file:client-install:Data/Visual/tile.spk"
+            self.assertIn(map_id, catalog["entities"])
+            self.assertIn(tile_id, catalog["entities"])
+            self.assertTrue(any(edge["from"] == map_id and edge["to"] == tile_id
+                                and edge["relation"] == "renders_map_tiles_with_active_pack"
+                                and edge["status"] == "verified"
+                                for edge in catalog["dependencies"]))
+            self.assertEqual("Data/Map/test.map", catalog["entities"][map_id]["source"])
+            lines = [json.loads(line) for line in checkpoint.read_text(encoding="utf-8").splitlines()]
+            self.assertEqual("header", lines[0]["record_type"])
+            batches = [row for row in lines[1:] if row["record_type"] == "batch"]
+            self.assertEqual(4, len(batches))
+            self.assertTrue(all(row["count"] == 1 for row in batches))
+            self.assertNotIn(str(install_root), checkpoint.read_text(encoding="utf-8"))
+            self.assertEqual("inferred", batches[-1]["entities"][0]["classification_status"])
+
+            moved_root = Path(temp) / "moved-install"
+            import shutil
+            shutil.copytree(install_root, moved_root)
+            self.assertTrue(resolve_client_path(moved_root, catalog["entities"][tile_id]["source"]).is_file())
 
 
 if __name__ == "__main__":

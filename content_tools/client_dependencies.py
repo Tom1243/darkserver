@@ -23,6 +23,33 @@ class ContentError(ValueError):
     pass
 
 
+def resolve_client_path(client_root: Path, relative: str) -> Path:
+    """Resolve a root-relative client path with Windows-style case folding.
+
+    Installed clients are normally on case-insensitive Windows filesystems,
+    while catalogs are often generated on Linux from extracted archives whose
+    first directory happens to be named ``data`` instead of ``Data``. Walk
+    components case-insensitively only when the exact spelling is absent.
+    """
+    normalized = relative.replace("\\", "/").lstrip("/")
+    parts = [part for part in normalized.split("/") if part not in {"", "."}]
+    if not parts or any(part == ".." for part in parts):
+        return client_root / normalized
+    current = client_root
+    for part in parts:
+        exact = current / part
+        if exact.exists():
+            current = exact
+            continue
+        if not current.is_dir():
+            return exact
+        match = next((child for child in current.iterdir() if child.name.casefold() == part.casefold()), None)
+        if match is None:
+            return exact
+        current = match
+    return current
+
+
 def parse_file_def(data: bytes) -> dict[str, str]:
     """Parse the client's Properties-style FileDef.inf as key/path pairs.
 
@@ -82,7 +109,7 @@ def add_installed_client_dependencies(
     file_def_id = file_entities.get(info_rel.casefold())
     if not file_def_id:
         return result()
-    file_def_path = client_root / Path(*info_rel.split("/"))
+    file_def_path = resolve_client_path(client_root, info_rel)
     if not file_def_path.is_file():
         unresolved.append({"source": file_def_id, "reference": info_rel,
                            "field": "FileDef.inf", "reason": "catalog asset path is absent from installed client root"})
@@ -122,7 +149,7 @@ def add_installed_client_dependencies(
 
     def add_record(record_id: str, source_path: str, identity: int, target_file: str) -> None:
         entities[record_id] = {"kind": "client_definition_record", "source": source_path,
-                               "record_id": str(identity)}
+                               "logical_root": "client-install", "record_id": str(identity)}
         edge(record_id, target_file, "record_in_client_resource",
              evidence="record identity and fields decoded by the matching client table parser")
 
@@ -132,8 +159,8 @@ def add_installed_client_dependencies(
     creature_sprite_file = file_entities.get(creature_sprite_rel.casefold())
     if creature_file and creature_sprite_file:
         try:
-            creature_rows = list(iter_creature_entries((client_root / creature_rel).read_bytes()))
-            sprite_table = (client_root / creature_sprite_rel).read_bytes()
+            creature_rows = list(iter_creature_entries(resolve_client_path(client_root, creature_rel).read_bytes()))
+            sprite_table = resolve_client_path(client_root, creature_sprite_rel).read_bytes()
             sprite_pack = configured_asset("FILE_ISPRITE_CREATURE")
             frame_pack = configured_asset("FILE_CFRAME_CREATURE")
             for creature in creature_rows:
@@ -155,6 +182,7 @@ def add_installed_client_dependencies(
                                 frame_record = f"client-creature-frame-record:{frame_file.get('source')}:{frame_id}"
                                 entities.setdefault(frame_record, {"kind": "client_definition_record",
                                                                     "source": str(frame_file.get("source")),
+                                                                    "logical_root": "client-install",
                                                                     "record_id": str(frame_id)})
                                 edge(sprite_record, frame_record, "uses_creature_frame",
                                      evidence="CreatureSprite.inf FrameID indexes the configured Creature.cfpk")
@@ -189,7 +217,7 @@ def add_installed_client_dependencies(
     face_pack = configured_asset("FILE_SPRITE_NPCFACE")
     if npc_file:
         try:
-            for npc in npc_info_entries((client_root / npc_rel).read_bytes()):
+            for npc in npc_info_entries(resolve_client_path(client_root, npc_rel).read_bytes()):
                 npc_id = int(npc["id"])
                 npc_record = f"client-npc-record:{npc_rel}:{npc_id}"
                 add_record(npc_record, npc_rel, npc_id, npc_file)
@@ -220,7 +248,7 @@ def add_installed_client_dependencies(
         return result(resolved_paths)
     zone_rel = zone_file.replace("\\", "/").lstrip("/")
     zone_asset_id = file_entities.get(zone_rel.casefold())
-    zone_path = client_root / Path(*zone_rel.split("/"))
+    zone_path = resolve_client_path(client_root, zone_rel)
     if not zone_path.is_file():
         unresolved.append({"source": file_def_id, "reference": zone_file,
                            "field": "FILE_INFO_ZONE", "reason": "configured Zone.inf is absent from the installed client"})
@@ -237,7 +265,7 @@ def add_installed_client_dependencies(
         zone_id = str(entry["id"])
         record_id = f"client-zone-record:{zone_rel}:{zone_id}"
         entities[record_id] = {"kind": "client_definition_record", "source": zone_rel,
-                               "record_id": zone_id}
+                               "logical_root": "client-install", "record_id": zone_id}
         records += 1
         if zone_asset_id:
             edge(record_id, zone_asset_id, "record_in_client_resource",
@@ -293,7 +321,7 @@ def add_installed_client_dependencies(
         if not map_id.startswith("file:client-install:") or map_model.get("format") != "darkeden-client-map":
             continue
         relative = str(map_entity.get("source", "")).replace("\\", "/")
-        map_path = client_root / Path(*relative.split("/"))
+        map_path = resolve_client_path(client_root, relative)
         try:
             map_doc = decode_client_map(map_path.read_bytes())
         except (OSError, MapFormatError) as exc:
@@ -389,7 +417,7 @@ def add_installed_client_dependencies(
                 if frame_count and index_count and frame_count != index_count:
                     unresolved.append({"source": map_id, "reference": index_id, "field": index_property,
                                        "reason": f"active frame pack has {frame_count} sets but its index has {index_count} offsets"})
-            frame_path = client_root / Path(*str(frame_entity.get("source", "")).replace("\\", "/").split("/"))
+            frame_path = resolve_client_path(client_root, str(frame_entity.get("source", "")))
             try:
                 frame_doc = decode_animation_object_frame_pack(frame_path.read_bytes())
             except (OSError, VisualFormatError) as exc:
@@ -412,6 +440,7 @@ def add_installed_client_dependencies(
                     continue
                 record_id = f"client-map-animation-set-record:{relative}:{frame_property}:{animation_set_id}"
                 entities.setdefault(record_id, {"kind": "client_definition_record", "source": relative,
+                                                  "logical_root": "client-install",
                                                   "record_id": str(animation_set_id)})
                 edge(map_id, record_id, set_relation,
                      evidence=f"MAP object #{object_number} FrameID selects this decoded animation set")

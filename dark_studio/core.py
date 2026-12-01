@@ -38,6 +38,22 @@ def discover_projects(root: Path) -> list[dict[str, Any]]:
     return [load_project(path) for path in manifests]
 
 
+def project_resource_roots(projects: list[dict[str, Any]]) -> dict[str, Path]:
+    """Build configurable logical roots from the already-loaded manifests."""
+    roots: dict[str, Path] = {}
+    for project in projects:
+        project_id = str(project["project_id"])
+        project_root = Path(project["project_root"]).resolve()
+        roots[f"project/{project_id}"] = project_root
+        for artifact in project.get("artifacts", []):
+            if not isinstance(artifact, dict) or not isinstance(artifact.get("kind"), str) or not isinstance(artifact.get("output"), str):
+                continue
+            output = (project_root / artifact["output"]).resolve()
+            if output == project_root or project_root in output.parents:
+                roots[f"generated/{project_id}/{artifact['kind']}"] = output
+    return roots
+
+
 def project_conflicts(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Report native ID claims; only explicit manifest overrides may share IDs."""
     owners: dict[tuple[str, str], list[str]] = {}
@@ -113,7 +129,9 @@ def resource_root_for_id(resource_id: str) -> str | None:
     if not resource_id.startswith("file:"):
         return None
     root, separator, _ = resource_id[len("file:"):].partition(":")
-    return root if separator and root in {"server", "client-source", "client-install"} else None
+    if not separator or not root or ".." in Path(root).parts or root.startswith("/"):
+        return None
+    return root
 
 
 def resolve_catalog_resource_path(resource_id: str, entity: dict[str, Any],

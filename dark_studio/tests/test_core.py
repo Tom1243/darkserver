@@ -6,7 +6,7 @@ from pathlib import Path
 
 from core import (discover_projects, match_map_catalog_entity,
                   resolve_catalog_asset_path, resolve_catalog_resource_path, resolve_map_visual_resources,
-                  resource_root_for_id)
+                  resource_root_for_id, project_resource_roots)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -59,6 +59,17 @@ class StudioCoreTests(unittest.TestCase):
             self.assertEqual(source, resolve_catalog_resource_path(resource_id, entity, roots))
             with self.assertRaises(ValueError):
                 resolve_catalog_resource_path(resource_id, {"source": "../../outside"}, roots)
+
+    def test_project_and_generated_roots_come_from_project_manifest(self):
+        projects = discover_projects(ROOT / "content/projects")
+        roots = project_resource_roots(projects)
+        self.assertIn("project/project-mang", roots)
+        self.assertIn("generated/project-mang/client", roots)
+        generated_id = "file:generated/project-mang/client:Data/Map/MangHollow.map"
+        self.assertEqual("generated/project-mang/client", resource_root_for_id(generated_id))
+        entity = {"source": "Data/Map/MangHollow.map"}
+        self.assertEqual(ROOT / "content/projects/project-mang/client/output/Data/Map/MangHollow.map",
+                         resolve_catalog_resource_path(generated_id, entity, roots))
 
 
 if __name__ == "__main__":

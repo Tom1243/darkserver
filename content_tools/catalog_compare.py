@@ -19,7 +19,7 @@ def _edge_identity(edge: dict[str, Any]) -> tuple[str, str, str]:
 
 def _endpoint_provenance(catalog: dict[str, Any], edge: dict[str, Any]) -> tuple[Any, Any]:
     entities = catalog.get("entities", {})
-    fields = ("kind", "source", "record_id")
+    fields = ("kind", "source", "logical_root", "record_id", "sha256", "size")
     return tuple({key: entity[key] for key in fields if key in entity}
                  if (entity := entities.get(identifier)) else None
                  for identifier in (edge["from"], edge["to"]))
@@ -34,6 +34,18 @@ def _target_matches_reference(catalog: dict[str, Any], target: str, reference: s
         return True
     entity = catalog.get("entities", {}).get(target, {})
     return reference in {str(entity.get("record_id", "")), str(entity.get("source", ""))}
+
+
+def _inferred_target_matches_reference(catalog: dict[str, Any], edge: dict[str, Any],
+                                       reference: str) -> bool:
+    """Recognize only the explicit basename-only client macro inference."""
+    if edge.get("relation") != "declares_asset_path" or edge.get("status") != "inferred":
+        return False
+    if "only installed asset with this basename" not in str(edge.get("evidence", "")):
+        return False
+    entity = catalog.get("entities", {}).get(str(edge.get("to", "")), {})
+    source = str(entity.get("source", "")).replace("\\", "/")
+    return bool(source and Path(source).name.casefold() == Path(reference.replace("\\", "/")).name.casefold())
 
 
 def compare_catalogs(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
@@ -62,7 +74,7 @@ def compare_catalogs(before: dict[str, Any], after: dict[str, Any]) -> dict[str,
     new_unresolved = {_unresolved_identity(row): row for row in after.get("unresolved_references", [])}
     persistent = sorted(set(old_unresolved) & set(new_unresolved))
     gone = sorted(set(old_unresolved) - set(new_unresolved))
-    resolved, disappeared = [], []
+    resolved, inferred_matches, disappeared = [], [], []
     for identity in gone:
         source, reference, _field = identity
         matches = [edge for edge in after.get("dependencies", [])
@@ -73,7 +85,14 @@ def compare_catalogs(before: dict[str, Any], after: dict[str, Any]) -> dict[str,
             item["verified_edges"] = matches
             resolved.append(item)
         else:
-            disappeared.append(item)
+            inferred = [edge for edge in after.get("dependencies", [])
+                        if edge.get("from") == source
+                        and _inferred_target_matches_reference(after, edge, reference)]
+            if inferred:
+                item["inferred_edges"] = inferred
+                inferred_matches.append(item)
+            else:
+                disappeared.append(item)
     return {
         "edges_added": [new_edges[key] for key in added],
         "edges_removed": [old_edges[key] for key in removed],
@@ -84,6 +103,7 @@ def compare_catalogs(before: dict[str, Any], after: dict[str, Any]) -> dict[str,
              "reclassified": old_unresolved[key].get("reason") != new_unresolved[key].get("reason")}
             for key in persistent],
         "unresolved_resolved_with_verified_edge": resolved,
+        "unresolved_matched_by_inferred_edge": inferred_matches,
         "unresolved_disappeared_unconfirmed": disappeared,
     }
 
@@ -98,6 +118,7 @@ def format_comparison(report: dict[str, Any]) -> str:
         ("edges_changed", "Existing edges changed (metadata/provenance)"),
         ("unresolved_new", "New unresolved references"),
         ("unresolved_resolved_with_verified_edge", "Resolved by matching verified edge"),
+        ("unresolved_matched_by_inferred_edge", "Matched to inferred edge (not verified)"),
         ("unresolved_disappeared_unconfirmed", "Disappeared without proof of resolution"),
     ]
     lines = [f"{label}: {len(report[key])}" for key, label in labels]
