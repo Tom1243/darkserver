@@ -13,7 +13,7 @@ Mang Hollow is a new 64×64 SlayerPK-derived zone (zone 8002). It has 332 placed
 
 - `maps/source/` and `maps/assets/`: editable client map, server collision map/index, and minimap source.
 - `client/reference/Data/Info/`: uploaded baseline `Creature.inf`, `QuestInfo.inf`, and `Zone.inf` used to create the client tables.
-- `client/output/Data/`: the five deployable Windows files (`Info/Creature.inf`, `Info/QuestInfo.inf`, `Info/Zone.inf`, `Map/MangHollow.map`, `Map/MangHollow.mip`).
+- `client/output/Data/`: the five deployable Windows files (`Info/Creature.inf`, `Info/QuestInfo.inf`, `Info/Zone.inf`, `Map/MangHollow.map`, `Map/MangHollow.mip`). `Creature.inf` maps both MangKeeper's NPCID 8002 to the existing NPC sprite 44 and Mang's MType 13361 to the reused Golemer animation 40.
 - `server/source/treasure/`: race-specific loot JSON. `server/output/data/` contains the three compiled Mang loot binaries and map collision resources.
 - `server/source/sql/` and `server/output/sql/`: dedicated NPC/trigger SQL, deterministic generated content SQL, and selective Project Mang rollback SQL.
 - `../../src/sql/*.json`: additive SQL source rows for monster, zone, quest, reward, and dialogue script data.
@@ -27,7 +27,7 @@ From the `darkserver` repository root:
 standalone/verify-project-mang.sh
 ```
 
-This runs focused tests, rebuilds the maps, client tables, loot binaries, and SQL into a temporary directory, compares the generated outputs with the committed deployment files, checks all 4,096 collision cells, and checks the deployment checksum manifest. It does not connect to a database or build the C++ server. Tower's Docker image build compiles the C++ server and overlays the committed Mang server resources.
+This runs focused tests, rebuilds the maps, client tables, loot binaries, and SQL into a temporary directory, compares the generated outputs with the committed deployment files, checks all 4,096 collision cells, and checks the deployment checksum manifest. It also validates the legacy client's NPCID-to-Creature.inf lookup contract. It does not connect to a database or build the C++ server. Tower's Docker image build compiles the C++ server and overlays the committed Mang server resources.
 
 ## GM access
 

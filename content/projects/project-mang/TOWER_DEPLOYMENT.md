@@ -50,6 +50,37 @@ published outputs, checks the 4,096 client/server collision cells, verifies the
 SHA-256 manifest, and runs focused regression tests. The full test suite and
 SQL checks above are also expected to pass before database writes.
 
+### Client-only correction when Mang SQL and server content are already deployed
+
+The NPC client-table correction changes no SQL rows, server binaries, or map
+resources. For an already-deployed Tower, fetch and validate the commit without
+re-running SQL deployment, rebuilding C++, or restarting the game service:
+
+```bash
+cd /mnt/user/appdata/darkeden-selfbuilt/source
+MANG_FIX_COMMIT=REPLACE_WITH_PUBLISHED_FIX_COMMIT
+git fetch origin selfbuilt
+git switch --detach "$MANG_FIX_COMMIT"
+standalone/verify-publication.sh "$MANG_FIX_COMMIT" \
+  content/projects/project-mang/SHA256SUMS \
+  content/projects/project-mang/client/output/Data/Info/Creature.inf \
+  content/projects/project-mang/client/output/Data/Info/QuestInfo.inf \
+  content/projects/project-mang/client/output/Data/Info/Zone.inf \
+  content/projects/project-mang/client/output/Data/Map/MangHollow.map \
+  content/projects/project-mang/client/output/Data/Map/MangHollow.mip
+standalone/verify-project-mang.sh
+sha256sum content/projects/project-mang/client/output/Data/Info/Creature.inf
+```
+
+Install only the corrected `Creature.inf` on Windows. Keep the already
+deployed `QuestInfo.inf`, `Zone.inf`, `MangHollow.map`, and `MangHollow.mip` in
+place. Back up the current `Creature.inf`, copy the published file to
+`<DARKEDEN>\Data\Info\Creature.inf`, verify the hash printed on Tower, then
+restart the client before testing. If this file still crashes, capture the
+client dump and executable/resource hashes listed in
+[CLIENT_CRASH_TRIAGE.md](CLIENT_CRASH_TRIAGE.md).
+No Tower database or running service changes are part of this correction.
+
 ## 2. Check IDs and stop the selfbuilt game
 
 Use the selfbuilt Compose project explicitly. First confirm whether the target

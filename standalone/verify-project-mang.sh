@@ -26,12 +26,17 @@ cp "$TMP/maps/server/manghollow.ssi" "$TMP/server/data/manghollow.ssi"
 python3 - "$PROJECT" "$TMP/client" <<'PY'
 from pathlib import Path
 import sys
-from content_tools.client_creature import append_creature, append_quest_info
+from content_tools.client_creature import (append_creature, append_quest_info,
+                                           replace_reserved_creature)
 project, out = Path(sys.argv[1]), Path(sys.argv[2])
 ref = project / 'client/reference/Data/Info'
 info = out / 'Data/Info'
 info.mkdir(parents=True, exist_ok=True)
-(info / 'Creature.inf').write_bytes(append_creature((ref / 'Creature.inf').read_bytes()))
+creatures = (ref / 'Creature.inf').read_bytes()
+# GCAddNPC resolves NPCID through Creature.inf and does not use the packet's
+# SpriteType to select its animation. Bind MangKeeper's NPCID to its sprite.
+creatures = replace_reserved_creature(creatures, 8002, 'MangKeeper', 108, 44)
+(info / 'Creature.inf').write_bytes(append_creature(creatures))
 (info / 'QuestInfo.inf').write_bytes(append_quest_info(
     (ref / 'QuestInfo.inf').read_bytes(),
     [(109, 'Kill five Mangs', 5), (110, 'Kill five Mangs', 5), (111, 'Kill five Mangs', 5)]))

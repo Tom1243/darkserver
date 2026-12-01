@@ -4,6 +4,7 @@ import unittest
 
 from content_tools.sql_content import DEFAULT_SEED, parse_seed_rows
 from content_tools.treasure import decode_binary
+from content_tools.client_creature import creature_entry
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / 'content/projects/project-mang'
@@ -56,6 +57,15 @@ class ProjectMangTests(unittest.TestCase):
         self.assertIn("ActionType : AskDynamic", source)
         self.assertIn("ActionType : SelectQuest", source)
         self.assertIn("ActionType : QuestReward", source)
+
+    def test_legacy_npc_and_mang_creature_ids_resolve_to_authored_animations(self):
+        table = (PROJECT / 'client/output/Data/Info/Creature.inf').read_bytes()
+        keeper = creature_entry(table, 8002)
+        mang = creature_entry(table, 13361)
+        self.assertFalse(any(row['MType'] == 8002 for row in read_table('MonsterInfo')['rows']))
+        self.assertEqual((keeper['name'], keeper['sprite_types'], keeper['tribe']),
+                         (b'MangKeeper', (44,), 2))
+        self.assertEqual((mang['name'], mang['sprite_types']), (b'Mang', (40,)))
 
 
 if __name__ == '__main__':
