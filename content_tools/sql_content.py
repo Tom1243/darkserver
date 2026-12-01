@@ -169,6 +169,35 @@ def _statement_end(sql: str, start: int) -> int:
     return -1
 
 
+def verify_database_seed(sql_path: Path) -> tuple[int, int, int]:
+    """Parse and validate every INSERT row against every CREATE TABLE shape."""
+    raw = sql_path.read_text(encoding="utf-8")
+    tables = parse_schema(raw)["tables"]
+    insert = re.compile(
+        r"INSERT\s+(?:IGNORE\s+)?INTO\s+`([^`]+)`(?:\s*\([^)]*\))?\s*VALUES\s*",
+        re.I,
+    )
+    row_counts: dict[str, int] = {}
+    total_rows = 0
+    for match in insert.finditer(raw):
+        table = match.group(1)
+        if table not in tables:
+            raise SqlContentError(f"INSERT references undeclared table {table}")
+        end = _statement_end(raw, match.end())
+        if end < 0:
+            raise SqlContentError(f"unterminated INSERT for {table}")
+        expected = len(tables[table]["columns"])
+        rows = _split_sql_values(raw[match.end():end])
+        for row in rows:
+            row_counts[table] = row_counts.get(table, 0) + 1
+            total_rows += 1
+            if len(row) != expected:
+                raise SqlContentError(
+                    f"{table} row {row_counts[table]} has {len(row)} fields; expected {expected}"
+                )
+    return len(tables), len(row_counts), total_rows
+
+
 def load_registry(path: Path = DEFAULT_SCHEMA) -> dict[str, Any]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))

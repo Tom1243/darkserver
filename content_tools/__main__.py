@@ -21,7 +21,8 @@ from .resources import load_resource_catalog, validate_resource_catalog, write_r
 from .treasure import ContentError, compile_directory, decode_binary, load_catalog, load_json, source_digest
 from .sql_content import (DEFAULT_SCHEMA as DEFAULT_SQL_SCHEMA, DEFAULT_SOURCE as DEFAULT_SQL_SOURCE,
                           DEFAULT_SEED as DEFAULT_SQL_SEED, SqlContentError, compile_sources,
-                          export_seed, validate_sources, verify_seed_roundtrip)
+                          export_seed, validate_sources, verify_database_seed,
+                          verify_seed_roundtrip)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -234,10 +235,12 @@ def sql_compile_cmd(args: argparse.Namespace) -> int:
 
 def sql_verify_cmd(args: argparse.Namespace) -> int:
     try:
+        database_tables, inserted_tables, database_rows = verify_database_seed(Path(args.sql))
         tables, rows = verify_seed_roundtrip(Path(args.sql), Path(args.source), Path(args.schema))
     except (OSError, json.JSONDecodeError, SqlContentError) as exc:
-        raise ContentError(f"SQL semantic round-trip verification failed: {exc}") from exc
-    print(f"PASS: {tables} source tables; {rows:,} seed and compiled SQL records match semantically.")
+        raise ContentError(f"SQL seed verification failed: {exc}") from exc
+    print(f"PASS: full seed: {database_tables} tables, {database_rows:,} rows across {inserted_tables} populated tables.")
+    print(f"PASS: authored sources: {tables} tables; {rows:,} seed and compiled SQL records match semantically.")
     return 0
 
 

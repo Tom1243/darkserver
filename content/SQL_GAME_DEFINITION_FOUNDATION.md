@@ -92,6 +92,10 @@ overrun was a counting error; no truncation or schema change is needed. The
 runtime copies this field into `std::string`. The source now includes the full
 table with normal length validation.
 
+`sql-verify-seed` also validates the complete `DARKEDEN.sql` dump, not only the
+editable source subset: every parsed `INSERT` row must match its declared table
+shape. The current seed has 374 tables, 234 populated tables, and 65,397 rows.
+
 Some seed tables use a primary key; `SkillBalance`, `NPC`, and `SkillTreeInfo`
 illustrate unique-index identities, including scoped/composite keys. The
 compiler accepts a declared primary key, or otherwise a declared unique key,
@@ -193,6 +197,8 @@ The baseline `sql-compile` produces a transaction with no data statements,
 because all sources match the seed. To check a proposed edit, edit a copied
 source tree and compile that directory to a separate temporary file. Report
 the generated SQL hash and row count; do not execute it on the live Tower DB.
+`sql-verify-seed` should report all 374 tables and 65,397 full-seed rows, then
+83 authored sources and 7,046 matching source/compiled records.
 
 ## Open work
 

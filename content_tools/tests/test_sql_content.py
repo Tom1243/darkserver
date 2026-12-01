@@ -4,8 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from content_tools.catalog import _rows as parse_catalog_seed_rows
 from content_tools.sql_content import (DEPLOYABLE_TABLES, SqlContentError, compile_sources,
-                                      parse_schema, parse_seed_rows, verify_seed_roundtrip)
+                                      parse_schema, parse_seed_rows, verify_database_seed,
+                                      verify_seed_roundtrip)
 
 
 class SqlContentTests(unittest.TestCase):
@@ -50,8 +52,28 @@ class SqlContentTests(unittest.TestCase):
         self.assertNotIn("INSERT INTO", out.read_text(encoding="utf-8"))
 
     def test_seed_statement_boundary_ignores_semicolons_in_script_text(self):
-        sql = "INSERT INTO `Script` VALUES (1,'owner','hello; there','it\\'s; fine');"
-        self.assertEqual(parse_seed_rows(sql, "Script"), [[1, "owner", "hello; there", "it's; fine"]])
+        sql = ("INSERT INTO `Script` VALUES (1,'owner','hello; there','it\\'s; fine'),"
+               "(2,'owner','double quote','it''s; fine');")
+        self.assertEqual(parse_seed_rows(sql, "Script"), [
+            [1, "owner", "hello; there", "it's; fine"],
+            [2, "owner", "double quote", "it's; fine"],
+        ])
+
+    def test_complete_seed_and_reported_records_parse_without_loss(self):
+        repo = Path(__file__).resolve().parents[2]
+        seed = repo / "initdb" / "DARKEDEN.sql"
+        self.assertEqual(verify_database_seed(seed), (374, 234, 65397))
+
+        raw = seed.read_text(encoding="utf-8")
+        castle_rows = parse_seed_rows(raw, "CastleSymbolObject")
+        self.assertEqual(len(castle_rows[1516]), 13)
+        self.assertEqual(len(list(parse_catalog_seed_rows(raw, "CastleSymbolObject"))[1516]), 13)
+
+        coat_rows = parse_seed_rows(raw, "CoatInfo")
+        coat_source = json.loads((repo / "content" / "src" / "sql" / "CoatInfo.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(coat_rows), len(coat_source["rows"]))
+        self.assertEqual([dict(zip(coat_source["columns"], row)) for row in coat_rows], coat_source["rows"])
+        self.assertEqual(len(list(parse_catalog_seed_rows(raw, "CoatInfo"))), len(coat_source["rows"]))
 
     def test_edit_compiles_to_only_keyed_upsert(self):
         edited = json.loads(json.dumps(self.doc))
