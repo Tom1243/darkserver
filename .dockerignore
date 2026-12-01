@@ -6,6 +6,7 @@ lib/
 downloads/
 initdb/
 content/reference/
+content_tools/tests/
 upload/
 release_inputs/
 *.zip
