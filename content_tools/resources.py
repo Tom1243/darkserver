@@ -1810,6 +1810,12 @@ def _load_authored_sql_rows(source_dir: Path) -> tuple[dict[str, list[dict[str, 
     return records, {"path": source_dir.as_posix(), "sha256": digest.hexdigest(), "tables": len(records)}
 
 
+def load_authored_sql_records(source_dir: Path) -> dict[str, list[dict[str, Any]]]:
+    """Load validated readable SQL rows using the shared content schema."""
+    records, _metadata = _load_authored_sql_rows(Path(source_dir))
+    return records
+
+
 def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | None = None,
                            sql_source_dir: Path | None = None,
                            inspect_client_visuals: bool = True,

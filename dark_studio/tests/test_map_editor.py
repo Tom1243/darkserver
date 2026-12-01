@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+import copy
+from pathlib import Path
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QMouseEvent, QUndoStack, QColor, QImage, QPixmap
+from PySide6.QtWidgets import QApplication, QGraphicsScene, QGraphicsRectItem, QGraphicsPixmapItem
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app import MAP_CELL_H, MAP_CELL_W, MapCanvas, pick_object_hit, scene_to_tile, tile_to_scene
+from content_tools.maps import encode_client_map, load_map_resource, save_map_document_source
+
+
+class MapEditorCoordinateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_tile_coordinate_transform_uses_pixel_stride_and_floor(self):
+        self.assertEqual((3 * MAP_CELL_W, 5 * MAP_CELL_H),
+                         (tile_to_scene(3, 5).x(), tile_to_scene(3, 5).y()))
+        self.assertEqual((3, 5), scene_to_tile(tile_to_scene(3, 5)))
+        self.assertEqual((2, 4), scene_to_tile(QPointF(3 * MAP_CELL_W - 1, 5 * MAP_CELL_H - 1)))
+
+    def test_readable_save_keeps_map_binary_roundtrip(self):
+        source = ROOT / "content/projects/project-mang/maps/source/client/MangHollow.map.json"
+        doc = load_map_resource(source)
+        original = encode_client_map(doc)
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "MangHollow.map.json"
+            save_map_document_source(doc, target, "MangHollow.map")
+            reloaded = load_map_resource(target)
+        self.assertEqual(original, encode_client_map(reloaded))
+
+    def test_object_placement_preserves_template_and_undoes(self):
+        doc = {"format": "darkeden-client-map", "version": 1, "header": {"zone_id": 1},
+               "tile_file_position": 0, "object_file_position": 0, "width": 4, "height": 4,
+               "tiles": [{"x": x, "y": y, "sprite_id": 0xFFFF, "properties": 0, "light": 0}
+                         for y in range(4) for x in range(4)],
+               "objects": [{"type": 3, "inner_type": 3, "instance_id": 1, "sector_x": 0,
+                            "sector_y": 0, "image_object_id": 7, "sprite_id": 42,
+                            "pixel_x": 48, "pixel_y": 24, "viewpoint": 0, "is_animation": 0,
+                            "trans_flags": 0, "extra": {}, "positions": [{"x": 1, "y": 1}]}],
+               "trailing_bytes": b""}
+        canvas = MapCanvas(); canvas.undo_stack = QUndoStack(); canvas.load_document(doc)
+        canvas.place_template = doc["objects"][0]
+        canvas.place_object_at(2, 2)
+        placed = canvas.map_doc["objects"][1]
+        self.assertEqual((96, 48), (placed["pixel_x"], placed["pixel_y"]))
+        self.assertEqual([{"x": 2, "y": 2}], placed["positions"])
+        self.assertEqual(7, placed["image_object_id"])
+        canvas.undo_stack.undo()
+        self.assertEqual(1, len(canvas.map_doc["objects"]))
+        canvas.undo_stack.redo()
+        self.assertEqual(2, len(canvas.map_doc["objects"]))
+
+    def test_transparent_sprite_pixels_do_not_select_the_occupied_footprint(self):
+        scene = QGraphicsScene()
+        footprint = QGraphicsRectItem(0, 0, 16, 16)
+        footprint.setData(0, {"kind": "object", "index": 4})
+        scene.addItem(footprint)
+        image = QImage(16, 16, QImage.Format.Format_ARGB32)
+        image.fill(Qt.GlobalColor.transparent)
+        image.setPixelColor(1, 1, QColor("white"))
+        sprite = QGraphicsPixmapItem(QPixmap.fromImage(image))
+        sprite.setShapeMode(QGraphicsPixmapItem.ShapeMode.MaskShape)
+        sprite.setData(0, {"kind": "object", "index": 4})
+        scene.addItem(sprite)
+        self.assertIsNone(pick_object_hit(scene.items(QPointF(12, 12)), {4}))
+        self.assertIs(sprite, pick_object_hit(scene.items(QPointF(1, 1)), {4}))
+
+    def test_collision_paint_and_undo_preserve_independent_tile_properties(self):
+        doc = {"format": "darkeden-client-map", "version": 1, "header": {"zone_id": 1},
+               "tile_file_position": 0, "object_file_position": 0, "width": 2, "height": 2,
+               "tiles": [{"x": x, "y": y, "sprite_id": 10, "properties": 0, "light": 0}
+                         for y in range(2) for x in range(2)], "objects": [], "trailing_bytes": b""}
+        canvas = MapCanvas(); canvas.undo_stack = QUndoStack(); canvas.load_document(doc)
+        before = copy.deepcopy(canvas.map_doc)
+        canvas.mode = "collision"; canvas.collision_brush = 2
+        canvas._paint_tile(1, 0)
+        after = canvas.map_doc
+        canvas.map_doc = before
+        canvas._push_change(before, after, "Paint collision")
+        self.assertEqual(2, canvas.map_doc["tiles"][1]["properties"])
+        canvas.undo_stack.undo()
+        self.assertEqual(0, canvas.map_doc["tiles"][1]["properties"])
+
+    def test_drag_uses_scene_tile_delta_and_moves_the_anchor_and_footprint(self):
+        doc = {"format": "darkeden-client-map", "version": 1, "header": {"zone_id": 1},
+               "tile_file_position": 0, "object_file_position": 0, "width": 4, "height": 4,
+               "tiles": [{"x": x, "y": y, "sprite_id": 0xFFFF, "properties": 0, "light": 0}
+                         for y in range(4) for x in range(4)],
+               "objects": [{"type": 3, "inner_type": 3, "instance_id": 1, "sector_x": 0,
+                            "sector_y": 0, "image_object_id": 7, "sprite_id": 42,
+                            "pixel_x": 48, "pixel_y": 24, "viewpoint": 0, "is_animation": 0,
+                            "trans_flags": 0, "extra": {}, "positions": [{"x": 1, "y": 1}]}],
+               "trailing_bytes": b""}
+        canvas = MapCanvas(); canvas.resize(500, 400); canvas.undo_stack = QUndoStack()
+        canvas.load_document(doc); canvas.show(); self.app.processEvents()
+        start = canvas.mapFromScene(QPointF(72, 36))
+        end = canvas.mapFromScene(QPointF(120, 60))
+        canvas.mousePressEvent(QMouseEvent(QMouseEvent.Type.MouseButtonPress, QPointF(start),
+                                           Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+                                           Qt.KeyboardModifier.NoModifier))
+        canvas.mouseMoveEvent(QMouseEvent(QMouseEvent.Type.MouseMove, QPointF(end),
+                                          Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton,
+                                          Qt.KeyboardModifier.NoModifier))
+        canvas.mouseReleaseEvent(QMouseEvent(QMouseEvent.Type.MouseButtonRelease, QPointF(end),
+                                             Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton,
+                                             Qt.KeyboardModifier.NoModifier))
+        obj = canvas.map_doc["objects"][0]
+        self.assertEqual((96, 48), (obj["pixel_x"], obj["pixel_y"]))
+        self.assertEqual([{"x": 2, "y": 2}], obj["positions"])
+        canvas.undo_stack.undo()
+        self.assertEqual((48, 24), (canvas.map_doc["objects"][0]["pixel_x"],
+                                    canvas.map_doc["objects"][0]["pixel_y"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -11,7 +11,7 @@ from content_tools.sql_verify import (DatabaseIdentityError, TableCountMismatch,
                                       compare_table_counts, parse_database_identity)
 from content_tools.sql_content import (DEPLOYABLE_TABLES, SqlContentError, compile_sources,
                                       parse_schema, parse_seed_rows, verify_database_seed,
-                                      verify_seed_roundtrip)
+                                      verify_seed_roundtrip, parse_literal_insert_rows)
 
 
 class SqlContentTests(unittest.TestCase):
@@ -42,6 +42,15 @@ class SqlContentTests(unittest.TestCase):
                     "deployable": True, "seed_sha256": self.seed_hash,
                     "columns": ["MType", "Name"], "rows": [{"MType": 1, "Name": "Alpha"}]}
         self.write_doc("MonsterInfo", self.doc)
+
+    def test_literal_sql_reader_extracts_guarded_inserts_and_concat_text(self):
+        sql = ("INSERT INTO NPC (Name, NPCID, ZoneID) SELECT 'Guide', 4, 9 "
+               "WHERE NOT EXISTS (SELECT 1 FROM NPC);\n"
+               "INSERT INTO Triggers (TriggerID, Actions) VALUES (1, "
+               "CONCAT('ActionType : SetPosition', CHAR(10), 'ZoneID : 9', CHAR(10), 'X : 5'));")
+        rows = parse_literal_insert_rows(sql)
+        self.assertEqual({"table": "NPC", "Name": "Guide", "NPCID": 4, "ZoneID": 9}, rows[0])
+        self.assertEqual("ActionType : SetPosition\nZoneID : 9\nX : 5", rows[1]["Actions"])
 
     def tearDown(self):
         self.temp.cleanup()

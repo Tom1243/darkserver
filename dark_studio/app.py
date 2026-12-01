@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import sys
@@ -12,26 +13,66 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from PySide6.QtCore import Qt, QRectF, Signal, QTimer
-from PySide6.QtGui import QAction, QColor, QBrush, QPainter, QPen, QWheelEvent, QImage, QPixmap
+from PySide6.QtCore import Qt, QRectF, Signal, QTimer, QPointF
+from PySide6.QtGui import (QAction, QColor, QBrush, QPainter, QPen, QWheelEvent,
+                           QImage, QPixmap, QUndoCommand, QUndoStack, QMouseEvent, QIcon)
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDockWidget, QFileDialog,
-    QGraphicsItem, QGraphicsRectItem, QGraphicsScene, QGraphicsView, QHBoxLayout,
+    QGraphicsItem, QGraphicsRectItem, QGraphicsEllipseItem, QGraphicsSimpleTextItem,
+    QGraphicsPixmapItem, QGraphicsScene, QGraphicsView, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QSplitter, QTabWidget, QTextEdit, QToolBar, QTreeWidget, QTreeWidgetItem,
-    QVBoxLayout, QWidget)
+    QVBoxLayout, QWidget, QComboBox, QInputDialog, QPushButton)
 
 from core import (categorized_entities, discover_projects, load_catalog, load_map,
                   resolve_catalog_asset_path,
                   resolve_catalog_resource_path,
                   resource_neighbors, match_map_catalog_entity, resolve_map_visual_resources,
-                  project_resource_roots)
+                  project_resource_roots, map_server_overlay)
 from rendering import AnimationFrameSource, IndexedSpriteSource, sprite_rgba
+from content_tools.visual import rasterize_indexed_sprite
+from content_tools.maps import save_map_document_source
+from content_tools.visual import decode_offset_index
 
 DEFAULT_CATALOG = ROOT / "content/catalogs/resource-catalog.json.gz"
 PROJECT_ROOT = ROOT / "content/projects"
 # Project MAP object anchors use a 48x24-pixel tile stride (2:1), as confirmed
 # by Mang Hollow's MAP object coordinates and the client's pixel-position path.
 MAP_CELL_W, MAP_CELL_H = 48, 24
+
+
+def tile_to_scene(x: int, y: int) -> QPointF:
+    """Top-left of a MAP tile in the canvas' 2:1 pixel coordinate space."""
+    return QPointF(int(x) * MAP_CELL_W, int(y) * MAP_CELL_H)
+
+
+def scene_to_tile(point: QPointF) -> tuple[int, int]:
+    """Map scene pixel coordinates to a tile by its half-open cell bounds."""
+    return int(point.x() // MAP_CELL_W), int(point.y() // MAP_CELL_H)
+
+
+class _DocumentEdit(QUndoCommand):
+    def __init__(self, canvas: "MapCanvas", before: dict[str, Any], after: dict[str, Any], label: str):
+        super().__init__(label)
+        self.canvas = canvas
+        self.before, self.after = copy.deepcopy(before), copy.deepcopy(after)
+
+    def undo(self):
+        self.canvas.replace_document(self.before)
+
+    def redo(self):
+        self.canvas.replace_document(self.after)
+
+
+def pick_object_hit(hits: list[QGraphicsItem], visible_sprite_indices: set[int]):
+    """Return an opaque artwork hit, or an unavailable-art footprint fallback."""
+    object_hits = [item for item in hits if item.data(0)
+                   and item.data(0).get("kind") == "object"
+                   and item.data(0).get("index") is not None]
+    sprite = next((item for item in object_hits if isinstance(item, QGraphicsPixmapItem)), None)
+    if sprite is not None:
+        return sprite
+    return next((item for item in object_hits
+                 if int(item.data(0)["index"]) not in visible_sprite_indices), None)
 
 
 def app_settings_path() -> Path:
@@ -41,17 +82,26 @@ def app_settings_path() -> Path:
 
 class MapCanvas(QGraphicsView):
     selection_changed = Signal(dict)
+    hovered_tile = Signal(int, int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setScene(QGraphicsScene(self))
         self.setRenderHint(QPainter.RenderHint.Antialiasing, False)
         self.setBackgroundBrush(QColor("#10161d"))
-        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        self.setDragMode(QGraphicsView.DragMode.NoDrag)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
         self.map_doc: dict[str, Any] | None = None
-        self.layers = {"terrain": True, "objects": True, "collision": False}
+        self.visual_resources: dict[str, Path] = {}
+        self.layers = {"terrain": True, "objects": True, "collision": False, "grid": False,
+                       "npc": True, "monsters": True, "animations": True}
+        self.mode = "select"
+        self.undo_stack: QUndoStack | None = None
+        self.terrain_brush = 0xFFFF
+        self.collision_brush = 1
         self.selected: tuple[str, int, int] | None = None
         self.selected_object_index: int | None = None
         self.cell_items: dict[tuple[int, int], QGraphicsRectItem] = {}
@@ -59,12 +109,34 @@ class MapCanvas(QGraphicsView):
         self.collision_items: list[QGraphicsRectItem] = []
         self.tile_sprite_items = []
         self.object_sprite_items = []
+        self.selection_art: QGraphicsRectItem | None = None
+        self.footprint_items: list[QGraphicsRectItem] = []
+        self.grid_items: list[QGraphicsRectItem] = []
+        self.npc_items: list[QGraphicsItem] = []
+        self.monster_items: list[QGraphicsItem] = []
+        self.animation_items: list[QGraphicsItem] = []
+        self.hover_item: QGraphicsRectItem | None = None
         self.object_animation_sources: dict[str, AnimationFrameSource] = {}
         self.authentic_tile_art = False
         self.render_warnings: list[str] = []
 
-    def load_document(self, document: dict[str, Any], visual_resources: dict[str, Path] | None = None):
-        self.map_doc = document
+    def load_document(self, document: dict[str, Any], visual_resources: dict[str, Path] | None = None,
+                      server_overlay: dict[str, Any] | None = None):
+        self.map_doc = copy.deepcopy(document)
+        self.visual_resources = dict(visual_resources or {})
+        self.server_overlay = copy.deepcopy(server_overlay or {})
+        self.render_document(preserve_view=False)
+
+    def replace_document(self, document: dict[str, Any]):
+        self.map_doc = copy.deepcopy(document)
+        self.render_document(preserve_view=True)
+
+    def render_document(self, preserve_view: bool = True):
+        document = self.map_doc
+        if document is None:
+            return
+        old_transform = self.transform() if preserve_view else None
+        old_center = self.mapToScene(self.viewport().rect().center()) if preserve_view else None
         self.selected = None
         self.selected_object_index = None
         self.cell_items.clear()
@@ -72,6 +144,10 @@ class MapCanvas(QGraphicsView):
         self.collision_items.clear()
         self.tile_sprite_items.clear()
         self.object_sprite_items.clear()
+        self.grid_items.clear()
+        self.npc_items.clear(); self.monster_items.clear(); self.animation_items.clear()
+        self.selection_art = None
+        self.hover_item = None
         self.object_animation_sources.clear()
         self.authentic_tile_art = False
         self.render_warnings.clear()
@@ -105,7 +181,8 @@ class MapCanvas(QGraphicsView):
         tile_provider = None
         object_provider = None
         shadow_provider = None
-        if visual_resources and visual_resources.get("tile_pack") and visual_resources.get("tile_index"):
+        visual_resources = self.visual_resources
+        if visual_resources.get("tile_pack") and visual_resources.get("tile_index"):
             tile_provider = IndexedSpriteSource(visual_resources["tile_pack"], visual_resources["tile_index"])
             self.authentic_tile_art = True
         if visual_resources and visual_resources.get("object_pack") and visual_resources.get("object_index"):
@@ -129,7 +206,8 @@ class MapCanvas(QGraphicsView):
                     image = self._qimage(sprite)
                     pixmap_item = scene.addPixmap(QPixmap.fromImage(image))
                     pixmap_item.setOffset(x * MAP_CELL_W, y * MAP_CELL_H)
-                    pixmap_item.setScale(min(MAP_CELL_W / max(1, sprite["width"]), MAP_CELL_H / max(1, sprite["height"])))
+                    # MAP tile records already define the artwork's pixel origin.
+                    # Do not squash larger multi-cell tiles into a single cell.
                     pixmap_item.setZValue(1)
                     pixmap_item.setData(0, {"kind": "tile", "x": x, "y": y, **tile})
                     self.tile_sprite_items.append(pixmap_item)
@@ -203,16 +281,89 @@ class MapCanvas(QGraphicsView):
                     sprite = provider.get(sprite_id)
                     pixmap_item = scene.addPixmap(QPixmap.fromImage(self._qimage(sprite)))
                     pixmap_item.setOffset(base_x + x_offset, base_y + y_offset)
+                    pixmap_item.setShapeMode(QGraphicsPixmapItem.ShapeMode.MaskShape)
                     pixmap_item.setZValue(sprite_z)
                     pixmap_item.setData(0, {"kind": "object", "index": index, **obj})
                     self.object_sprite_items.append(pixmap_item)
+                    if object_type in (5, 6, 7):
+                        self.animation_items.append(pixmap_item)
                 except Exception as exc:
                     self.render_warnings.append(f"MAP object #{index} sprite {sprite_id} could not be decoded: {exc}")
                     pass
+        for npc in self.server_overlay.get("npcs", []):
+            position = npc.get("position")
+            if not position:
+                continue
+            x, y = int(position["x"]), int(position["y"])
+            center = tile_to_scene(x, y) + QPointF(MAP_CELL_W / 2, MAP_CELL_H / 2)
+            frames = npc.get("visual_frames", [])
+            if frames:
+                for frame in frames:
+                    try:
+                        provider = IndexedSpriteSource(Path(frame["pack"]), Path(frame["index"]))
+                        sprite = provider.get(int(frame["sprite_id"]))
+                        raw = rasterize_indexed_sprite(sprite, tuple(frame["color_set_ids"]))
+                        image = QImage(raw, int(sprite["width"]), int(sprite["height"]),
+                                       int(sprite["width"]) * 4, QImage.Format.Format_RGBA8888).copy()
+                        pixmap = scene.addPixmap(QPixmap.fromImage(image))
+                        anchor = tile_to_scene(x, y) + QPointF(MAP_CELL_W / 2, MAP_CELL_H)
+                        pixmap.setOffset(anchor.x() + int(frame["x_offset"]),
+                                         anchor.y() + int(frame["y_offset"]))
+                        pixmap.setShapeMode(QGraphicsPixmapItem.ShapeMode.MaskShape)
+                        pixmap.setZValue(16); pixmap.setData(0, {"kind": "npc", **npc})
+                        self.npc_items.append(pixmap)
+                    except Exception as exc:
+                        self.render_warnings.append(f"NPC {npc.get('name')} preview could not be rendered: {exc}")
+            if not frames:
+                marker = QGraphicsEllipseItem(center.x() - 8, center.y() - 18, 16, 18)
+                marker.setBrush(QBrush(QColor("#dc72bd"))); marker.setPen(QPen(QColor("#ffd5f1"), 1))
+                marker.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
+                marker.setZValue(15); marker.setData(0, {"kind": "npc", **npc})
+                scene.addItem(marker); self.npc_items.append(marker)
+            label = QGraphicsSimpleTextItem(str(npc.get("name", "NPC")))
+            label.setBrush(QBrush(QColor("#ffd5f1"))); label.setPos(center.x() + 10, center.y() - 32)
+            label.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
+            label.setZValue(15); label.setData(0, {"kind": "npc", **npc})
+            scene.addItem(label); self.npc_items.append(label)
+        if self.server_overlay.get("monsters"):
+            region = QGraphicsRectItem(2, 2, max(0, width * MAP_CELL_W - 4), max(0, height * MAP_CELL_H - 4))
+            region.setBrush(Qt.BrushStyle.NoBrush)
+            region.setPen(QPen(QColor("#8fe2a1"), 2, Qt.PenStyle.DashLine))
+            region.setZValue(5)
+            region.setData(0, {"kind": "monster_spawn_region", "configured": self.server_overlay["monsters"],
+                               "note": "Configured spawn population; not live monster positions."})
+            scene.addItem(region); self.monster_items.append(region)
+            text = "Configured zone spawn population (not live positions) · " + ", ".join(
+                f"{entry['count']} × {entry['name']}" for entry in self.server_overlay["monsters"])
+            label = QGraphicsSimpleTextItem(text)
+            label.setBrush(QBrush(QColor("#b7f0c4"))); label.setPos(8, 6); label.setZValue(15)
+            label.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
+            label.setData(0, {"kind": "monster_spawn_region", "configured": self.server_overlay["monsters"],
+                              "note": "Configured spawn population; not live monster positions."})
+            scene.addItem(label); self.monster_items.append(label)
         scene.setSceneRect(0, 0, width * MAP_CELL_W, height * MAP_CELL_H)
+        self.hover_item = QGraphicsRectItem(0, 0, MAP_CELL_W, MAP_CELL_H)
+        self.hover_item.setBrush(QBrush(QColor(255, 231, 128, 45)))
+        self.hover_item.setPen(QPen(QColor("#ffe780"), 1.5))
+        self.hover_item.setZValue(20)
+        self.hover_item.setVisible(False)
+        scene.addItem(self.hover_item)
+        for x in range(width):
+            for y in range(height):
+                cell = QGraphicsRectItem(x * MAP_CELL_W, y * MAP_CELL_H, MAP_CELL_W, MAP_CELL_H)
+                cell.setBrush(Qt.BrushStyle.NoBrush)
+                cell.setPen(QPen(QColor(210, 220, 230, 65), 0))
+                cell.setZValue(10)
+                cell.setData(0, {"kind": "grid", "x": x, "y": y})
+                scene.addItem(cell)
+                self.grid_items.append(cell)
         self._apply_layers()
-        self.fitInView(scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
-        QTimer.singleShot(0, lambda: self.fitInView(scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio))
+        if preserve_view and old_transform is not None and old_center is not None:
+            self.setTransform(old_transform)
+            self.centerOn(old_center)
+        else:
+            self.fitInView(scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+            QTimer.singleShot(0, lambda: self.fitInView(scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio))
 
     @staticmethod
     def _qimage(sprite: dict[str, Any]) -> QImage:
@@ -242,6 +393,14 @@ class MapCanvas(QGraphicsView):
             item.setVisible(self.layers["terrain"])
         for item in self.object_sprite_items:
             item.setVisible(self.layers["objects"])
+        for item in self.grid_items:
+            item.setVisible(self.layers.get("grid", False))
+        for item in self.npc_items:
+            item.setVisible(self.layers.get("npc", True))
+        for item in self.monster_items:
+            item.setVisible(self.layers.get("monsters", True))
+        for item in self.animation_items:
+            item.setVisible(self.layers.get("animations", True))
         self.viewport().update()
 
     def set_layer(self, name: str, checked: bool):
@@ -249,27 +408,202 @@ class MapCanvas(QGraphicsView):
         self._apply_layers()
 
     def mousePressEvent(self, event):
-        super().mousePressEvent(event)
-        if event.button() != Qt.MouseButton.LeftButton:
+        if event.button() == Qt.MouseButton.MiddleButton or (event.button() == Qt.MouseButton.LeftButton and self.mode == "pan"):
+            self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+            forwarded = QMouseEvent(event.type(), event.position(), Qt.MouseButton.LeftButton,
+                                    event.buttons() | Qt.MouseButton.LeftButton, event.modifiers())
+            super().mousePressEvent(forwarded)
             return
-        item = self.itemAt(event.position().toPoint())
-        if item is not None and item.data(0):
-            data = item.data(0)
-            if data.get("kind") == "object":
-                self.selected_object_index = int(data.get("index", -1))
-                for outline in self.object_items:
-                    is_selected = int((outline.data(0) or {}).get("index", -2)) == self.selected_object_index
-                    outline.setBrush(QBrush(QColor(244, 215, 135, 38)) if is_selected else Qt.BrushStyle.NoBrush)
-                    outline.setPen(QPen(QColor("#f4d787"), 1.5) if is_selected else Qt.PenStyle.NoPen)
-                    outline.setZValue(4 if is_selected else 2)
-            self.selection_changed.emit(data)
+        if event.button() != Qt.MouseButton.LeftButton or not self.map_doc:
+            return
+        point = self.mapToScene(event.position().toPoint())
+        x, y = scene_to_tile(point)
+        if not (0 <= x < self.map_doc["width"] and 0 <= y < self.map_doc["height"]):
+            return
+        if self.mode in {"terrain", "collision", "collision_erase"}:
+            self._stroke_before = copy.deepcopy(self.map_doc)
+            self._stroke_mode = self.mode
+            self._stroke_changed = False
+            self._paint_tile(x, y)
+            self._stroke_changed = True
+            self.viewport().grabMouse()
+            return
+        if self.mode == "place_object" and getattr(self, "place_template", None):
+            self.place_object_at(x, y)
+            return
+        server_hit = next((item for item in self.items(event.position().toPoint())
+                           if item.data(0) and (item.data(0).get("kind") == "npc" or
+                              (item.data(0).get("kind") == "monster_spawn_region" and
+                               isinstance(item, QGraphicsSimpleTextItem)))), None)
+        if server_hit is not None:
+            self.selection_changed.emit(server_hit.data(0))
+            return
+        hits = self.items(event.position().toPoint())
+        # Occupied cells are not the visible artwork. Prefer sprite alpha masks;
+        # use the footprint only where the corresponding sprite is unavailable.
+        visible_indices = {int(item.data(0)["index"]) for item in self.object_sprite_items if item.isVisible()}
+        clicked = pick_object_hit(hits, visible_indices)
+        if clicked is not None:
+            data = clicked.data(0)
+            index = int(data["index"])
+            self.select_object(index, clicked)
+            self._drag_start = point
+            self._drag_moved = False
+            return
+        tile = next((t for t in self.map_doc["tiles"] if int(t["x"]) == x and int(t["y"]) == y), {})
+        self.selected_object_index = None
+        self.selection_changed.emit({"kind": "tile", "x": x, "y": y, **tile})
+
+    def select_object(self, index: int, hit_item=None):
+        self.selected_object_index = index
+        for outline in self.object_items:
+            is_selected = int((outline.data(0) or {}).get("index", -2)) == index
+            outline.setPen(QPen(QColor("#f4d787"), 1.5, Qt.PenStyle.DashLine) if is_selected else Qt.PenStyle.NoPen)
+            outline.setBrush(QBrush(QColor(244, 215, 135, 24)) if is_selected else Qt.BrushStyle.NoBrush)
+        if self.selection_art and self.selection_art.scene():
+            self.scene().removeItem(self.selection_art)
+        self.selection_art = None
+        if hit_item and isinstance(hit_item, QGraphicsPixmapItem):
+            # Outline only nontransparent pixels, instead of the sprite's full
+            # storage rectangle; the occupied tile footprint remains separate.
+            rect = hit_item.mapToScene(hit_item.shape().boundingRect()).boundingRect()
+            self.selection_art = QGraphicsRectItem(rect)
+            self.selection_art.setBrush(Qt.BrushStyle.NoBrush)
+            self.selection_art.setPen(QPen(QColor("#ffe780"), 1.5))
+            self.selection_art.setZValue(19)
+            self.scene().addItem(self.selection_art)
+        obj = self.map_doc["objects"][index]
+        self.selection_changed.emit({"kind": "object", "index": index, **obj,
+                                     "visible_bounds": self.selection_art.rect().getRect() if self.selection_art else None,
+                                     "occupied_cells": obj.get("positions", [])})
+
+    def _paint_tile(self, x: int, y: int):
+        tile = next((item for item in self.map_doc["tiles"]
+                     if int(item["x"]) == x and int(item["y"]) == y), None)
+        if tile is None:
+            return
+        if self.mode == "terrain":
+            tile["sprite_id"] = int(self.terrain_brush)
+        elif self.mode == "collision":
+            tile["properties"] = int(tile.get("properties", 0)) | int(self.collision_brush)
+        elif self.mode == "collision_erase":
+            tile["properties"] = int(tile.get("properties", 0)) & ~int(self.collision_brush)
+        self.selection_changed.emit({"kind": "tile", **tile})
+
+    def mouseMoveEvent(self, event):
+        if self.mode == "pan" or (event.buttons() & Qt.MouseButton.MiddleButton):
+            super().mouseMoveEvent(event)
             return
         if self.map_doc:
-            p = self.mapToScene(event.position().toPoint())
-            x, y = int(p.x() // MAP_CELL_W), int(p.y() // MAP_CELL_H)
+            point = self.mapToScene(event.position().toPoint())
+            x, y = scene_to_tile(point)
             if 0 <= x < self.map_doc["width"] and 0 <= y < self.map_doc["height"]:
-                tile = next((t for t in self.map_doc["tiles"] if t["x"] == x and t["y"] == y), {})
-                self.selection_changed.emit({"kind": "tile", "x": x, "y": y, **tile})
+                self.hover_item.setRect(x * MAP_CELL_W, y * MAP_CELL_H, MAP_CELL_W, MAP_CELL_H)
+                self.hover_item.setVisible(True)
+                self.hovered_tile.emit(x, y)
+                if self.mode in {"terrain", "collision", "collision_erase"} and event.buttons() & Qt.MouseButton.LeftButton:
+                    self._paint_tile(x, y)
+                    self._stroke_changed = True
+                elif event.buttons() & Qt.MouseButton.LeftButton and self.selected_object_index is not None:
+                    if (point - self._drag_start).manhattanLength() > 5:
+                        self._drag_moved = True
+                self.setToolTip(f"Tile ({x}, {y})")
+            else:
+                self.hover_item.setVisible(False)
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.MiddleButton or self.dragMode() == QGraphicsView.DragMode.ScrollHandDrag:
+            super().mouseReleaseEvent(event)
+            self.setDragMode(QGraphicsView.DragMode.NoDrag)
+            return
+        if event.button() == Qt.MouseButton.LeftButton and self.map_doc:
+            if getattr(self, "_stroke_changed", False):
+                self.viewport().releaseMouse()
+                before = self._stroke_before
+                after = copy.deepcopy(self.map_doc)
+                self.map_doc = before
+                self._push_change(before, after, "Paint map tiles")
+                self._stroke_changed = False
+                return
+            if self.selected_object_index is not None and getattr(self, "_drag_moved", False):
+                end = self.mapToScene(event.position().toPoint())
+                start_x, start_y = scene_to_tile(self._drag_start)
+                end_x, end_y = scene_to_tile(end)
+                dx, dy = end_x - start_x, end_y - start_y
+                before = copy.deepcopy(self.map_doc)
+                obj = self.map_doc["objects"][self.selected_object_index]
+                points = obj.get("positions", [])
+                if points and all(0 <= int(p["x"]) + dx < self.map_doc["width"] and
+                                 0 <= int(p["y"]) + dy < self.map_doc["height"] for p in points):
+                    obj["pixel_x"] = int(obj["pixel_x"]) + dx * MAP_CELL_W
+                    obj["pixel_y"] = int(obj["pixel_y"]) + dy * MAP_CELL_H
+                    obj["positions"] = [{**p, "x": int(p["x"]) + dx, "y": int(p["y"]) + dy} for p in points]
+                    self._push_change(before, self.map_doc, "Move map object")
+            self._drag_moved = False
+
+    def leaveEvent(self, event):
+        if self.hover_item:
+            self.hover_item.setVisible(False)
+        super().leaveEvent(event)
+
+    def _push_change(self, before, after, label):
+        if self.undo_stack is not None:
+            self.undo_stack.push(_DocumentEdit(self, before, after, label))
+        else:
+            self.replace_document(after)
+
+    def duplicate_selected(self):
+        if self.map_doc is None or self.selected_object_index is None:
+            return
+        before = copy.deepcopy(self.map_doc)
+        duplicate = copy.deepcopy(self.map_doc["objects"][self.selected_object_index])
+        points = duplicate.get("positions", [])
+        if not points:
+            return
+        dx, dy = 1, 1
+        while any(not (0 <= int(p["x"]) + dx < self.map_doc["width"] and
+                       0 <= int(p["y"]) + dy < self.map_doc["height"]) for p in points):
+            dx, dy = -1, -1
+            break
+        if any(not (0 <= int(p["x"]) + dx < self.map_doc["width"] and
+                    0 <= int(p["y"]) + dy < self.map_doc["height"]) for p in points):
+            return
+        duplicate["pixel_x"] += dx * MAP_CELL_W
+        duplicate["pixel_y"] += dy * MAP_CELL_H
+        duplicate["positions"] = [{**p, "x": int(p["x"]) + dx, "y": int(p["y"]) + dy} for p in points]
+        duplicate["instance_id"] = max((int(o["instance_id"]) for o in self.map_doc["objects"]), default=0) + 1
+        self.map_doc["objects"].append(duplicate)
+        self._push_change(before, self.map_doc, "Duplicate map object")
+
+    def delete_selected(self):
+        if self.map_doc is None or self.selected_object_index is None:
+            return
+        before = copy.deepcopy(self.map_doc)
+        self.map_doc["objects"].pop(self.selected_object_index)
+        self._push_change(before, self.map_doc, "Delete map object")
+
+    def place_object_at(self, x: int, y: int):
+        if self.map_doc is None or not getattr(self, "place_template", None):
+            return
+        template = self.place_template
+        footprint = template.get("positions", [])
+        if not footprint:
+            return
+        left = min(int(p["x"]) for p in footprint)
+        top = min(int(p["y"]) for p in footprint)
+        dx, dy = x - left, y - top
+        moved = [{**p, "x": int(p["x"]) + dx, "y": int(p["y"]) + dy} for p in footprint]
+        if any(not (0 <= p["x"] < self.map_doc["width"] and 0 <= p["y"] < self.map_doc["height"]) for p in moved):
+            return
+        before = copy.deepcopy(self.map_doc)
+        placed = copy.deepcopy(template)
+        placed["pixel_x"] = int(placed["pixel_x"]) + dx * MAP_CELL_W
+        placed["pixel_y"] = int(placed["pixel_y"]) + dy * MAP_CELL_H
+        placed["positions"] = moved
+        placed["instance_id"] = max((int(o["instance_id"]) for o in self.map_doc["objects"]), default=0) + 1
+        self.map_doc["objects"].append(placed)
+        self._push_change(before, self.map_doc, "Place map object")
 
     def wheelEvent(self, event: QWheelEvent):
         factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
@@ -313,6 +647,7 @@ class CatalogPage(QWidget):
 
 class MapsPage(QWidget):
     map_selected = Signal(Path, dict)
+    MAX_ASSET_ROWS = 300
 
     def __init__(self, projects: list[dict[str, Any]], catalog: dict[str, Any], client_root: Path | None, parent=None):
         super().__init__(parent)
@@ -321,6 +656,7 @@ class MapsPage(QWidget):
         self.client_root = client_root
         self.sources: list[Path] = []
         self.source_labels: list[str] = []
+        self.current_path: Path | None = None
         self.browser = QListWidget()
         for project in projects:
             for group, path in project["resolved_resources"].items():
@@ -352,7 +688,32 @@ class MapsPage(QWidget):
         canvas_container = QWidget()
         cv = QVBoxLayout(canvas_container)
         toolbar = QHBoxLayout()
-        toolbar.addWidget(QLabel("Select   ·   Pan: drag canvas   ·   Zoom: wheel"))
+        self.tool_select = QComboBox()
+        for label, mode in (("Select / Move", "select"), ("Paint terrain", "terrain"),
+                            ("Paint collision", "collision"), ("Erase collision", "collision_erase"),
+                            ("Place object", "place_object"),
+                            ("Pan canvas", "pan")):
+            self.tool_select.addItem(label, mode)
+        self.tool_select.currentIndexChanged.connect(lambda i: setattr(self.canvas, "mode", self.tool_select.itemData(i)))
+        toolbar.addWidget(self.tool_select)
+        toolbar.addWidget(QLabel("Drag objects to move · Wheel to zoom"))
+        self.coordinate_label = QLabel("Tile: —")
+        self.canvas.hovered_tile.connect(lambda x, y: self.coordinate_label.setText(f"Tile: ({x}, {y})"))
+        toolbar.addWidget(self.coordinate_label)
+        self.grid_box = QCheckBox("Tile grid")
+        self.grid_box.toggled.connect(lambda state: self.canvas.set_layer("grid", state))
+        toolbar.addWidget(self.grid_box)
+        duplicate_button = QPushButton("Duplicate")
+        duplicate_button.clicked.connect(self.canvas.duplicate_selected)
+        delete_button = QPushButton("Delete")
+        delete_button.clicked.connect(self.canvas.delete_selected)
+        toolbar.addWidget(duplicate_button); toolbar.addWidget(delete_button)
+        place_button = QPushButton("Place selected asset")
+        place_button.clicked.connect(self._begin_object_placement)
+        toolbar.addWidget(place_button)
+        collision_bits = QPushButton("Collision flags…")
+        collision_bits.clicked.connect(self._choose_collision_flags)
+        toolbar.addWidget(collision_bits)
         toolbar.addStretch(1)
         self.layer_boxes = {}
         for name, caption in (("terrain", "Terrain / IDs"), ("objects", "Objects"), ("collision", "Collision")):
@@ -361,13 +722,35 @@ class MapsPage(QWidget):
             check.toggled.connect(lambda state, layer=name: self.canvas.set_layer(layer, state))
             self.layer_boxes[name] = check
             toolbar.addWidget(check)
+        for name, caption in (("npc", "NPCs"), ("monsters", "Monster spawns")):
+            check = QCheckBox(caption); check.setChecked(True)
+            check.toggled.connect(lambda state, layer=name: self.canvas.set_layer(layer, state))
+            self.layer_boxes[name] = check; toolbar.addWidget(check)
+        animations = QCheckBox("Animations"); animations.setChecked(True)
+        animations.toggled.connect(lambda state: self.canvas.set_layer("animations", state))
+        self.layer_boxes["animations"] = animations; toolbar.addWidget(animations)
         cv.addLayout(toolbar)
         cv.addWidget(self.canvas, 1)
         browser_panel = QWidget()
         browser_layout = QVBoxLayout(browser_panel)
         browser_layout.setContentsMargins(4, 4, 4, 4)
         browser_layout.addWidget(search)
-        browser_layout.addWidget(self.browser, 1)
+        browser_layout.addWidget(self.browser, 2)
+        browser_layout.addWidget(QLabel("Map asset IDs"))
+        self.asset_category = QComboBox()
+        for label, kind in (("All categories", "all"), ("Terrain tiles", "terrain"),
+                            ("Static objects", "object"), ("Animated objects", "animation"),
+                            ("NPCs", "npc"), ("Monsters", "monster")):
+            self.asset_category.addItem(label, kind)
+        self.asset_category.currentIndexChanged.connect(self._populate_asset_list)
+        browser_layout.addWidget(self.asset_category)
+        self.asset_search = QLineEdit(); self.asset_search.setPlaceholderText("Filter map assets…")
+        self.asset_list = QListWidget()
+        self.asset_search.textChanged.connect(self._populate_asset_list)
+        browser_layout.addWidget(self.asset_search)
+        browser_layout.addWidget(self.asset_list, 1)
+        self.asset_list.currentItemChanged.connect(self._asset_selected)
+        self.asset_list.itemDoubleClicked.connect(lambda _item: self._begin_object_placement())
         split = QSplitter(Qt.Orientation.Horizontal)
         split.addWidget(browser_panel)
         split.addWidget(canvas_container)
@@ -391,7 +774,114 @@ class MapsPage(QWidget):
         except Exception as exc:
             QMessageBox.critical(self, "Map load failed", str(exc))
             return
+        self.current_path = path
+        self.asset_ids = sorted({int(t["sprite_id"]) for t in doc["tiles"] if int(t["sprite_id"]) != 0xFFFF})
+        self.object_asset_ids = sorted({int(o["sprite_id"]) for o in doc["objects"] if int(o["sprite_id"]) != 0xFFFF})
         self.map_selected.emit(path, doc)
+        self.asset_sources = {}
+        for role, pack_key, index_key in (("terrain", "tile_pack", "tile_index"),
+                                         ("object", "object_pack", "object_index")):
+            pack, index = self.canvas.visual_resources.get(pack_key), self.canvas.visual_resources.get(index_key)
+            if pack and index and pack.is_file() and index.is_file():
+                try:
+                    count = len(decode_offset_index(index.read_bytes(), index.suffix[1:])["offsets"])
+                    self.asset_sources[role] = (pack, index, range(count))
+                except Exception:
+                    pass
+        self._populate_asset_list()
+
+    def _populate_asset_list(self, _text=""):
+        if not hasattr(self, "asset_ids"):
+            return
+        query = self.asset_search.text().casefold().strip()
+        selected_category = self.asset_category.currentData() if hasattr(self, "asset_category") else "all"
+        self.asset_list.clear()
+        terrain_ids = self.asset_sources.get("terrain", (None, None, self.asset_ids))[2]
+        object_ids = self.asset_sources.get("object", (None, None, self.object_asset_ids))[2]
+        rows: list[tuple[str, Any, str]] = (
+            [("terrain", sid, f"Terrain tile · sprite {sid}") for sid in terrain_ids] +
+            [("object", sid, f"Static object · sprite {sid}") for sid in object_ids]
+        )
+        if self.canvas.map_doc:
+            animations = sorted({(int(obj.get("type", -1)), int(obj.get("extra", {}).get("frame_id", -1)))
+                                 for obj in self.canvas.map_doc.get("objects", [])
+                                 if int(obj.get("type", -1)) in (5, 6, 7)
+                                 and int(obj.get("extra", {}).get("frame_id", -1)) >= 0})
+            rows.extend(("animation", {"object_type": obj_type, "frame_id": frame_id},
+                         f"Animated object · frame set {frame_id}")
+                        for obj_type, frame_id in animations)
+        overlay = getattr(self.canvas, "server_overlay", {})
+        rows.extend(("npc", npc, f"NPC · {npc.get('name')} · identity {npc.get('npc_id')}")
+                    for npc in overlay.get("npcs", []))
+        rows.extend(("monster", monster,
+                     f"Monster · {monster.get('name')} × {monster.get('count')} · MType {monster.get('mtype')}")
+                    for monster in overlay.get("monsters", []))
+        matches = [row for row in rows
+                   if (selected_category == "all" or row[0] == selected_category)
+                   and (not query or query in row[2].casefold())]
+        for kind, value, label in matches[:self.MAX_ASSET_ROWS]:
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, (kind, value))
+            self.asset_list.addItem(item)
+        if len(matches) > self.MAX_ASSET_ROWS:
+            more = QListWidgetItem(f"Showing {self.MAX_ASSET_ROWS} of {len(matches)} matches; refine search.")
+            more.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.asset_list.addItem(more)
+
+    def _asset_selected(self, current, previous):
+        if previous:
+            previous.setIcon(QIcon())
+        if not current:
+            return
+        kind, value = current.data(Qt.ItemDataRole.UserRole)
+        image = None
+        if kind in {"terrain", "object"}:
+            source = self.asset_sources.get(kind)
+            if source:
+                sprite = IndexedSpriteSource(source[0], source[1]).get(int(value))
+                image = QImage(sprite_rgba(sprite), int(sprite["width"]), int(sprite["height"]),
+                               int(sprite["width"]) * 4, QImage.Format.Format_RGBA8888).copy()
+        elif kind == "animation":
+            object_type, frame_id = int(value["object_type"]), int(value["frame_id"])
+            pack_key = "shadow_animation_pack" if object_type == 6 else "animation_pack"
+            sprite_key = "shadow_pack" if object_type == 6 else "object_pack"
+            source = self.canvas.object_animation_sources.get(pack_key)
+            resources = self.canvas.visual_resources
+            frame = source.first_frame(frame_id) if source else None
+            if frame and resources.get(sprite_key) and resources.get("shadow_index" if object_type == 6 else "object_index"):
+                index_key = "shadow_index" if object_type == 6 else "object_index"
+                sprite = IndexedSpriteSource(resources[sprite_key], resources[index_key]).get(int(frame["sprite_id"]))
+                image = QImage(sprite_rgba(sprite), int(sprite["width"]), int(sprite["height"]),
+                               int(sprite["width"]) * 4, QImage.Format.Format_RGBA8888).copy()
+        elif kind in {"npc", "monster"}:
+            frames = value.get("visual_frames", [])
+            if frames:
+                frame = frames[0]
+                sprite = IndexedSpriteSource(Path(frame["pack"]), Path(frame["index"])).get(int(frame["sprite_id"]))
+                raw = rasterize_indexed_sprite(sprite, tuple(frame["color_set_ids"]))
+                image = QImage(raw, int(sprite["width"]), int(sprite["height"]),
+                               int(sprite["width"]) * 4, QImage.Format.Format_RGBA8888).copy()
+        if image is not None:
+            current.setIcon(QIcon(QPixmap.fromImage(image).scaled(48, 48, Qt.AspectRatioMode.KeepAspectRatio,
+                                                                  Qt.TransformationMode.SmoothTransformation)))
+        if kind == "terrain":
+            self.canvas.terrain_brush = int(value)
+            self.tool_select.setCurrentIndex(self.tool_select.findData("terrain"))
+        elif kind == "object":
+            self.canvas.place_template = next((copy.deepcopy(o) for o in self.canvas.map_doc.get("objects", [])
+                                               if int(o.get("sprite_id", -1)) == int(value)), None) if self.canvas.map_doc else None
+
+    def _begin_object_placement(self):
+        if getattr(self.canvas, "place_template", None) is None:
+            QMessageBox.information(self, "Choose an object asset", "Select an Object sprite ID from the map asset list first.")
+            return
+        self.tool_select.setCurrentIndex(self.tool_select.findData("place_object"))
+
+    def _choose_collision_flags(self):
+        value, accepted = QInputDialog.getInt(self, "Collision flags", "Properties byte (decimal):",
+                                              int(self.canvas.collision_brush), 1, 255)
+        if accepted:
+            self.canvas.collision_brush = value
 
 
 class MainWindow(QMainWindow):
@@ -421,6 +911,7 @@ class MainWindow(QMainWindow):
         # Logical project and generated roots come from each manifest. The
         # catalog stores paths relative to these roots, never checkout paths.
         self.resource_roots.update(project_resource_roots(self.projects))
+        self.undo_stack = QUndoStack(self)
         self._build_ui()
         self.statusBar().showMessage(f"Catalog: {len(self.catalog['entities']):,} resources · {len(self.projects)} project(s) loaded")
         self._select_default_map()
@@ -446,6 +937,8 @@ class MainWindow(QMainWindow):
         top.setMovable(False)
         self.tabs = top
         self.maps = MapsPage(self.projects, self.catalog, self.client_root)
+        self.maps.canvas.undo_stack = self.undo_stack
+        self.undo_stack.cleanChanged.connect(self._update_window_title)
         top.addTab(self.maps, "Maps")
         self.inspector = QTextEdit()
         self.inspector.setReadOnly(True)
@@ -491,6 +984,14 @@ class MainWindow(QMainWindow):
         file_menu = self.menuBar().addMenu("File")
         open_map = QAction("Open map source…", self); open_map.triggered.connect(self.open_map)
         file_menu.addAction(open_map)
+        self.save_action = QAction("Save map source", self); self.save_action.setShortcut("Ctrl+S")
+        self.save_action.triggered.connect(self.save_map_source)
+        file_menu.addAction(self.save_action)
+        save_as = QAction("Save map source as…", self); save_as.setShortcut("Ctrl+Shift+S")
+        save_as.triggered.connect(self.save_map_source_as)
+        file_menu.addAction(save_as)
+        export_action = QAction("Compile to staging…", self); export_action.triggered.connect(self.export_map_staging)
+        file_menu.addAction(export_action)
         file_menu.addSeparator()
         exit_action = QAction("Exit", self); exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
@@ -498,7 +999,8 @@ class MainWindow(QMainWindow):
         root_action = QAction("Set projects folder…", self); root_action.triggered.connect(self.choose_projects_root)
         project_menu.addAction(root_action)
         edit_menu = self.menuBar().addMenu("Edit")
-        edit_menu.addAction("Undo", lambda: self.statusBar().showMessage("No pending edits in the inspection milestone."))
+        edit_menu.addAction(self.undo_stack.createUndoAction(self, "Undo"))
+        edit_menu.addAction(self.undo_stack.createRedoAction(self, "Redo"))
         view_menu = self.menuBar().addMenu("View")
         view_menu.addAction("Fit map", lambda: self.maps.canvas.fitInView(self.maps.canvas.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio))
         tools_menu = self.menuBar().addMenu("Tools")
@@ -512,14 +1014,21 @@ class MainWindow(QMainWindow):
         self.menuBar().addMenu("Help").addAction("About Dark Eden Studio", self.about)
 
     def _select_default_map(self):
+        mang_hollow = []
         for i, path in enumerate(self.maps.sources):
-            if path.stem.casefold() == "manghollow":
-                self.maps.browser.setCurrentRow(i)
-                break
+            name = path.name.casefold()
+            map_name = name.removesuffix(".map.json").removesuffix(".map")
+            if map_name == "manghollow":
+                mang_hollow.append((0 if name.endswith(".map.json") else 1, i))
+        if mang_hollow:
+            self.maps.browser.setCurrentRow(min(mang_hollow)[1])
         if self.maps.sources and self.maps.browser.currentRow() < 0:
             self.maps.browser.setCurrentRow(0)
 
     def show_map(self, path: Path, doc: dict[str, Any]):
+        self.current_map_path = Path(path)
+        self.undo_stack.clear()
+        self.undo_stack.setClean()
         facts = {"source": str(path.relative_to(ROOT) if ROOT in path.parents else path),
                  "zone_id": doc["header"]["zone_id"], "width": doc["width"], "height": doc["height"],
                  "tile_count": len(doc["tiles"]), "object_count": len(doc["objects"]),
@@ -528,7 +1037,16 @@ class MainWindow(QMainWindow):
                  "render_mode": "diagnostic IDs / geometry; authentic sprite packs require catalog-linked installed assets"}
         map_resource_id = self._show_map_catalog_relationships(int(doc["header"]["zone_id"]), path)
         visuals = resolve_map_visual_resources(self.catalog, map_resource_id, self.resource_roots) if map_resource_id else {}
-        self.maps.canvas.load_document(doc, visuals)
+        overlay = map_server_overlay(self.catalog, self.projects, int(doc["header"]["zone_id"]),
+                                     self.resource_roots)
+        self.maps.canvas.load_document(doc, visuals, overlay)
+        facts["configured_npc_count"] = len(overlay.get("npcs", []))
+        facts["configured_monster_groups"] = [
+            {key: group.get(key) for key in ("mtype", "count", "name", "definition_found",
+                                             "position_status", "visual_status")}
+            for group in overlay.get("monsters", [])
+        ]
+        facts["server_overlay_evidence"] = overlay.get("evidence", [])
         if visuals:
             facts["render_mode"] = "active catalog-linked client sprites"
             install_root = self.resource_roots.get("client-install")
@@ -546,7 +1064,7 @@ class MainWindow(QMainWindow):
             ]
         self.validation.setPlainText("MAP decoded with content_tools.maps.load_map_resource.\n\n" +
                                      json.dumps(facts, indent=2))
-        self.build_output.setPlainText(f"Loaded {path.name} through the shared MAP codec. This milestone is read-only; no artifacts generated.")
+        self.build_output.setPlainText(f"Loaded {path.name} through the shared MAP codec. Edits remain in memory until saved as readable source.")
         self.inspector.setPlainText(json.dumps(facts, indent=2))
         self.current_resource_id = None
 
@@ -571,7 +1089,105 @@ class MainWindow(QMainWindow):
         return preferred
 
     def show_map_selection(self, data: dict[str, Any]):
-        self.inspector.setPlainText(json.dumps(data, ensure_ascii=False, indent=2))
+        if data.get("kind") == "npc":
+            position = data.get("position") or {}
+            self.inspector.setPlainText(
+                f"Server NPC · {data.get('name')}\nIdentity: {data.get('npc_id')}\n"
+                f"Appearance sprite type: {data.get('sprite_type')}\nRace: {data.get('race')}\n"
+                f"Zone position: {position.get('x', 'unresolved')}, {position.get('y', 'unresolved')}\n"
+                f"Direction: {position.get('direction', 'unresolved')}\nPosition source: {position.get('evidence', data.get('position_status'))}\n\n"
+                "The map overlay uses configured server data; it does not simulate NPC animation.")
+        elif data.get("kind") == "monster_spawn_region":
+            self.inspector.setPlainText("Configured monster spawn populations\n\n" +
+                "\n".join(f"MType {m['mtype']} · {m['name']} · configured count: {m['count']} · definition: "
+                           f"{'found' if m['definition_found'] else 'unresolved'}" for m in data.get("configured", [])) +
+                "\n\nExact live positions are not encoded in this static map view; this is not a simulation.")
+        elif data.get("kind") == "object":
+            occupied = data.get("occupied_cells", [])
+            anchor = (data.get("pixel_x"), data.get("pixel_y"))
+            info = ["MAP object", f"Resource sprite ID: {data.get('sprite_id')}",
+                    f"Image object ID: {data.get('image_object_id')}", f"Position anchor (pixels): {anchor}",
+                    f"Placement origin (map tile): {scene_to_tile(QPointF(*anchor))}",
+                    f"Occupied map cells: {len(occupied)}", f"Collision: edited independently in the collision layer"]
+            if data.get("extra"):
+                info.append("Animation data: " + json.dumps(data["extra"], ensure_ascii=False))
+            info.append("Raw decoded properties:\n" + json.dumps(data, ensure_ascii=False, indent=2))
+            self.inspector.setPlainText("\n".join(info))
+        elif data.get("kind") == "tile":
+            self.inspector.setPlainText(
+                f"Map tile ({data.get('x')}, {data.get('y')})\nTerrain sprite ID: {data.get('sprite_id')}\n"
+                f"Collision properties: 0x{int(data.get('properties', 0)):02X}\nLight: {data.get('light')}\n\n"
+                "Collision footprint is stored on the tile and is independent of nearby object artwork.\n\n"
+                + json.dumps(data, ensure_ascii=False, indent=2))
+        else:
+            self.inspector.setPlainText(json.dumps(data, ensure_ascii=False, indent=2))
+
+    def _update_window_title(self, _clean=False):
+        dirty = "*" if not self.undo_stack.isClean() else ""
+        self.setWindowTitle(f"Dark Eden Studio{dirty}")
+
+    def save_map_source(self):
+        canvas = self.maps.canvas
+        if canvas.map_doc is None:
+            return
+        path = self.current_map_path
+        if path is None or path.suffix.casefold() != ".json":
+            self.save_map_source_as(); return
+        try:
+            source_file = path.name[:-5] if path.name.casefold().endswith(".json") else path.name + ".map"
+            save_map_document_source(canvas.map_doc, path, source_file)
+            self.undo_stack.setClean()
+            self.build_output.setPlainText(f"Saved editable source: {path}\nOriginal binary game resources were not changed.")
+        except Exception as exc:
+            QMessageBox.critical(self, "Save failed", str(exc))
+
+    def save_map_source_as(self):
+        canvas = self.maps.canvas
+        if canvas.map_doc is None:
+            return
+        default = f"{self.current_map_path.stem if self.current_map_path else 'map'}.map.json"
+        filename, _ = QFileDialog.getSaveFileName(self, "Save readable map source", str(PROJECT_ROOT / default),
+                                                  "Map source (*.map.json)")
+        if not filename:
+            return
+        path = Path(filename)
+        if not path.name.casefold().endswith(".map.json"):
+            path = path.with_name(path.name + ".map.json")
+        try:
+            save_map_document_source(canvas.map_doc, path, path.name[:-5])
+            self.current_map_path = path
+            self.undo_stack.setClean()
+            self.build_output.setPlainText(f"Saved editable source: {path}\nOriginal binary game resources were not changed.")
+        except Exception as exc:
+            QMessageBox.critical(self, "Save failed", str(exc))
+
+    def export_map_staging(self):
+        if not self.undo_stack.isClean():
+            reply = QMessageBox.question(self, "Unsaved map", "Save the readable source before compiling the staging copy?",
+                                         QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Cancel)
+            if reply != QMessageBox.StandardButton.Save:
+                return
+            self.save_map_source()
+            if not self.undo_stack.isClean():
+                return
+        source = self.current_map_path
+        if source is None or source.suffix.casefold() != ".json":
+            QMessageBox.information(self, "Readable source required", "Use Save As to create a project .map.json source first.")
+            return
+        from content_tools.maps import compile_map_sources
+        output = QFileDialog.getExistingDirectory(self, "Choose empty staging output folder", str(source.parent.parent / "build" / "studio-staging"))
+        if not output:
+            return
+        try:
+            output_path = Path(output)
+            if output_path.exists() and any(output_path.iterdir()):
+                raise ValueError("Choose an empty staging folder so existing files cannot be overwritten.")
+            files = compile_map_sources(source.parent, output_path)
+            self.build_output.setPlainText("Compiled to isolated staging output with content_tools.maps:\n" +
+                                           "\n".join(files) + f"\n\nStaging directory: {output}\nNo server or client installation was modified.")
+            self.output.setCurrentWidget(self.build_output)
+        except Exception as exc:
+            QMessageBox.critical(self, "Compile failed", str(exc))
 
     def show_resource(self, rid: str, entity: dict[str, Any]):
         self.current_resource_id = rid

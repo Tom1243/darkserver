@@ -6,7 +6,7 @@ from pathlib import Path
 
 from core import (discover_projects, match_map_catalog_entity,
                   resolve_catalog_asset_path, resolve_catalog_resource_path, resolve_map_visual_resources,
-                  resource_root_for_id, project_resource_roots)
+                  resource_root_for_id, project_resource_roots, map_server_overlay)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -70,6 +70,17 @@ class StudioCoreTests(unittest.TestCase):
         entity = {"source": "Data/Map/MangHollow.map"}
         self.assertEqual(ROOT / "content/projects/project-mang/client/output/Data/Map/MangHollow.map",
                          resolve_catalog_resource_path(generated_id, entity, roots))
+
+    def test_project_server_overlay_resolves_npc_and_spawn_configuration(self):
+        projects = discover_projects(ROOT / "content/projects")
+        overlay = map_server_overlay({"entities": {}, "dependencies": []}, projects, 8002)
+        self.assertEqual(8002, overlay["zone_id"])
+        keeper = next(npc for npc in overlay["npcs"] if npc["name"] == "MangKeeper")
+        self.assertEqual((34, 30, 1), (keeper["position"]["x"], keeper["position"]["y"],
+                                      keeper["position"]["direction"]))
+        self.assertEqual([{"mtype": 13361, "count": 10, "name": "Mang", "definition_found": True,
+                           "position_status": "zone-configured; live spawn positions are not static MAP data"}],
+                         overlay["monsters"])
 
 
 if __name__ == "__main__":

@@ -21,6 +21,8 @@ from content_tools.visual import (
     decode_sprite_record,
     decode_visual_bytes,
     rasterize_rgb565_sprite,
+    rasterize_indexed_sprite,
+    creature_color_sets,
     encode_creature_frame_pack,
     encode_animation_object_frame_pack,
     encode_effect_frame_pack,
@@ -65,6 +67,16 @@ class VisualCodecTests(unittest.TestCase):
                          rasterize_rgb565_sprite(sprite))
         transparent = {"width": 1, "height": 1, "rows": [[1, 0, 1, 0]]}
         self.assertEqual(bytes((0, 0, 0, 0)), rasterize_rgb565_sprite(transparent))
+
+    def test_indexed_sprite_raster_uses_client_colorset_slots_and_direct_pixels(self) -> None:
+        sprite = {"width": 2, "height": 1, "rows": [[1, 0, 1, 1, 1, 0xF800]]}
+        raw = rasterize_indexed_sprite(sprite, (1, 2))
+        expected_color = creature_color_sets()[1][1]
+        expected = bytes((((expected_color >> 11) & 31) * 255 // 31,
+                          ((expected_color >> 5) & 63) * 255 // 63,
+                          (expected_color & 31) * 255 // 31, 255,
+                          255, 0, 0, 255))
+        self.assertEqual(expected, raw)
 
     def test_lazy_indexed_sprite_decode_matches_full_shared_codec(self) -> None:
         doc = {"format": "darkeden-spk", "version": 1, "pixel_encoding": "rgb565",

@@ -91,6 +91,27 @@ def export_map_source(binary_path: Path, json_path: Path) -> None:
     json_path.write_text(json.dumps(source, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def save_map_document_source(document: dict[str, Any], json_path: Path,
+                             source_file: str | None = None) -> None:
+    """Validate and save an edited decoded map as the standard readable source.
+
+    This is the editor-facing inverse of :func:`load_map_resource`; binary
+    resources remain untouched and are emitted later by ``map-compile``.
+    """
+    json_path = Path(json_path)
+    suffix = Path(source_file or (json_path.stem + ".map")).suffix.casefold()
+    if suffix not in _MAP_FORMATS:
+        raise MapFormatError(f"unsupported map source extension: {suffix}")
+    codec = {".map": encode_client_map, ".smp": encode_smp, ".ssi": encode_ssi}[suffix]
+    try:
+        codec(document)
+    except (struct.error, KeyError, TypeError) as exc:
+        raise MapFormatError(f"edited {suffix} document is invalid: {exc}") from exc
+    source = _map_document_to_json(document, Path(source_file or (json_path.stem + suffix)).name)
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    json_path.write_text(json.dumps(source, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 def load_map_source(json_path: Path) -> dict[str, Any]:
     """Load editable MAP/SMP/SSI JSON through the authoritative binary codec.
 

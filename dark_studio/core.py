@@ -2,11 +2,16 @@
 from __future__ import annotations
 
 import json
+import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from content_tools.maps import load_map_resource
-from content_tools.resources import load_resource_catalog
+from content_tools.resources import load_resource_catalog, load_authored_sql_records
+from content_tools.sql_content import parse_literal_insert_rows
+from content_tools.client_dependencies import resolve_creature_visual_dependencies
+from content_tools.visual import decode_creature_frame_pack, decode_offset_index
 
 PROJECT_FORMAT = "darkeden-content-project"
 PROJECT_VERSION = 1
@@ -189,4 +194,186 @@ def resolve_map_visual_resources(catalog: dict[str, Any], map_resource_id: str,
                 continue
             if path.is_file():
                 result[role] = path
+    return result
+
+
+def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], zone_id: int,
+                       resource_roots: dict[str, Path] | None = None) -> dict[str, Any]:
+    """Resolve map-associated server definitions through catalog entities and project sources.
+
+    Authored project rows are read from manifest-declared groups with the shared
+    SQL resource parser. Static coordinates remain optional: spawn lists can
+    describe configured populations without specifying live monster positions.
+    """
+    zone_id = int(zone_id)
+    rows: dict[str, list[dict[str, Any]]] = {"ZoneInfo": [], "MonsterInfo": [], "NPC": [], "Triggers": []}
+    for entity in catalog.get("entities", {}).values():
+        table, data = entity.get("table"), entity.get("data")
+        if table == "ZoneInfo" and isinstance(data, dict) and str(data.get("ZoneID")) == str(zone_id):
+            rows["ZoneInfo"].append(dict(data))
+        elif table == "MonsterInfo" and isinstance(data, dict):
+            rows["MonsterInfo"].append(dict(data))
+        elif entity.get("kind") == "npc" and isinstance(data, dict) and str(data.get("ZoneID")) == str(zone_id):
+            rows["NPC"].append(dict(data))
+    evidence = []
+    for project in projects:
+        sql_source = project.get("resolved_resources", {}).get("server_sql")
+        if sql_source and Path(sql_source).is_dir():
+            try:
+                source_path = Path(sql_source)
+                source_rows = _cached_authored_sql_records(str(source_path), source_path.stat().st_mtime_ns)
+                for table in ("ZoneInfo", "MonsterInfo", "NPC"):
+                    rows[table].extend(dict(item) for item in source_rows.get(table, []))
+                if source_rows.get("ZoneInfo"):
+                    evidence.append(f"{project['project_id']}: manifest server_sql resource group")
+            except Exception as exc:
+                evidence.append(f"{project['project_id']}: authored SQL rows unavailable ({exc})")
+        source_root = next((Path(project["project_root"]) / artifact["source"]
+                            for artifact in project.get("artifacts", [])
+                            if artifact.get("kind") == "server" and isinstance(artifact.get("source"), str)), None)
+        if source_root and source_root.is_dir():
+            for sql_path in sorted(source_root.glob("sql/*.sql")):
+                try:
+                    parsed = parse_literal_insert_rows(sql_path.read_text(encoding="utf-8"))
+                    for item in parsed:
+                        if item["table"] == "NPC" and str(item.get("ZoneID")) == str(zone_id):
+                            rows["NPC"].append(item)
+                        elif item["table"] == "Triggers":
+                            rows["Triggers"].append(item)
+                except (OSError, UnicodeError, ValueError):
+                    continue
+    # Keep source/project duplicates deterministic by preferring the last
+    # authored row for the same native identity while retaining catalog rows.
+    unique = {}
+    for npc in rows["NPC"]:
+        if str(npc.get("ZoneID", zone_id)) != str(zone_id):
+            continue
+        unique[(str(npc.get("NPCID", "")), str(npc.get("Name", "")))] = npc
+    npc_rows = list(unique.values())
+    zone_rows = [row for row in rows["ZoneInfo"] if str(row.get("ZoneID")) == str(zone_id)]
+    zone = zone_rows[-1] if zone_rows else None
+    monsters = []
+    if zone:
+        monster_by_id = {str(monster.get("MType")): monster for monster in rows["MonsterInfo"]}
+        for mtype, count in re.findall(r"\(\s*(\d+)\s*,\s*(\d+)\s*\)", str(zone.get("MonsterList", ""))):
+            definition = monster_by_id.get(mtype, {})
+            monsters.append({"mtype": int(mtype), "count": int(count),
+                             "name": definition.get("EName") or definition.get("HName") or f"MType {mtype}",
+                             "definition_found": bool(definition),
+                             "position_status": "zone-configured; live spawn positions are not static MAP data"})
+    trigger_npcs = {}
+    for trigger in rows["Triggers"]:
+        actions = str(trigger.get("Actions", ""))
+        fields = {key: value for key, value in re.findall(r"^\s*(ZoneID|X|Y|Dir)\s*:\s*(\d+)\s*$",
+                                                          actions, re.MULTILINE | re.IGNORECASE)}
+        if str(fields.get("ZoneID", "")) == str(zone_id) and "X" in fields and "Y" in fields:
+            trigger_npcs[str(trigger.get("NPC", ""))] = {"x": int(fields["X"]), "y": int(fields["Y"]),
+                                                            "direction": int(fields.get("Dir", "0")),
+                                                            "evidence": f"trigger {trigger.get('TriggerID')} SetPosition action"}
+    npcs = []
+    for npc in npc_rows:
+        name = str(npc.get("Name", ""))
+        location = trigger_npcs.get(name)
+        coords = location or (dict(x=int(npc["X"]), y=int(npc["Y"])) if npc.get("X") is not None and npc.get("Y") is not None else None)
+        entry = {"name": name, "npc_id": npc.get("NPCID"), "sprite_type": npc.get("SpriteType"),
+                 "race": npc.get("Race"), "main_color": int(npc.get("MainColor", 0) or 0),
+                 "sub_color": int(npc.get("SubColor", 0) or 0), "position": coords,
+                 "position_status": "configured" if coords else "zone association found; static position unresolved"}
+        if coords and resource_roots:
+            try:
+                entry["visual_frames"] = resolve_creature_preview_frames(
+                    catalog, resource_roots, int(npc["NPCID"]), int(coords.get("direction", 0)),
+                    (entry["main_color"], entry["sub_color"]))
+                entry["visual_status"] = "catalog-resolved Creature.inf → CreatureSprite.inf → Creature.cfpk → Creature.ispk"
+            except (OSError, ValueError, KeyError) as exc:
+                entry["visual_frames"] = []
+                entry["visual_status"] = f"placeholder: {exc}"
+        npcs.append(entry)
+    for spawn in monsters:
+        definition = next((item for item in rows["MonsterInfo"] if str(item.get("MType")) == str(spawn["mtype"])), {})
+        if resource_roots:
+            for direction in (0, 1, 2, 3, 4, 5, 6, 7):
+                try:
+                    spawn["visual_frames"] = resolve_creature_preview_frames(
+                        catalog, resource_roots, spawn["mtype"], direction,
+                        (int(definition.get("MColor", 0) or 0), int(definition.get("SColor", 0) or 0)))
+                    spawn["visual_direction"] = direction
+                    spawn["visual_status"] = "catalog-resolved client creature animation preview"
+                    break
+                except (OSError, ValueError, KeyError):
+                    continue
+            else:
+                spawn["visual_frames"] = []
+                spawn["visual_status"] = "placeholder: no compatible client creature frame"
+    return {"zone_id": zone_id, "zone": zone, "npcs": npcs, "monsters": monsters,
+            "evidence": evidence, "source_status": "catalog and manifest-declared project sources"}
+
+
+@lru_cache(maxsize=8)
+def _cached_authored_sql_records(path: str, _modified_ns: int) -> dict[str, list[dict[str, Any]]]:
+    return load_authored_sql_records(Path(path))
+
+
+def _active_client_properties(catalog: dict[str, Any], roots: dict[str, Path]) -> dict[str, Path]:
+    entities = catalog.get("entities", {})
+    file_def = next((rid for rid, entity in entities.items()
+                     if resource_root_for_id(rid) == "client-install" and
+                     str(entity.get("source", "")).casefold() == "data/info/filedef.inf"), None)
+    if not file_def:
+        return {}
+    properties = {}
+    for edge in catalog.get("dependencies", []):
+        if edge.get("from") != file_def or edge.get("relation") != "configures_client_resource":
+            continue
+        match = re.search(r"FileDef\.inf property ([A-Z0-9_]+)", str(edge.get("evidence", "")))
+        target = edge.get("to")
+        if match and target in entities:
+            try:
+                path = resolve_catalog_resource_path(target, entities[target], roots)
+            except ValueError:
+                continue
+            if path.is_file():
+                properties[match.group(1)] = path
+    return properties
+
+
+@lru_cache(maxsize=4)
+def _cached_creature_frames(path: str, _modified_ns: int) -> dict[str, Any]:
+    return decode_creature_frame_pack(Path(path).read_bytes())
+
+
+def resolve_creature_preview_frames(catalog: dict[str, Any], roots: dict[str, Path], creature_id: int,
+                                    direction: int, color_set_ids: tuple[int, int]) -> list[dict[str, Any]]:
+    """Resolve one stand frame through active FileDef/catalog edges and shared codecs."""
+    properties = _active_client_properties(catalog, roots)
+    required = ("FILE_INFO_CREATURE", "FILE_INFO_CREATURESPRITE", "FILE_CFRAME_CREATURE",
+                "FILE_ISPRITE_CREATURE", "FILE_ISPRITEINDEX_CREATURE")
+    missing = [name for name in required if name not in properties]
+    if missing:
+        raise ValueError("active client resource relationship is missing: " + ", ".join(missing))
+    creature_path, sprite_info_path, frame_path = (properties[name] for name in required[:3])
+    pack_path, index_path = properties[required[3]], properties[required[4]]
+    association = resolve_creature_visual_dependencies(creature_path.read_bytes(),
+                                                        sprite_info_path.read_bytes(), int(creature_id))
+    frame_doc = _cached_creature_frames(str(frame_path), frame_path.stat().st_mtime_ns)
+    index = decode_offset_index(index_path.read_bytes(), index_path.suffix[1:])
+    if direction < 0 or direction > 7:
+        raise ValueError(f"direction {direction} outside client range 0..7")
+    if any(int(frame["frame_id"]) >= len(frame_doc["creatures"]) for frame in association["frames"]):
+        raise ValueError(f"CreatureSprite frame ID is outside the active Creature.cfpk")
+    result = []
+    for association_frame in association["frames"]:
+        action = frame_doc["creatures"][int(association_frame["frame_id"])]["actions"]
+        if not action or direction >= len(action[0]["directions"]):
+            raise ValueError(f"no stand frame for direction {direction}")
+        frames = action[0]["directions"][direction]["frames"]
+        if not frames:
+            raise ValueError(f"stand direction {direction} has no frames")
+        frame = frames[0]
+        if int(frame["sprite_id"]) >= len(index["offsets"]):
+            raise ValueError(f"frame sprite ID {frame['sprite_id']} is outside the active Creature.ispk")
+        result.append({"sprite_id": int(frame["sprite_id"]), "x_offset": int(frame["x_offset"]),
+                       "y_offset": int(frame["y_offset"]), "frame_id": int(association_frame["frame_id"]),
+                       "sprite_type": int(association_frame["sprite_type"]),
+                       "pack": pack_path, "index": index_path, "color_set_ids": color_set_ids})
     return result

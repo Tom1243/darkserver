@@ -114,6 +114,97 @@ def _literal(raw: str, was_quoted: bool) -> Any:
     raise SqlContentError(f"unsupported SQL literal {raw[:40]!r}")
 
 
+def _split_literal_expressions(text: str) -> list[str]:
+    """Split a parenthesized SQL list while respecting strings and functions."""
+    result, token = [], []
+    depth, quoted, i = 0, False, 0
+    while i < len(text):
+        ch = text[i]
+        if quoted:
+            token.append(ch)
+            if ch == "\\" and i + 1 < len(text):
+                i += 1; token.append(text[i])
+            elif ch == "'":
+                if i + 1 < len(text) and text[i + 1] == "'":
+                    i += 1; token.append(text[i])
+                else:
+                    quoted = False
+        elif ch == "'":
+            quoted = True; token.append(ch)
+        elif ch == "(":
+            depth += 1; token.append(ch)
+        elif ch == ")":
+            depth -= 1
+            if depth < 0:
+                raise SqlContentError("unexpected close parenthesis in literal SQL list")
+            token.append(ch)
+        elif ch == "," and depth == 0:
+            result.append("".join(token).strip()); token.clear()
+        else:
+            token.append(ch)
+        i += 1
+    if quoted or depth != 0:
+        raise SqlContentError("unterminated string or function in literal SQL list")
+    if token:
+        result.append("".join(token).strip())
+    return result
+
+
+def _parse_literal_expression(expression: str) -> Any:
+    expression = expression.strip()
+    if re.match(r"^CONCAT\s*\(", expression, re.IGNORECASE) and expression.endswith(")"):
+        inner = expression[expression.find("(") + 1:-1]
+        return "".join(str(_parse_literal_expression(part)) for part in _split_literal_expressions(inner))
+    char_match = re.fullmatch(r"CHAR\s*\(\s*(\d+)\s*\)", expression, re.IGNORECASE)
+    if char_match:
+        return chr(int(char_match.group(1)))
+    return next(_split_sql_values("(" + expression + ")"))[0]
+
+
+def parse_literal_insert_rows(sql: str) -> list[dict[str, Any]]:
+    """Read literal ``INSERT ... VALUES`` and guarded ``INSERT ... SELECT`` rows.
+
+    This intentionally evaluates no SQL. Expressions, joins, and arbitrary
+    statements remain unsupported; callers can consume only rows represented
+    entirely by string, numeric, or NULL literals.
+    """
+    records: list[dict[str, Any]] = []
+    pattern = re.compile(r"INSERT\s+INTO\s+`?([A-Za-z_][A-Za-z0-9_]*)`?\s*\((.*?)\)\s*",
+                         re.IGNORECASE | re.DOTALL)
+    for statement in re.split(r";(?=(?:[^']*'[^']*')*[^']*$)", sql):
+        head = pattern.search(statement)
+        if not head:
+            continue
+        table = head.group(1)
+        columns = [re.sub(r"[`\s]", "", part) for part in head.group(2).split(",")]
+        tail = statement[head.end():]
+        value_match = re.search(r"\bVALUES\s*(.*?)(?:\bON\s+DUPLICATE\s+KEY\s+UPDATE\b|$)",
+                                tail, re.IGNORECASE | re.DOTALL)
+        rows: list[list[Any]] = []
+        if value_match:
+            try:
+                tuples = _split_literal_expressions(value_match.group(1))
+                # The first split produces tuples, each of which is then split
+                # into literal arguments without evaluating SQL expressions.
+                rows = [[_parse_literal_expression(value) for value in
+                         _split_literal_expressions(row[1:-1])] for row in tuples if row.startswith("(") and row.endswith(")")]
+            except SqlContentError:
+                continue
+        else:
+            select_match = re.search(r"\bSELECT\s+(.*?)(?:\bWHERE\b|$)", tail,
+                                     re.IGNORECASE | re.DOTALL)
+            if select_match:
+                try:
+                    rows = [[_parse_literal_expression(value) for value in
+                             _split_literal_expressions(select_match.group(1).strip())]]
+                except SqlContentError:
+                    continue
+        for values in rows:
+            if len(values) == len(columns):
+                records.append({"table": table, **dict(zip(columns, values))})
+    return records
+
+
 def parse_schema(sql: str, database: str = "DARKEDEN") -> dict[str, Any]:
     """Extract the full CREATE TABLE inventory, including dormant tables."""
     tables: dict[str, Any] = {}

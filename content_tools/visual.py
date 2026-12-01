@@ -12,6 +12,7 @@ import hashlib
 import os
 import struct
 import time
+from functools import lru_cache
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from collections import Counter
 from pathlib import Path
@@ -424,6 +425,94 @@ def rasterize_rgb565_sprite(sprite: dict[str, Any], transparent_color: int = 0) 
                 output[offset + 3] = 0 if color == transparent_color else 255
                 x += 1
             cursor += color_count
+    return bytes(output)
+
+
+_CREATURE_COLOR_SEEDS = (
+    (0, 0, 31), (0, 63, 0), (31, 0, 0), (0, 63, 63), (31, 0, 31), (31, 63, 0),
+    (0, 0, 16), (0, 32, 0), (16, 0, 0), (0, 32, 32), (16, 0, 16), (16, 32, 0),
+    (16, 63, 0), (16, 0, 31), (31, 32, 0), (0, 32, 31), (31, 0, 16), (0, 63, 16),
+    (16, 63, 16), (16, 32, 31), (31, 32, 16), (16, 63, 31), (31, 32, 31),
+    (31, 63, 16), (16, 32, 16), (24, 48, 24), (8, 16, 8), (30, 48, 18),
+    (25, 30, 11), (21, 24, 11), (19, 30, 13), (21, 36, 11), (22, 32, 9),
+)
+
+
+@lru_cache(maxsize=1)
+def creature_color_sets() -> tuple[tuple[int, ...], ...]:
+    """Generate creature color gradients from the shared client C++ renderer."""
+    sets = [[0] * 30 for _ in range(33 * 15)]
+
+    def gradient(target: list[int], start: tuple[int, int, int], end: tuple[int, int, int]):
+        steps = len(target)
+        if steps <= 0:
+            return
+        divisor = steps - 1
+        delta = tuple((end[i] - start[i]) / divisor for i in range(3)) if divisor else (0, 0, 0)
+        color = [float(value) for value in start]
+        for at in range(steps):
+            r, g, b = (int(value) for value in color)
+            target[at] = ((r & 31) << 11) | ((g & 63) << 5) | (b & 31)
+            color = [color[i] + delta[i] for i in range(3)]
+
+    for seed_id, seed in enumerate(_CREATURE_COLOR_SEEDS):
+        for split in range(15, 0, -1):
+            set_id = seed_id * 15 + (15 - split)
+            if split == 15:
+                left = [0] * split; gradient(left, (31, 63, 31), seed); sets[set_id][:split] = left
+            else:
+                base_color = sets[seed_id * 15][15 - split]
+                base_rgb = ((base_color >> 11) & 31, (base_color >> 5) & 63, base_color & 31)
+                left = [0] * split; gradient(left, base_rgb, seed)
+                sets[set_id][:split] = left
+            tail = [0] * (30 - split); gradient(tail, seed, (0, 0, 0))
+            sets[set_id][split:] = tail
+    return tuple(tuple(row) for row in sets)
+
+
+def rasterize_indexed_sprite(sprite: dict[str, Any], color_set_ids: tuple[int, ...] = (0, 0)) -> bytes:
+    """Rasterize an ISPK record using the client C++ indexed-color convention."""
+    width, height = int(sprite["width"]), int(sprite["height"])
+    if width < 0 or height < 0 or width * height > 16_777_216:
+        raise VisualFormatError(f"unreasonable indexed sprite dimensions {width}x{height}")
+    rows = sprite.get("rows", [])
+    _check_rows(width, height, rows)
+    palettes = creature_color_sets()
+    if any(not 0 <= int(value) < len(palettes) for value in color_set_ids):
+        raise VisualFormatError("creature colorset ID is outside the client color table")
+    output = bytearray(width * height * 4)
+    for y, row in enumerate(rows):
+        if not row:
+            continue
+        if not _parse_runs(row, "indexed")[2]:
+            raise VisualFormatError(f"sprite row {y} has an invalid indexed RLE record")
+        segments, cursor, x = int(row[0]), 1, 0
+        for _ in range(segments):
+            x += int(row[cursor]); indexed_count = int(row[cursor + 1]); cursor += 2
+            if x + indexed_count > width:
+                raise VisualFormatError(f"indexed sprite row {y} exceeds its declared width")
+            for value in row[cursor:cursor + indexed_count]:
+                color_slot, gradation = (int(value) >> 8) & 0xFF, int(value) & 0xFF
+                palette_id = int(color_set_ids[color_slot]) if color_slot < len(color_set_ids) else 0
+                if not 0 <= palette_id < len(palettes) or gradation >= 30:
+                    raise VisualFormatError(f"invalid creature color set {palette_id} or gradation {gradation}")
+                color = palettes[palette_id][gradation]
+                offset = (y * width + x) * 4
+                output[offset:offset + 4] = bytes((((color >> 11) & 31) * 255 // 31,
+                                                   ((color >> 5) & 63) * 255 // 63,
+                                                   (color & 31) * 255 // 31, 255))
+                x += 1
+            cursor += indexed_count
+            direct_count = int(row[cursor]); cursor += 1
+            if x + direct_count > width:
+                raise VisualFormatError(f"indexed sprite row {y} exceeds its declared width")
+            for color in row[cursor:cursor + direct_count]:
+                color = int(color); offset = (y * width + x) * 4
+                output[offset:offset + 4] = bytes((((color >> 11) & 31) * 255 // 31,
+                                                   ((color >> 5) & 63) * 255 // 63,
+                                                   (color & 31) * 255 // 31, 0 if color == 0 else 255))
+                x += 1
+            cursor += direct_count
     return bytes(output)
 
 
