@@ -32,9 +32,6 @@ RUN printf 'python_base_image=%s\npython_version=%s\n' \
 FROM ${UBUNTU_BASE_IMAGE} AS builder
 
 ARG UBUNTU_BASE_IMAGE=ubuntu:20.04
-ARG SOURCE_REVISION=unknown
-ARG SOURCE_TREE_SHA256=unknown
-ARG SOURCE_PATCH_SHA256=unknown
 ARG BUILD_JOBS=2
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -63,6 +60,13 @@ RUN cmake -S /source -B /source/build -DCMAKE_BUILD_TYPE=Release \
     && test -x /source/bin/loginserver \
     && test -x /source/bin/sharedserver \
     && test -x /source/bin/gameserver
+
+# These provenance values include content and Dockerfile inputs. Declare them
+# only after the expensive C++ compile so their changes refresh provenance
+# without invalidating the apt/CMake/server-binary cache layers.
+ARG SOURCE_REVISION=unknown
+ARG SOURCE_TREE_SHA256=unknown
+ARG SOURCE_PATCH_SHA256=unknown
 
 RUN mkdir -p /build-provenance \
     && { \
