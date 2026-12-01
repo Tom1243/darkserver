@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from core import (discover_projects, match_map_catalog_entity,
-                  resolve_catalog_resource_path, resolve_map_visual_resources,
+                  resolve_catalog_asset_path, resolve_catalog_resource_path, resolve_map_visual_resources,
                   resource_root_for_id)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +39,8 @@ class StudioCoreTests(unittest.TestCase):
                 {"from": "file:client-install:Data/Map/demo.map", "to": "file:client-install:Data/Image/ImageObject.spki", "relation": "indexes_map_object_sprite_ids"},
             ]}
             self.assertEqual("file:client-install:Data/Map/demo.map", match_map_catalog_entity(catalog, 8002, "demo.map"))
+            self.assertEqual(root / "Data/Map/demo.map",
+                             resolve_catalog_asset_path(catalog["entities"]["file:client-install:Data/Map/demo.map"], root))
             visual = resolve_map_visual_resources(catalog, "file:client-install:Data/Map/demo.map", root)
             self.assertEqual({"tile_pack", "tile_index", "object_pack", "object_index"}, set(visual))
             self.assertTrue(all(path.is_file() for path in visual.values()))

@@ -861,7 +861,8 @@ def _visual_asset_model(path: Path, entity_id: str, unresolved: list[dict[str, s
 
 def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[str, str], item_catalog: dict[str, Any],
                entities: dict[str, dict[str, Any]],
-               edges: list[dict[str, str]], unresolved: list[dict[str, str]]) -> dict[str, Any]:
+               edges: list[dict[str, str]], unresolved: list[dict[str, str]],
+               inspect_client_visuals: bool = True) -> dict[str, Any]:
     server_data = server_root / "data"
     file_counts: dict[str, int] = {}
     data_files = sorted(p for p in server_data.rglob("*") if p.is_file() and not p.name.startswith("."))
@@ -1009,7 +1010,8 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                                                              "decode_status": "unresolved", "reason": str(exc)}
                                 unresolved.append({"source": target, "reference": rel, "field": "map_binary",
                                                    "reason": f"map decoder could not establish a lossless parse: {exc}"})
-                        visual_model = _visual_asset_model(existing, target, unresolved)
+                        visual_model = (_visual_asset_model(existing, target, unresolved)
+                                        if inspect_client_visuals else None)
                         if visual_model:
                             asset_entity["visual_model"] = visual_model
                         is_new_asset = target not in entities
@@ -1045,7 +1047,8 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                                                               "decode_status": "unresolved", "reason": str(exc)}
                                 unresolved.append({"source": target, "reference": rel, "field": "map_binary",
                                                    "reason": f"map decoder could not establish a lossless parse: {exc}"})
-                        visual_model = _visual_asset_model(path, target, unresolved)
+                        visual_model = (_visual_asset_model(path, target, unresolved)
+                                        if inspect_client_visuals else None)
                         if visual_model:
                             asset_entity["visual_model"] = visual_model
                         entities[target] = asset_entity
@@ -1069,7 +1072,8 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                                             "parser_source": "client/tools/engine/sprite/src/zone.c" if suffix == ".map" else "server/src/server/gameserver/Zone.cpp"}
                     unresolved.append({"source": target, "reference": rel, "field": "map_binary",
                                        "reason": f"map decoder could not establish a lossless parse: {exc}"})
-            visual_model = _visual_asset_model(path, target, unresolved)
+            visual_model = (_visual_asset_model(path, target, unresolved)
+                            if inspect_client_visuals else None)
             if visual_model:
                 entity["visual_model"] = visual_model
             is_new_asset = target not in entities
@@ -1292,7 +1296,8 @@ def _load_authored_sql_rows(source_dir: Path) -> tuple[dict[str, list[dict[str, 
 
 
 def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | None = None,
-                           sql_source_dir: Path | None = None) -> dict[str, Any]:
+                           sql_source_dir: Path | None = None,
+                           inspect_client_visuals: bool = True) -> dict[str, Any]:
     sql_path = server_root / "initdb" / "DARKEDEN.sql"
     sql_bytes = sql_path.read_bytes()
     sql = sql_bytes.decode("latin1")
@@ -1304,7 +1309,8 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
     item_catalog = make_catalog_from_records(records, f"{sql_path.name}; sha256={hashlib.sha256(sql_bytes).hexdigest()}" +
                                              (f"; authored_sources_sha256={sql_sources['sha256']}" if sql_sources else ""))
     client_roots = [] if client_root is None else [client_root] if isinstance(client_root, Path) else list(client_root)
-    files = _add_files(server_root, client_roots, item_tables, item_catalog, entities, edges, unresolved)
+    files = _add_files(server_root, client_roots, item_tables, item_catalog, entities, edges, unresolved,
+                       inspect_client_visuals=inspect_client_visuals)
     map_counts = _add_map_dependencies(records, entities, edges, unresolved)
     visual_counts = _add_visual_dependencies(entities, edges, unresolved)
     _add_monster_treasure_dependencies(server_root, records, edges, unresolved)
@@ -1336,6 +1342,8 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
             commit, dirty = _git_state(layout["root"])
             client_source = {"path": f"client_root_{index}", "layout": layout["layout"],
                              "commit": commit, "working_tree_dirty": dirty}
+            client_source["visual_inspection"] = ("verified" if inspect_client_visuals else
+                                                   "deferred; accessed assets validated on demand by their codecs")
             if layout["header"] is not None:
                 client_source["filepath_header_sha256"] = _sha256(layout["header"])
             client_sources.append(client_source)
@@ -1396,8 +1404,10 @@ def _git_state(root: Path) -> tuple[str | None, bool | None]:
 
 
 def write_resource_catalog(server_root: Path, output: Path, client_root: Path | list[Path] | None = None,
-                           sql_source_dir: Path | None = None) -> dict[str, Any]:
-    catalog = build_resource_catalog(server_root, client_root, sql_source_dir)
+                           sql_source_dir: Path | None = None,
+                           inspect_client_visuals: bool = True) -> dict[str, Any]:
+    catalog = build_resource_catalog(server_root, client_root, sql_source_dir,
+                                     inspect_client_visuals=inspect_client_visuals)
     output.parent.mkdir(parents=True, exist_ok=True)
     # The generated graph can contain tens of thousands of relationships. Keep
     # the checked-in artifact deterministic and small enough for GitHub's blob

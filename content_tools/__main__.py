@@ -160,7 +160,8 @@ def resource_catalog(args: argparse.Namespace) -> int:
     output = Path(args.output)
     client_roots = [Path(path) for path in args.client_root] if args.client_root else None
     catalog = write_resource_catalog(ROOT, output, client_roots,
-                                     Path(args.sql_source) if args.sql_source else None)
+                                     Path(args.sql_source) if args.sql_source else None,
+                                     inspect_client_visuals=not args.defer_client_visual_decode)
     validate_resource_catalog(catalog)
     summary = catalog["summary"]
     print(f"Wrote unified resource catalog to {output}")
@@ -440,6 +441,8 @@ def main() -> int:
     p.add_argument("--output", default=str(DEFAULT_RESOURCE_CATALOG))
     p.add_argument("--client-root", action="append", help="client source checkout or installed client root; repeat to scan both")
     p.add_argument("--sql-source", help="overlay validated SQL JSON definition sources onto seed rows for relationship review")
+    p.add_argument("--defer-client-visual-decode", action="store_true",
+                   help="index client visual assets and dependencies without fully decoding every sprite pack; interactive consumers validate referenced records on demand")
     p.set_defaults(run=resource_catalog)
     p = sub.add_parser("verify-resource-catalog", help="validate catalog entity and dependency references")
     p.add_argument("--catalog", default=str(DEFAULT_RESOURCE_CATALOG))

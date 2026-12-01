@@ -146,6 +146,25 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         self.assertEqual(1, count)
         self.assertEqual((self.install_root / "Data" / "Map" / "test.map").stat().st_size, total_bytes)
 
+    def test_catalog_can_defer_full_installed_visual_pack_decoding(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="darkeden-client-visual-index-") as temp:
+            root = Path(temp)
+            image = root / "Data" / "Image"
+            image.mkdir(parents=True)
+            # A deliberately opaque pack proves deferred mode inventories its
+            # exact path without claiming a full decode or failing generation.
+            (image / "LargePack.spk").write_bytes(b"not decoded during inventory")
+            catalog = build_resource_catalog(ROOT, root, inspect_client_visuals=False)
+            resource_id = "file:client-install:Data/Image/LargePack.spk"
+            self.assertIn(resource_id, catalog["entities"])
+            self.assertNotIn("visual_model", catalog["entities"][resource_id])
+            self.assertFalse(any(item.get("source") == resource_id and item.get("field") == "visual_binary"
+                                 for item in catalog["unresolved_references"]))
+            self.assertEqual(
+                "deferred; accessed assets validated on demand by their codecs",
+                catalog["generated_from"]["client_resources"][0]["visual_inspection"],
+            )
+
     def test_installed_client_filedef_and_zone_map_relationships_are_catalogued(self) -> None:
         with tempfile.TemporaryDirectory(prefix="darkeden-client-zone-deps-") as temp:
             root = Path(temp)

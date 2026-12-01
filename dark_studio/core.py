@@ -103,7 +103,8 @@ def match_map_catalog_entity(catalog: dict[str, Any], zone_id: int, filename: st
 
 def resolve_catalog_asset_path(entity: dict[str, Any], client_root: Path) -> Path:
     """Resolve a catalog-relative installed-client source under a chosen root."""
-    return resolve_catalog_resource_path("file:client-install", entity,
+    source = str(entity.get("source", ""))
+    return resolve_catalog_resource_path(f"file:client-install:{source}", entity,
                                          {"client-install": Path(client_root)})
 
 

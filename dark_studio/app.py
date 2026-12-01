@@ -52,6 +52,7 @@ class MapCanvas(QGraphicsView):
         self.map_doc: dict[str, Any] | None = None
         self.layers = {"terrain": True, "objects": True, "collision": False}
         self.selected: tuple[str, int, int] | None = None
+        self.selected_object_index: int | None = None
         self.cell_items: dict[tuple[int, int], QGraphicsRectItem] = {}
         self.object_items: list[QGraphicsRectItem] = []
         self.collision_items: list[QGraphicsRectItem] = []
@@ -59,10 +60,12 @@ class MapCanvas(QGraphicsView):
         self.object_sprite_items = []
         self.object_animation_sources: dict[str, AnimationFrameSource] = {}
         self.authentic_tile_art = False
+        self.render_warnings: list[str] = []
 
     def load_document(self, document: dict[str, Any], visual_resources: dict[str, Path] | None = None):
         self.map_doc = document
         self.selected = None
+        self.selected_object_index = None
         self.cell_items.clear()
         self.object_items.clear()
         self.collision_items.clear()
@@ -70,6 +73,7 @@ class MapCanvas(QGraphicsView):
         self.object_sprite_items.clear()
         self.object_animation_sources.clear()
         self.authentic_tile_art = False
+        self.render_warnings.clear()
         scene = self.scene()
         scene.clear()
         width, height = int(document["width"]), int(document["height"])
@@ -112,8 +116,8 @@ class MapCanvas(QGraphicsView):
             if path and path.is_file():
                 try:
                     self.object_animation_sources[key] = AnimationFrameSource(path)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    self.render_warnings.append(f"Active {key.replace('_', ' ')} could not be decoded: {exc}")
         if tile_provider:
             for (x, y), tile in tiles.items():
                 sid = int(tile["sprite_id"])
@@ -132,6 +136,7 @@ class MapCanvas(QGraphicsView):
                     cell.setBrush(Qt.BrushStyle.NoBrush)
                     cell.setPen(Qt.PenStyle.NoPen)
                 except Exception:
+                    self.render_warnings.append(f"Tile sprite {sid} at ({x}, {y}) could not be decoded.")
                     continue
         ordered_objects = sorted(enumerate(document["objects"]),
                                  key=lambda pair: (int(pair[1]["pixel_y"]), int(pair[1]["pixel_x"])))
@@ -146,9 +151,8 @@ class MapCanvas(QGraphicsView):
             item = QGraphicsRectItem(left * MAP_CELL_W, top * MAP_CELL_H,
                                      max(1, right-left) * MAP_CELL_W,
                                      max(1, bottom-top) * MAP_CELL_H)
-            color = QColor("#e5b66a") if int(obj["type"]) in (5, 6, 7) else QColor("#d6e2e9")
-            item.setBrush(QBrush(QColor(color.red(), color.green(), color.blue(), 48)))
-            item.setPen(QPen(color, 1.4))
+            item.setBrush(Qt.BrushStyle.NoBrush)
+            item.setPen(Qt.PenStyle.NoPen)
             item.setData(0, {"kind": "object", "index": index, **obj})
             item.setZValue(2)
             item.setToolTip(f"MAP object #{index} · sprite {obj['sprite_id']} · {len(positions)} occupied tiles")
@@ -164,6 +168,10 @@ class MapCanvas(QGraphicsView):
                 main_frame = main_frames.first_frame(frame_id) if main_frames else None
                 shadow_frames = self.object_animation_sources.get("shadow_animation_pack")
                 shadow_frame = shadow_frames.first_frame(frame_id) if shadow_frames else None
+                if main_frames and main_frame is None:
+                    self.render_warnings.append(
+                        f"MAP object #{index} references animation set {frame_id}, outside the active pack ({len(main_frames.document['animation_sets'])} sets)."
+                    )
                 if shadow_frame and shadow_provider:
                     sprite_to_draw.append((shadow_provider, int(shadow_frame["sprite_id"]),
                                            int(shadow_frame["x_offset"]), int(shadow_frame["y_offset"]), z - 0.1))
@@ -176,6 +184,10 @@ class MapCanvas(QGraphicsView):
             elif object_type == 6:
                 frames = self.object_animation_sources.get("shadow_animation_pack")
                 frame = frames.first_frame(frame_id) if frames else None
+                if frames and frame is None:
+                    self.render_warnings.append(
+                        f"MAP object #{index} references shadow animation set {frame_id}, outside the active pack ({len(frames.document['animation_sets'])} sets)."
+                    )
                 if frame and shadow_provider:
                     sprite_to_draw.append((shadow_provider, int(frame["sprite_id"]),
                                            int(frame["x_offset"]), int(frame["y_offset"]), z))
@@ -191,11 +203,10 @@ class MapCanvas(QGraphicsView):
                     pixmap_item = scene.addPixmap(QPixmap.fromImage(self._qimage(sprite)))
                     pixmap_item.setOffset(base_x + x_offset, base_y + y_offset)
                     pixmap_item.setZValue(sprite_z)
+                    pixmap_item.setData(0, {"kind": "object", "index": index, **obj})
                     self.object_sprite_items.append(pixmap_item)
-                    item.setBrush(Qt.BrushStyle.NoBrush)
-                    item.setPen(QPen(QColor("#f4d787"), 1, Qt.PenStyle.DashLine))
-                    item.setZValue(4)
-                except Exception:
+                except Exception as exc:
+                    self.render_warnings.append(f"MAP object #{index} sprite {sprite_id} could not be decoded: {exc}")
                     pass
         scene.setSceneRect(0, 0, width * MAP_CELL_W, height * MAP_CELL_H)
         self._apply_layers()
@@ -230,8 +241,6 @@ class MapCanvas(QGraphicsView):
             item.setVisible(self.layers["terrain"])
         for item in self.object_sprite_items:
             item.setVisible(self.layers["objects"])
-        for item in self.object_sprite_items:
-            item.setVisible(self.layers["objects"])
         self.viewport().update()
 
     def set_layer(self, name: str, checked: bool):
@@ -244,7 +253,15 @@ class MapCanvas(QGraphicsView):
             return
         item = self.itemAt(event.position().toPoint())
         if item is not None and item.data(0):
-            self.selection_changed.emit(item.data(0))
+            data = item.data(0)
+            if data.get("kind") == "object":
+                self.selected_object_index = int(data.get("index", -1))
+                for outline in self.object_items:
+                    is_selected = int((outline.data(0) or {}).get("index", -2)) == self.selected_object_index
+                    outline.setBrush(QBrush(QColor(244, 215, 135, 38)) if is_selected else Qt.BrushStyle.NoBrush)
+                    outline.setPen(QPen(QColor("#f4d787"), 1.5) if is_selected else Qt.PenStyle.NoPen)
+                    outline.setZValue(4 if is_selected else 2)
+            self.selection_changed.emit(data)
             return
         if self.map_doc:
             p = self.mapToScene(event.position().toPoint())
@@ -505,14 +522,27 @@ class MainWindow(QMainWindow):
                  "nonempty_tile_count": sum(int(t["sprite_id"]) != 0xFFFF for t in doc["tiles"]),
                  "occupied_cells": sum(len(o.get("positions", [])) for o in doc["objects"]),
                  "render_mode": "diagnostic IDs / geometry; authentic sprite packs require catalog-linked installed assets"}
-        self.validation.setPlainText("MAP decoded with content_tools.maps.load_map_source.\n\n" + json.dumps(facts, indent=2))
-        self.build_output.setPlainText(f"Loaded {path.name} through the shared MAP codec. This milestone is read-only; no artifacts generated.")
         map_resource_id = self._show_map_catalog_relationships(int(doc["header"]["zone_id"]), path)
         visuals = resolve_map_visual_resources(self.catalog, map_resource_id, self.resource_roots) if map_resource_id else {}
         self.maps.canvas.load_document(doc, visuals)
         if visuals:
             facts["render_mode"] = "active catalog-linked client sprites"
-            self.inspector.setPlainText(json.dumps(facts, indent=2))
+            install_root = self.resource_roots.get("client-install")
+            facts["resolved_visual_resources"] = {
+                name: (resource.relative_to(install_root).as_posix() if install_root and resource.is_relative_to(install_root)
+                       else resource.name)
+                for name, resource in visuals.items()
+            }
+        facts["render_warnings"] = list(self.maps.canvas.render_warnings)
+        if map_resource_id:
+            facts["catalog_compatibility_warnings"] = [
+                {"field": item.get("field"), "reference": item.get("reference"), "reason": item.get("reason")}
+                for item in self.catalog.get("unresolved_references", [])
+                if item.get("source") == map_resource_id
+            ]
+        self.validation.setPlainText("MAP decoded with content_tools.maps.load_map_resource.\n\n" +
+                                     json.dumps(facts, indent=2))
+        self.build_output.setPlainText(f"Loaded {path.name} through the shared MAP codec. This milestone is read-only; no artifacts generated.")
         self.inspector.setPlainText(json.dumps(facts, indent=2))
         self.current_resource_id = None
 

@@ -1,8 +1,8 @@
-# Dark Eden Studio — initial development milestone
+# Dark Eden Studio — V1 map-rendering proof of concept
 
-This folder is the first working Windows desktop shell for the proposed Studio. It reads the shared unified catalog, discovers project manifests, and opens readable MAP sources plus installed binary MAP resources through shared map codecs. Map tiles, placed objects, IDs, occupied cells, and movement-property bytes are inspectable; panning, zooming, selection, layer toggles, and catalog dependency browsing are available.
+This is the first runnable Studio milestone. It reads the shared unified catalog, discovers project manifests, and opens readable MAP sources plus installed binary MAP resources through shared map codecs. With an installed-client catalog it renders the actual Tile and ImageObject artwork, not only geometry or sprite IDs. Map tiles, placed objects, IDs, occupied cells, and movement-property bytes are inspectable; panning, zooming, selection, layer toggles, and catalog dependency browsing are available.
 
-The checked-in catalog snapshot does not contain installed-client asset entities, so by default the canvas uses an explicit geometry/ID diagnostic view. To draw authentic art, generate a combined catalog from the installed client root and launch with both `--catalog` and `--client-root`; the canvas follows catalog edges to active Tile, ImageObject, shadow, and available animation resources. It does not guess pack paths. The canvas displays the first frame of an animation set; timed playback is not implemented. The initial app is read-only; editing, compiling, and deployment workflows are later milestones.
+The checked-in catalog snapshot does not contain installed-client asset entities, so by default the canvas uses an explicit geometry/ID diagnostic view. To draw authentic art, generate a combined catalog from the installed client root and launch with both `--catalog` and `--client-root`; the canvas follows catalog edges to active Tile, ImageObject, shadow, and animation resources. It does not guess pack paths. The command below defers full decoding of every installed sprite pack to avoid large transient memory use. Studio decodes only referenced indexed sprite records through shared codecs and reports missing or incompatible records in Validation. The canvas displays the first frame of a valid animation set; timed playback is not implemented. Editing, compiling, and deployment workflows remain future milestones.
 
 ## Windows run
 
@@ -32,11 +32,13 @@ $client = 'C:\DarkEden\DARKEDEN'
 py -3.11 -m venv .venv-studio
 .\.venv-studio\Scripts\python.exe -m pip install -r dark_studio\requirements.txt
 New-Item -ItemType Directory -Force dark_studio\workspace | Out-Null
-.\.venv-studio\Scripts\python.exe -m content_tools resource-catalog --client-root $client --output dark_studio\workspace\resource-catalog.json.gz
+.\.venv-studio\Scripts\python.exe -m content_tools resource-catalog --client-root $client --defer-client-visual-decode --output dark_studio\workspace\resource-catalog.json.gz
 .\.venv-studio\Scripts\python.exe dark_studio\app.py --catalog dark_studio\workspace\resource-catalog.json.gz --client-root $client
 ```
 
-The catalog command scans the installed Data tree, follows exact active FileDef paths, and adds verified map visual relationships. The map canvas lazily decodes only referenced indexed sprites. It uses shared MAP, SPK, SPKI, and AFrame codecs; raster color-key behavior is matched to the existing client viewer source. RGB565 Tile and ImageObject sprites render directly; indexed sprite palette/color-set semantics remain conditional until their active associations are established.
+The catalog command scans and fingerprints the installed Data tree, follows exact active FileDef paths, and adds map-to-active-pack relationships. `--defer-client-visual-decode` leaves full summaries of installed visual packs out of the catalog-generation pass; MAP, Zone.inf, FileDef.inf, and animation-set references are still inspected, and the viewer validates each sprite it reads. It uses shared MAP, SPK, SPKI, and AFrame codecs; RGB565 Tile and ImageObject sprites render directly. Indexed sprite palette/color-set semantics remain conditional until their active associations are established.
+
+In the installed Data set supplied for this proof of concept, Mang Hollow's eight animated MAP objects reference frame IDs 341–450 while the active `AnimationObject.afpk` contains five sets. Studio reports these compatibility warnings and omits those eight animation images; terrain and static object artwork render. This is specific to the supplied client resources and should be compared with the exact Windows client build before being treated as a general client limitation.
 
 Server and client-source resources have separate logical roots too. Configure them when you want the dependency inspector to resolve those catalog paths:
 
@@ -53,6 +55,7 @@ Project Mang is registered at `content\projects\project-mang\studio-project.json
 ## Current scope
 
 - Maps: shared MAP decoder, real Mang Hollow 64×64 / 332 objects, 2:1 client map-cell geometry, tile/object selection, properties, collision overlay, pan/zoom.
+- Installed-client preview: catalog-resolved active Tile and ImageObject packs, lazy sprite decoding, and visible warnings for unresolved sprites or animation set references.
 - NPCs, Monsters, Items, Quests, Dialogue, Assets: searchable catalog entity browsers with decoded catalog properties and incoming/outgoing dependency edges.
 - Projects: discovered project manifests and resolved source paths.
 - No editing or compilation yet. No actual NPC/spawn placement layer is authored in the source MAP format.
