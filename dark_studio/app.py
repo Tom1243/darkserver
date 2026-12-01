@@ -51,15 +51,21 @@ def scene_to_tile(point: QPointF) -> tuple[int, int]:
 
 
 class _DocumentEdit(QUndoCommand):
-    def __init__(self, canvas: "MapCanvas", before: dict[str, Any], after: dict[str, Any], label: str):
+    def __init__(self, canvas: "MapCanvas", before: dict[str, Any], after: dict[str, Any], label: str,
+                 paired_before: dict[str, Any] | None = None,
+                 paired_after: dict[str, Any] | None = None):
         super().__init__(label)
         self.canvas = canvas
         self.before, self.after = copy.deepcopy(before), copy.deepcopy(after)
+        self.paired_before = copy.deepcopy(paired_before if paired_before is not None else canvas.paired_collision_doc)
+        self.paired_after = copy.deepcopy(paired_after if paired_after is not None else canvas.paired_collision_doc)
 
     def undo(self):
+        self.canvas.paired_collision_doc = copy.deepcopy(self.paired_before)
         self.canvas.replace_document(self.before)
 
     def redo(self):
+        self.canvas.paired_collision_doc = copy.deepcopy(self.paired_after)
         self.canvas.replace_document(self.after)
 
 
@@ -95,6 +101,7 @@ class MapCanvas(QGraphicsView):
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
         self.map_doc: dict[str, Any] | None = None
+        self.paired_collision_doc: dict[str, Any] | None = None
         self.visual_resources: dict[str, Path] = {}
         self.layers = {"terrain": True, "objects": True, "collision": False, "grid": False,
                        "npc": True, "monsters": True, "animations": True}
@@ -121,8 +128,10 @@ class MapCanvas(QGraphicsView):
         self.render_warnings: list[str] = []
 
     def load_document(self, document: dict[str, Any], visual_resources: dict[str, Path] | None = None,
-                      server_overlay: dict[str, Any] | None = None):
+                      server_overlay: dict[str, Any] | None = None,
+                      paired_collision_doc: dict[str, Any] | None = None):
         self.map_doc = copy.deepcopy(document)
+        self.paired_collision_doc = copy.deepcopy(paired_collision_doc)
         self.visual_resources = dict(visual_resources or {})
         self.server_overlay = copy.deepcopy(server_overlay or {})
         self.render_document(preserve_view=False)
@@ -422,6 +431,7 @@ class MapCanvas(QGraphicsView):
             return
         if self.mode in {"terrain", "collision", "collision_erase"}:
             self._stroke_before = copy.deepcopy(self.map_doc)
+            self._stroke_paired_before = copy.deepcopy(self.paired_collision_doc)
             self._stroke_mode = self.mode
             self._stroke_changed = False
             self._paint_tile(x, y)
@@ -488,6 +498,11 @@ class MapCanvas(QGraphicsView):
             tile["properties"] = int(tile.get("properties", 0)) | int(self.collision_brush)
         elif self.mode == "collision_erase":
             tile["properties"] = int(tile.get("properties", 0)) & ~int(self.collision_brush)
+        if self.mode in {"collision", "collision_erase"} and self.paired_collision_doc:
+            paired_cell = next((cell for cell in self.paired_collision_doc.get("cells", [])
+                                if int(cell["x"]) == x and int(cell["y"]) == y), None)
+            if paired_cell is not None:
+                paired_cell["flags"] = int(tile["properties"])
         self.selection_changed.emit({"kind": "tile", **tile})
 
     def mouseMoveEvent(self, event):
@@ -522,8 +537,11 @@ class MapCanvas(QGraphicsView):
                 self.viewport().releaseMouse()
                 before = self._stroke_before
                 after = copy.deepcopy(self.map_doc)
+                paired_after = copy.deepcopy(self.paired_collision_doc)
                 self.map_doc = before
-                self._push_change(before, after, "Paint map tiles")
+                self.paired_collision_doc = self._stroke_paired_before
+                self._push_change(before, after, "Paint map tiles",
+                                  self._stroke_paired_before, paired_after)
                 self._stroke_changed = False
                 return
             if self.selected_object_index is not None and getattr(self, "_drag_moved", False):
@@ -547,10 +565,12 @@ class MapCanvas(QGraphicsView):
             self.hover_item.setVisible(False)
         super().leaveEvent(event)
 
-    def _push_change(self, before, after, label):
+    def _push_change(self, before, after, label, paired_before=None, paired_after=None):
         if self.undo_stack is not None:
-            self.undo_stack.push(_DocumentEdit(self, before, after, label))
+            self.undo_stack.push(_DocumentEdit(self, before, after, label, paired_before, paired_after))
         else:
+            if paired_after is not None:
+                self.paired_collision_doc = copy.deepcopy(paired_after)
             self.replace_document(after)
 
     def duplicate_selected(self):
@@ -657,6 +677,8 @@ class MapsPage(QWidget):
         self.sources: list[Path] = []
         self.source_labels: list[str] = []
         self.current_path: Path | None = None
+        self.current_paired_path: Path | None = None
+        self.current_source_root: Path | None = None
         self.browser = QListWidget()
         for project in projects:
             for group, path in project["resolved_resources"].items():
@@ -775,6 +797,26 @@ class MapsPage(QWidget):
             QMessageBox.critical(self, "Map load failed", str(exc))
             return
         self.current_path = path
+        self.current_paired_path = None
+        self.current_source_root = path.parent
+        for project in self.projects:
+            client_group = project.get("resolved_resources", {}).get("client_map")
+            server_group = project.get("resolved_resources", {}).get("server_maps")
+            if not client_group or not server_group:
+                continue
+            try:
+                path.resolve().relative_to(Path(client_group).resolve())
+            except ValueError:
+                continue
+            client_group, server_group = Path(client_group), Path(server_group)
+            self.current_source_root = client_group.parent if client_group.name.casefold() == "client" else client_group
+            if path.name.casefold().endswith(".map.json"):
+                paired_name = path.name[:-len(".map.json")] + ".smp.json"
+                candidate = next((item for item in server_group.rglob("*.json")
+                                  if item.name.casefold() == paired_name.casefold()), None)
+                if candidate:
+                    self.current_paired_path = candidate
+            break
         self.asset_ids = sorted({int(t["sprite_id"]) for t in doc["tiles"] if int(t["sprite_id"]) != 0xFFFF})
         self.object_asset_ids = sorted({int(o["sprite_id"]) for o in doc["objects"] if int(o["sprite_id"]) != 0xFFFF})
         self.map_selected.emit(path, doc)
@@ -1039,7 +1081,15 @@ class MainWindow(QMainWindow):
         visuals = resolve_map_visual_resources(self.catalog, map_resource_id, self.resource_roots) if map_resource_id else {}
         overlay = map_server_overlay(self.catalog, self.projects, int(doc["header"]["zone_id"]),
                                      self.resource_roots)
-        self.maps.canvas.load_document(doc, visuals, overlay)
+        paired_doc, paired_error = None, None
+        if self.maps.current_paired_path:
+            try:
+                paired_doc = load_map(self.maps.current_paired_path)
+            except Exception as exc:
+                paired_error = str(exc)
+                self.maps.current_paired_path = None
+        self.maps.canvas.paired_collision_path = self.maps.current_paired_path
+        self.maps.canvas.load_document(doc, visuals, overlay, paired_doc)
         facts["configured_npc_count"] = len(overlay.get("npcs", []))
         facts["configured_monster_groups"] = [
             {key: group.get(key) for key in ("mtype", "count", "name", "definition_found",
@@ -1047,6 +1097,9 @@ class MainWindow(QMainWindow):
             for group in overlay.get("monsters", [])
         ]
         facts["server_overlay_evidence"] = overlay.get("evidence", [])
+        facts["paired_server_collision_source"] = str(self.maps.current_paired_path) if paired_doc else None
+        if paired_error:
+            facts["paired_server_collision_error"] = paired_error
         if visuals:
             facts["render_mode"] = "active catalog-linked client sprites"
             install_root = self.resource_roots.get("client-install")
@@ -1114,9 +1167,15 @@ class MainWindow(QMainWindow):
             info.append("Raw decoded properties:\n" + json.dumps(data, ensure_ascii=False, indent=2))
             self.inspector.setPlainText("\n".join(info))
         elif data.get("kind") == "tile":
+            paired = getattr(self.maps.canvas, "paired_collision_doc", None)
+            paired_cell = next((cell for cell in paired.get("cells", [])
+                                if int(cell["x"]) == int(data.get("x", -1))
+                                and int(cell["y"]) == int(data.get("y", -1))), None) if paired else None
+            server_flags = f"0x{int(paired_cell['flags']):02X}" if paired_cell else "No paired server SMP source"
             self.inspector.setPlainText(
                 f"Map tile ({data.get('x')}, {data.get('y')})\nTerrain sprite ID: {data.get('sprite_id')}\n"
-                f"Collision properties: 0x{int(data.get('properties', 0)):02X}\nLight: {data.get('light')}\n\n"
+                f"Client collision properties: 0x{int(data.get('properties', 0)):02X}\n"
+                f"Server collision flags: {server_flags}\nLight: {data.get('light')}\n\n"
                 "Collision footprint is stored on the tile and is independent of nearby object artwork.\n\n"
                 + json.dumps(data, ensure_ascii=False, indent=2))
         else:
@@ -1136,8 +1195,14 @@ class MainWindow(QMainWindow):
         try:
             source_file = path.name[:-5] if path.name.casefold().endswith(".json") else path.name + ".map"
             save_map_document_source(canvas.map_doc, path, source_file)
+            paired_path = getattr(self.maps, "current_paired_path", None)
+            if paired_path and canvas.paired_collision_doc is not None:
+                save_map_document_source(canvas.paired_collision_doc, paired_path, paired_path.name[:-5])
             self.undo_stack.setClean()
-            self.build_output.setPlainText(f"Saved editable source: {path}\nOriginal binary game resources were not changed.")
+            saved = f"Saved editable source: {path}"
+            if paired_path and canvas.paired_collision_doc is not None:
+                saved += f"\nSaved paired collision source: {paired_path}"
+            self.build_output.setPlainText(saved + "\nOriginal binary game resources were not changed.")
         except Exception as exc:
             QMessageBox.critical(self, "Save failed", str(exc))
 
@@ -1156,6 +1221,10 @@ class MainWindow(QMainWindow):
         try:
             save_map_document_source(canvas.map_doc, path, path.name[:-5])
             self.current_map_path = path
+            self.maps.current_paired_path = None
+            canvas.paired_collision_doc = None
+            canvas.paired_collision_path = None
+            self.maps.current_source_root = path.parent
             self.undo_stack.setClean()
             self.build_output.setPlainText(f"Saved editable source: {path}\nOriginal binary game resources were not changed.")
         except Exception as exc:
@@ -1174,7 +1243,7 @@ class MainWindow(QMainWindow):
         if source is None or source.suffix.casefold() != ".json":
             QMessageBox.information(self, "Readable source required", "Use Save As to create a project .map.json source first.")
             return
-        from content_tools.maps import compile_map_sources
+        from core import compile_map_project_to_staging
         output = QFileDialog.getExistingDirectory(self, "Choose empty staging output folder", str(source.parent.parent / "build" / "studio-staging"))
         if not output:
             return
@@ -1182,9 +1251,18 @@ class MainWindow(QMainWindow):
             output_path = Path(output)
             if output_path.exists() and any(output_path.iterdir()):
                 raise ValueError("Choose an empty staging folder so existing files cannot be overwritten.")
-            files = compile_map_sources(source.parent, output_path)
-            self.build_output.setPlainText("Compiled to isolated staging output with content_tools.maps:\n" +
-                                           "\n".join(files) + f"\n\nStaging directory: {output}\nNo server or client installation was modified.")
+            source_root = self.maps.current_source_root or source.parent
+            report = compile_map_project_to_staging(source_root, output_path)
+            lines = ["Compiled files:", *report["files"]]
+            if report["collision_checks"]:
+                lines += ["", "Client/server collision validation:"]
+                lines.extend(f"{check['map']} ↔ {check['server_collision']}: PASS ({check['cells']} cells)"
+                             for check in report["collision_checks"])
+            if report["client_only_maps"]:
+                lines += ["", "Client maps without a paired server SMP:"]
+                lines.extend(report["client_only_maps"])
+            self.build_output.setPlainText("Compiled to isolated staging output with shared map codecs:\n" +
+                                           "\n".join(lines) + f"\n\nStaging directory: {output}\nNo server or client installation was modified.")
             self.output.setCurrentWidget(self.build_output)
         except Exception as exc:
             QMessageBox.critical(self, "Compile failed", str(exc))

@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 import tempfile
 from pathlib import Path
+from core import compile_map_project_to_staging
 
 from core import (discover_projects, match_map_catalog_entity,
                   resolve_catalog_asset_path, resolve_catalog_resource_path, resolve_map_visual_resources,
@@ -81,6 +82,16 @@ class StudioCoreTests(unittest.TestCase):
         self.assertEqual([{"mtype": 13361, "count": 10, "name": "Mang", "definition_found": True,
                            "position_status": "zone-configured; live spawn positions are not static MAP data"}],
                          overlay["monsters"])
+
+    def test_staging_compile_checks_client_server_collision_pair(self):
+        source_root = ROOT / "content/projects/project-mang/maps/source"
+        with tempfile.TemporaryDirectory() as temp:
+            report = compile_map_project_to_staging(source_root, Path(temp))
+            self.assertIn("client/MangHollow.map", report["files"])
+            self.assertIn("server/manghollow.smp", report["files"])
+            self.assertEqual([{"map": "MangHollow.map", "server_collision": "manghollow.smp",
+                               "status": "passed", "cells": 4096}], report["collision_checks"])
+            self.assertEqual([], report["client_only_maps"])
 
 
 if __name__ == "__main__":

@@ -7,7 +7,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from content_tools.maps import load_map_resource
+from content_tools.maps import (compile_map_sources, load_map_resource,
+                                verify_client_server_collision_pair)
 from content_tools.resources import load_resource_catalog, load_authored_sql_records
 from content_tools.sql_content import parse_literal_insert_rows
 from content_tools.client_dependencies import resolve_creature_visual_dependencies
@@ -109,6 +110,24 @@ def categorized_entities(catalog: dict[str, Any], kind: str) -> list[tuple[str, 
 
 def load_map(path: Path) -> dict[str, Any]:
     return load_map_resource(Path(path))
+
+
+def compile_map_project_to_staging(source_root: Path, output_root: Path) -> dict[str, Any]:
+    """Compile readable client/server maps and validate matching collision grids."""
+    source_root, output_root = Path(source_root), Path(output_root)
+    files = compile_map_sources(source_root, output_root)
+    client_root, server_root = output_root / "client", output_root / "server"
+    client_maps = {path.stem.casefold(): path for path in client_root.rglob("*.map")} if client_root.is_dir() else {}
+    server_maps = {path.stem.casefold(): path for path in server_root.rglob("*.smp")} if server_root.is_dir() else {}
+    checks = []
+    for stem in sorted(client_maps.keys() & server_maps.keys()):
+        result = verify_client_server_collision_pair(client_maps[stem].read_bytes(),
+                                                     server_maps[stem].read_bytes())
+        checks.append({"map": client_maps[stem].name, "server_collision": server_maps[stem].name,
+                       "status": "passed", "cells": result.get("matching_cells")})
+    unmatched = sorted(set(client_maps) - set(server_maps))
+    return {"files": files, "collision_checks": checks,
+            "client_only_maps": [client_maps[key].name for key in unmatched]}
 
 
 def match_map_catalog_entity(catalog: dict[str, Any], zone_id: int, filename: str) -> str | None:

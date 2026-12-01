@@ -91,6 +91,30 @@ class MapEditorCoordinateTests(unittest.TestCase):
         canvas.undo_stack.undo()
         self.assertEqual(0, canvas.map_doc["tiles"][1]["properties"])
 
+    def test_collision_paint_updates_paired_server_grid_and_undoes_as_one_edit(self):
+        doc = {"format": "darkeden-client-map", "version": 1, "header": {"zone_id": 1},
+               "tile_file_position": 0, "object_file_position": 0, "width": 2, "height": 2,
+               "tiles": [{"x": x, "y": y, "sprite_id": 10, "properties": 0, "light": 0}
+                         for y in range(2) for x in range(2)], "objects": [], "trailing_bytes": b""}
+        paired = {"format": "darkeden-server-smp", "version": 1, "header": {"zone_id": 1},
+                  "width": 2, "height": 2,
+                  "cells": [{"x": x, "y": y, "flags": 0} for y in range(2) for x in range(2)],
+                  "trailing_bytes": b""}
+        canvas = MapCanvas(); canvas.undo_stack = QUndoStack(); canvas.load_document(doc, paired_collision_doc=paired)
+        before, paired_before = copy.deepcopy(canvas.map_doc), copy.deepcopy(canvas.paired_collision_doc)
+        canvas.mode = "collision"; canvas.collision_brush = 4
+        canvas._paint_tile(1, 0)
+        after, paired_after = copy.deepcopy(canvas.map_doc), copy.deepcopy(canvas.paired_collision_doc)
+        canvas.map_doc, canvas.paired_collision_doc = before, paired_before
+        canvas._push_change(before, after, "Paint paired collision", paired_before, paired_after)
+        self.assertEqual(4, canvas.map_doc["tiles"][1]["properties"])
+        self.assertEqual(4, canvas.paired_collision_doc["cells"][1]["flags"])
+        canvas.undo_stack.undo()
+        self.assertEqual(0, canvas.map_doc["tiles"][1]["properties"])
+        self.assertEqual(0, canvas.paired_collision_doc["cells"][1]["flags"])
+        canvas.undo_stack.redo()
+        self.assertEqual(4, canvas.paired_collision_doc["cells"][1]["flags"])
+
     def test_drag_uses_scene_tile_delta_and_moves_the_anchor_and_footprint(self):
         doc = {"format": "darkeden-client-map", "version": 1, "header": {"zone_id": 1},
                "tile_file_position": 0, "object_file_position": 0, "width": 4, "height": 4,
