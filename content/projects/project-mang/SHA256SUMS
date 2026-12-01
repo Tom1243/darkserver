@@ -1,4 +1,5 @@
 bb5e4c31e8f94df8b42a83aef37e6ccbd60d7f43d3c89c9ac71efef48db25e4a  content/projects/project-mang/client/output/Data/Info/Creature.inf
+e04d71d19becab189c1ec77415bb3ed72c72fe5eff769c0a274f0c8b7ec3859e  content/projects/project-mang/client/output/Data/Info/NPC.inf
 d47309076abeb0843bd5bc81f8c8924ca7314a8f9d4d8c6469ac0e0982ba7d47  content/projects/project-mang/client/output/Data/Info/QuestInfo.inf
 6d6c8d1b37e9a1f9d3824d337ebb9bea207dec1583f611b2dd5c67930fd825a9  content/projects/project-mang/client/output/Data/Info/Zone.inf
 8bc35d35f64dbed9723895e4d346c6d206307891f52f5678c11e191cda16af76  content/projects/project-mang/client/output/Data/Map/MangHollow.map
@@ -8,7 +9,7 @@ d47309076abeb0843bd5bc81f8c8924ca7314a8f9d4d8c6469ac0e0982ba7d47  content/projec
 74e531c71c3a8fdd2295628ec11e0f10d6603dbe37e22fdaef9f8ddb2c3be26e  content/projects/project-mang/server/output/data/Mang.vampire.bin
 95c2601afe10855338ef756ef84ee8530e31692ad398d44b766cb3eceeb097a9  content/projects/project-mang/server/output/data/manghollow.smp
 cc0e24d4e9da7637430805156d6eea00275a8637d8d325a6ede8aabc5b66c099  content/projects/project-mang/server/output/data/manghollow.ssi
-0e20b0a2a98bad606b9e616600194204ed330206597c9576ad19c40099e05a54  content/projects/project-mang/server/output/sql/NPC.sql
-1f10dae70a828a3c60b5a7445d6f1dc5713b244e6b911b045be74de20df4380b  content/projects/project-mang/server/output/sql/Triggers.sql
+2f1c8a3f13f0d9d2a447db3aeadf070db6b56ccada1e0a6ebb0ee9d6ead96053  content/projects/project-mang/server/output/sql/NPC.sql
+ab6b05ceb52050b14a5dfa4b6b3486599cc9fdca31b4052021d58659dbd16861  content/projects/project-mang/server/output/sql/Triggers.sql
 fe2f22cf531a3ad3888e6d3d7d41792ca184e577bcd23c0299851c6584751333  content/projects/project-mang/server/output/sql/project-mang-rollback.sql
-46aa146c191b7822eb6a8a857a0c50f3d7160caa27d67fc38665013fd03e3a67  content/projects/project-mang/server/output/sql/project-mang-upserts.sql
+8a59e5458a76d2617f82bcb07dad1b99ce0a264ffbe05d129ec3f2de9cf38023  content/projects/project-mang/server/output/sql/project-mang-upserts.sql

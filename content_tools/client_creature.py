@@ -57,6 +57,18 @@ def creature_entry(data: bytes, creature_id: int) -> dict[str, object]:
             return {'id':index,'name':name,'sprite_types':sprites,'tribe':tribe}
     raise ContentError(f'creature id {creature_id} is unavailable')
 
+def creature_record(data: bytes, creature_id: int) -> bytes:
+    """Return the exact serialized row for auditing template associations."""
+    if len(data)<4: raise ContentError('Creature.inf is too short')
+    count=_u32(data,0)
+    if creature_id < 0 or creature_id >= count: raise ContentError(f'creature id {creature_id} outside table size {count}')
+    off=4
+    for index in range(count):
+        start=off; off=_row_end(data,off)
+        if index==creature_id:
+            return data[start:off]
+    raise ContentError(f'creature id {creature_id} is unavailable')
+
 def replace_reserved_creature(source: bytes, creature_id: int, name: str,
                               template_index: int, sprite_type: int,
                               expected_placeholder_name: bytes=b'.',

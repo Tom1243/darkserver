@@ -61,6 +61,29 @@ Quest behavior and quest presentation are split across the two repositories:
   separately from client-local ID-based dialogue. Matching their text to the
   absent client NPC script pack remains unresolved.
 
+Dialogue line layout is a client behavior, not part of the server packet
+format. Dynamic `Ask` sends a length-prefixed subject string and the client
+passes it to the same dialogue widget used by static `Ask`. The installed
+Project Mang client ignored LF in this dynamic path. Its live test did show a
+visible wrap after padding a 63-byte prefix with 74 ASCII spaces, reaching
+byte offset 137. In the complete records readable from the supplied static
+`NPCScript.inf`, 573 repeated-space runs in 119 long dialogue fields all end
+at multiples of 137 bytes. This is evidence of a 137-byte row convention in
+that resource. Spaces are still
+ordinary bytes, not a hard-break token. Visible placement is produced by the
+client text layout, so pixel font metrics, panel width, client build, and
+encoded glyph widths may affect the result. The 137-byte compiler format is
+deterministic, but only an in-client render confirms the visual output.
+
+`content_tools.dialogue_text.compile_legacy_dialogue` accepts LF paragraphs,
+wraps on CP949 byte boundaries at 137 bytes, and pads each intermediate row
+to the next 137-byte boundary. It passes the compiled Latin-1 byte
+representation to the SQL compiler because legacy `Script` columns store
+CP949 bytes under the database's `latin1` charset. New dialogue can remain
+readable multiline Unicode in JSON; SQL output carries the legacy padded
+form. Existing single-line values retain their bytes unchanged. Validate the
+resulting rendering against the exact target client.
+
 Lua sources and compiled `.luc` counterparts continue to be cataloged. The
 dependency scanner also recognizes literal Lua `require`, `dofile`, and
 `loadfile` references, separating exact matches from inferred basename matches.

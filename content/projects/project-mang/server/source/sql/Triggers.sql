@@ -3,7 +3,7 @@
 INSERT INTO Triggers (TriggerID, TriggerType, NPC, QuestID, Conditions, Actions)
 VALUES (16001, 'NPC', 'MangKeeper', 0,
 CONCAT('ConditionType : AtFirst', CHAR(10)),
-CONCAT('ActionType : SetPosition', CHAR(10), 'ZoneID : 8002', CHAR(10), 'X : 34', CHAR(10), 'Y : 30', CHAR(10), 'Dir : 0', CHAR(10), 'ActionType : InitSimpleQuest', CHAR(10)))
+CONCAT('ActionType : SetPosition', CHAR(10), 'ZoneID : 8002', CHAR(10), 'X : 34', CHAR(10), 'Y : 30', CHAR(10), 'Dir : 1', CHAR(10), 'ActionType : InitSimpleQuest', CHAR(10)))
 ON DUPLICATE KEY UPDATE TriggerType=VALUES(TriggerType), NPC=VALUES(NPC), QuestID=VALUES(QuestID), Conditions=VALUES(Conditions), Actions=VALUES(Actions);
 INSERT INTO Triggers (TriggerID, TriggerType, NPC, QuestID, Conditions, Actions)
 VALUES (16002, 'NPC', 'MangKeeper', 0,

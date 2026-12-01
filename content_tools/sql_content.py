@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .catalog import TREASURE_ITEM_TABLES
+from .dialogue_text import compile_legacy_dialogue
 
 
 class SqlContentError(ValueError):
@@ -432,7 +433,11 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
                    if baseline_by_key.get(tuple(row[name] for name in upsert_key)) != row]
         # Only new or changed rows become DML. Untouched seed rows remain untouched.
         for row in changed:
-            values = ", ".join(_sql_value(row[name]) for name in columns)
+            values = ", ".join(
+                _sql_value(compile_legacy_dialogue(row[name])
+                           if table == "Script" and name in {"Subject", "Content"}
+                           and isinstance(row[name], str) else row[name])
+                for name in columns)
             compiled.append(f"INSERT INTO `{table}` ({', '.join(f'`{name}`' for name in columns)}) VALUES ({values})\n"
                             f"ON DUPLICATE KEY UPDATE " + ", ".join(f"`{name}`=VALUES(`{name}`)" for name in columns if name not in upsert_key) + ";")
             row_total += 1
@@ -494,6 +499,13 @@ def verify_seed_roundtrip(sql_path: Path, source: Path, registry_path: Path) -> 
             original = [dict(zip(names, row)) for row in parse_seed_rows(raw, table)]
             by_key = {tuple(row[name] for name in doc["upsert_key"]): row for row in original}
             expected = [row for row in doc["rows"] if by_key.get(tuple(row[name] for name in doc["upsert_key"])) != row]
+            if table == "Script":
+                expected = [
+                    {name: compile_legacy_dialogue(value)
+                     if name in {"Subject", "Content"} and isinstance(value, str)
+                     else value for name, value in row.items()}
+                    for row in expected
+                ]
             if actual != expected:
                 raise SqlContentError(f"{table}: generated incremental SQL differs semantically from source changes")
             compiled_rows += len(actual)

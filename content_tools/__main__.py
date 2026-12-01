@@ -22,6 +22,8 @@ from .client_zone import (ClientZoneFormatError, compile_client_zone_source,
                           export_client_zone_source)
 from .resources import load_resource_catalog, validate_resource_catalog, write_resource_catalog
 from .treasure import ContentError, compile_directory, decode_binary, load_catalog, load_json, source_digest
+from .client_dependencies import (ContentError as ClientDependencyError,
+                                  validate_creature_facing_direction)
 from .sql_content import (DEFAULT_SCHEMA as DEFAULT_SQL_SCHEMA, DEFAULT_SOURCE as DEFAULT_SQL_SOURCE,
                           DEFAULT_SEED as DEFAULT_SQL_SEED, SqlContentError, compile_sources,
                           export_seed, validate_sources, verify_database_seed,
@@ -381,6 +383,23 @@ def verify_visual_resources_cmd(args: argparse.Namespace) -> int:
     return 0
 
 
+def client_npc_facing_check_cmd(args: argparse.Namespace) -> int:
+    try:
+        result = validate_creature_facing_direction(
+            Path(args.creature_info).read_bytes(),
+            Path(args.creature_sprites).read_bytes(),
+            Path(args.frame_pack).read_bytes(),
+            args.creature_id, args.direction, args.action)
+    except (OSError, ClientDependencyError) as exc:
+        raise ContentError(f"NPC facing-direction validation failed: {exc}") from exc
+    frame_summary = ", ".join(
+        f"frame {item['frame_id']} ({item['frame_count']} frames)"
+        for item in result["direction_frames"])
+    print(f"NPC {args.creature_id} can render action {args.action}, direction "
+          f"{args.direction}: {frame_summary}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python3 -m content_tools", description="Dark Eden build-time content tools")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -490,6 +509,15 @@ def main() -> int:
     p.add_argument("--progress-interval", type=float, default=5, help="minimum seconds between progress updates")
     p.add_argument("--report", help="write the complete verification report as JSON")
     p.set_defaults(run=verify_visual_resources_cmd)
+    p = sub.add_parser("client-npc-facing-check",
+                       help="verify a creature/NPC has frame-pack data for its action and facing direction")
+    p.add_argument("--creature-info", required=True, help="generated or installed Creature.inf")
+    p.add_argument("--creature-sprites", required=True, help="installed CreatureSprite.inf")
+    p.add_argument("--frame-pack", required=True, help="active Creature.cfpk")
+    p.add_argument("--creature-id", type=int, required=True, help="NPCID/Creature.inf row")
+    p.add_argument("--direction", type=int, required=True, help="wire direction, 0 through 7")
+    p.add_argument("--action", type=int, default=0, help="frame-pack action (0 is ACTION_STAND)")
+    p.set_defaults(run=client_npc_facing_check_cmd)
     args = parser.parse_args()
     try:
         return args.run(args)
