@@ -40,6 +40,12 @@ Packed sprite and animation formats are documented in
 Installed client identity, runtime path, and cross-resource requirements are
 documented in [`CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md`](CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md).
 
+File entities carry root-qualified identities and root-relative `source`
+paths: `file:server:<path>`, `file:client-source:<path>`, and
+`file:client-install:<path>`. Catalog paths never depend on a developer's
+workspace extraction location. Tools resolve a file by mapping the identity's
+logical root to a user-configured directory.
+
 ## Current coverage
 
 The generator reuses the SQL row parser and item/option ID map from
@@ -63,7 +69,18 @@ same entity/dependency graph.
 For an installed client, the graph resolves exact `FileDef.inf` paths, decodes
 `Zone.inf` through the shared codec, follows its explicit map/minimap paths,
 and joins NPC/creature identity records through `CreatureSprite.inf` to the
-configured frame pack. The codec remains the source of decoded properties;
+configured frame pack. MAP tile IDs link to the active Tile pack/index. MAP
+object type selects regular ImageObject sprites, shadow sprites, regular
+animation frames, or shadow animation frames. The catalog follows active
+`FileDef.inf` paths to the corresponding pack/index and checks referenced
+sprite/frame ranges through shared codecs and client renderer dispatch. Type 7
+interaction objects use the regular animation frame path through their
+`MAnimationObject` base; the declared InteractionObject frame pack is not
+treated as active because the client source does not load it in that path.
+These links are built only when an installed client root supplies the active
+`FileDef.inf` and MAP inputs. Direct RGB565 tile and image-object packs need no
+separate palette pack; indexed visual families still require explicit
+palette/color-set evidence. The codec remains the source of decoded properties;
 catalog record nodes store identity and source only. See the client dependency
 foundation for the evidence and conditional-validation boundaries.
 

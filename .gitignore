@@ -30,3 +30,8 @@ standalone/build-logs/
 *.so
 *.dylib
 *.exe
+
+# Dark Eden Studio local packaging
+.venv-studio/
+/dist/
+dark_studio/workspace/

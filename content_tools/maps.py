@@ -91,6 +91,48 @@ def export_map_source(binary_path: Path, json_path: Path) -> None:
     json_path.write_text(json.dumps(source, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def load_map_source(json_path: Path) -> dict[str, Any]:
+    """Load editable MAP/SMP/SSI JSON through the authoritative binary codec.
+
+    Editors should use this instead of interpreting the human-readable JSON
+    independently.  Encoding and decoding here validates the same field
+    constraints used by the compiler while returning the normal decoded map
+    document consumed by viewers and validators.
+    """
+    path = Path(json_path)
+    try:
+        source = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise MapFormatError(f"cannot read map source {path}: {exc}") from exc
+    if not isinstance(source, dict):
+        raise MapFormatError(f"map JSON source must be an object: {path}")
+    source_file, doc = _map_document_from_json(source)
+    suffix = Path(source_file).suffix.lower()
+    try:
+        if suffix == ".map":
+            return decode_client_map(encode_client_map(doc))
+        if suffix == ".smp":
+            return decode_smp(encode_smp(doc))
+        if suffix == ".ssi":
+            return decode_ssi(encode_ssi(doc))
+    except (struct.error, KeyError, TypeError) as exc:
+        raise MapFormatError(f"invalid {suffix} source {path}: {exc}") from exc
+    raise MapFormatError(f"unsupported map source extension: {suffix}")
+
+
+def load_map_resource(path: Path) -> dict[str, Any]:
+    """Load a client MAP binary or exported MAP/SMP/SSI JSON resource."""
+    path = Path(path)
+    if path.suffix.casefold() == ".json":
+        return load_map_source(path)
+    if path.suffix.casefold() == ".map":
+        try:
+            return decode_client_map(path.read_bytes())
+        except OSError as exc:
+            raise MapFormatError(f"cannot read client MAP resource {path}: {exc}") from exc
+    raise MapFormatError(f"unsupported Studio map resource: {path.suffix}")
+
+
 def compile_map_sources(source_dir: Path, output_dir: Path) -> list[str]:
     """Compile all exported map JSON sources to a separate staging directory."""
     source_dir, output_dir = Path(source_dir).resolve(), Path(output_dir).resolve()

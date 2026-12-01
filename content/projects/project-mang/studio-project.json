@@ -1,0 +1,33 @@
+{
+  "format": "darkeden-content-project",
+  "version": 1,
+  "project_id": "project-mang",
+  "name": "Project Mang",
+  "project_version": "1.0.0",
+  "description": "Mang Hollow zone, Mang creature, MangKeeper NPC, and quest content.",
+  "dependencies": [
+    {"project_id": "base-game", "version": "catalog-current", "reason": "Uses existing Dark Eden client/server resource identities and codecs."}
+  ],
+  "resources": {
+    "client_map": {"source": "maps/source/client"},
+    "server_maps": {"source": "maps/source/server"},
+    "client_zone_registration": {"source": "client/source/Zone.inf.json"},
+    "server_sql": {"source": "../../src/sql"},
+    "treasure": {"source": "server/source/treasure"}
+  },
+  "artifacts": [
+    {"kind": "client", "source": "client/source", "output": "client/output", "build_info": "SHA256SUMS"},
+    {"kind": "server", "source": "server/source", "output": "server/output", "build_info": "SHA256SUMS"}
+  ],
+  "identity_claims": [
+    {"namespace": "zone", "id": "8002"},
+    {"namespace": "monster_type", "id": "13361"},
+    {"namespace": "server_sprite_type", "id": "249"},
+    {"namespace": "npc_id", "id": "8002"},
+    {"namespace": "quest_id", "id": "109"},
+    {"namespace": "quest_id", "id": "110"},
+    {"namespace": "quest_id", "id": "111"}
+  ],
+  "overrides": [],
+  "provenance": {"source_commit": "73dfa1063c8e2c07d09016c586e80cc04898b70d", "generated_outputs_are_committed": true}
+}

@@ -6,6 +6,9 @@ from pathlib import Path
 
 from content_tools.client_dependencies import add_installed_client_dependencies
 from content_tools.client_zone import encode_client_zone_table
+from content_tools.maps import decode_client_map, inspect_map_bytes
+from content_tools.visual import (decode_animation_object_frame_pack, encode_animation_object_frame_pack,
+                                  encode_offset_index, inspect_visual_bytes)
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "content" / "projects" / "project-mang"
@@ -40,11 +43,36 @@ class InstalledClientDependencyTests(unittest.TestCase):
                 "FILE_INFO_CREATURE : Data\\\\Info\\\\Creature.inf\n"
                 "FILE_INFO_CREATURESPRITE : Data\\\\Info\\\\CreatureSprite.inf\n"
                 "FILE_INFO_NPC : Data\\\\Info\\\\NPC.inf\n"
+                "FILE_SPRITE_TILE : Data\\\\Image\\\\Tile.spk\n"
+                "FILE_SPRITEINDEX_TILE : Data\\\\Image\\\\Tile.spki\n"
+                "FILE_SPRITE_IMAGEOBJECT : Data\\\\Image\\\\ImageObject.spk\n"
+                "FILE_SPRITEINDEX_IMAGEOBJECT : Data\\\\Image\\\\ImageObject.spki\n"
+                "FILE_AFRAME_ANIMATIONOBJECT : Data\\\\Image\\\\AnimationObject.afpk\n"
+                "FILE_AFRAMEINDEX_ANIMATIONOBJECT : Data\\\\Image\\\\AnimationObject.afpki\n"
                 "FILE_CFRAME_CREATURE : Data\\\\Image\\\\Creature.cfpk\n"
                 "FILE_SPRITE_NPCFACE : Data\\\\UI\\\\Spk\\\\NPCFace.spk\n",
                 encoding="latin1")
-            (maps / "MangHollow.map").write_bytes(b"map fixture")
+            map_source = PROJECT / "client" / "output" / "Data" / "Map" / "MangHollow.map"
+            map_raw = map_source.read_bytes()
+            (maps / "MangHollow.map").write_bytes(map_raw)
             (maps / "MangHollow.mip").write_bytes(b"minimap fixture")
+            map_doc = decode_client_map(map_raw)
+            max_frame_id = max(int(obj["extra"]["frame_id"]) for obj in map_doc["objects"]
+                               if int(obj["type"]) in (5, 7))
+            animation_doc = {"format": "darkeden-afpk", "version": 1,
+                             "animation_sets": [{"id": number, "frames": [
+                                 {"id": 0, "sprite_id": 0, "x_offset": 0, "y_offset": 0}]}
+                                 for number in range(max_frame_id + 1)],
+                             "trailing_bytes": b""}
+            animation_raw = encode_animation_object_frame_pack(animation_doc)
+            decoded_animation = decode_animation_object_frame_pack(animation_raw)
+            animation_index = encode_offset_index({"format": "darkeden-afpki", "version": 1,
+                                                   "offsets": decoded_animation["record_offsets"],
+                                                   "trailing_bytes": b""})
+            image_dir = root / "Data" / "Image"
+            image_dir.mkdir(parents=True)
+            (image_dir / "AnimationObject.afpk").write_bytes(animation_raw)
+            (image_dir / "AnimationObject.afpki").write_bytes(animation_index)
 
             entities = {}
             for relative in ("Data/Info/FileDef.inf", "Data/Info/Zone.inf",
@@ -53,6 +81,23 @@ class InstalledClientDependencyTests(unittest.TestCase):
                              "Data/Map/MangHollow.mip"):
                 entities[f"file:client-install:{relative}"] = {
                     "kind": "client_asset", "source": relative}
+            map_id = "file:client-install:Data/Map/MangHollow.map"
+            entities[map_id]["map_model"] = inspect_map_bytes(map_raw, ".map")
+            tile_count = max((int(t["sprite_id"]) for t in map_doc["tiles"] if int(t["sprite_id"]) != 0xFFFF), default=0) + 1
+            object_count = max((int(o["sprite_id"]) for o in map_doc["objects"]
+                                if int(o["type"]) not in (1, 9) and int(o["sprite_id"]) != 0xFFFF), default=0) + 1
+            for relative, count, kind in (("Data/Image/Tile.spk", tile_count, "pack"),
+                                          ("Data/Image/Tile.spki", tile_count, "index"),
+                                          ("Data/Image/ImageObject.spk", object_count, "pack"),
+                                          ("Data/Image/ImageObject.spki", object_count, "index")):
+                entities[f"file:client-install:{relative}"] = {"kind": "client_asset", "source": relative,
+                    "visual_model": ({"decode_status": "verified", "sprite_count": count} if kind == "pack"
+                                     else {"decode_status": "verified", "offset_count": count})}
+            for relative, raw, suffix in (("Data/Image/AnimationObject.afpk", animation_raw, ".afpk"),
+                                          ("Data/Image/AnimationObject.afpki", animation_index, ".afpki")):
+                entities[f"file:client-install:{relative}"] = {
+                    "kind": "client_asset", "source": relative,
+                    "visual_model": inspect_visual_bytes(raw, suffix)}
             frame_relative = "Data/Image/Creature.cfpk"
             frame_id = f"file:client-install:{frame_relative}"
             entities[frame_id] = {"kind": "client_asset", "source": frame_relative,
@@ -84,6 +129,26 @@ class InstalledClientDependencyTests(unittest.TestCase):
             self.assertIn(("client-zone-record:Data/Info/Zone.inf:8002",
                            "file:client-install:Data/Map/MangHollow.map",
                            "selects_client_zone_map"), relations)
+            self.assertIn(("file:client-install:Data/Map/MangHollow.map",
+                           "file:client-install:Data/Image/Tile.spk",
+                           "renders_map_tiles_with_active_pack"), relations)
+            self.assertIn(("file:client-install:Data/Map/MangHollow.map",
+                           "file:client-install:Data/Image/Tile.spki",
+                           "indexes_map_tile_sprite_ids"), relations)
+            self.assertIn(("file:client-install:Data/Map/MangHollow.map",
+                           "file:client-install:Data/Image/ImageObject.spk",
+                           "renders_map_objects_with_active_pack"), relations)
+            self.assertIn(("file:client-install:Data/Map/MangHollow.map",
+                           "file:client-install:Data/Image/ImageObject.spki",
+                           "indexes_map_object_sprite_ids"), relations)
+            self.assertIn(("file:client-install:Data/Map/MangHollow.map",
+                           "file:client-install:Data/Image/AnimationObject.afpk",
+                           "uses_active_map_animation_frames"), relations)
+            self.assertIn(("file:client-install:Data/Map/MangHollow.map",
+                           "file:client-install:Data/Image/AnimationObject.afpki",
+                           "indexes_active_map_animation_frames"), relations)
+            animation_records = [edge for edge in edges if edge["relation"] == "uses_map_animation_set"]
+            self.assertTrue(animation_records)
             self.assertEqual(13362, counts["client_creature_records"])
             self.assertEqual(110, counts["client_npc_records"])
 

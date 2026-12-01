@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "darkeden-content-project.schema.json",
+  "title": "Dark Eden Studio project manifest",
+  "type": "object",
+  "required": ["format", "version", "project_id", "name", "project_version", "dependencies", "resources", "artifacts", "overrides"],
+  "properties": {
+    "format": {"const": "darkeden-content-project"},
+    "version": {"const": 1},
+    "project_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "name": {"type": "string", "minLength": 1},
+    "project_version": {"type": "string"},
+    "dependencies": {"type": "array", "items": {"type": "object", "required": ["project_id"]}},
+    "resources": {"type": "object", "additionalProperties": {"type": "object", "required": ["source"]}},
+    "artifacts": {"type": "array", "items": {"type": "object", "required": ["kind", "source", "output"]}},
+    "identity_claims": {"type": "array", "items": {"type": "object", "required": ["namespace", "id"]}},
+    "overrides": {"type": "array", "items": {"type": "object", "required": ["namespace", "id"]}}
+  },
+  "additionalProperties": true
+}

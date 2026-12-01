@@ -11,27 +11,77 @@ from content_tools.visual import (
     _finite_cgroup_limit,
     _parse_mem_available,
     decode_creature_frame_pack,
+    decode_animation_object_frame_pack,
     decode_effect_frame_pack,
     decode_offset_index,
     decode_palette_sprite_pack,
     decode_indexed_sprite_pack,
     decode_palette_pack,
     decode_sprite_pack,
+    decode_sprite_record,
     decode_visual_bytes,
+    rasterize_rgb565_sprite,
     encode_creature_frame_pack,
+    encode_animation_object_frame_pack,
     encode_effect_frame_pack,
     encode_offset_index,
     encode_palette_sprite_pack,
     encode_palette_pack,
     encode_sprite_pack,
+    encode_offset_index,
     encode_visual_document,
     inspect_visual_bytes,
     verify_visual_tree,
+    verify_visual_file,
 )
 from content_tools.resources import _add_visual_dependencies
 
 
 class VisualCodecTests(unittest.TestCase):
+    def test_animation_object_frame_pack_round_trips_and_verifies_sidecar(self) -> None:
+        document = {"format": "darkeden-afpk", "version": 1,
+                    "animation_sets": [
+                        {"id": 0, "frames": [{"id": 0, "sprite_id": 17, "x_offset": -2, "y_offset": 3},
+                                               {"id": 1, "sprite_id": 18, "x_offset": 0, "y_offset": -4}]},
+                        {"id": 1, "frames": [{"id": 0, "sprite_id": 19, "x_offset": 5, "y_offset": 6}]},
+                    ], "trailing_bytes": b"tail"}
+        raw = encode_animation_object_frame_pack(document)
+        decoded = decode_animation_object_frame_pack(raw)
+        self.assertEqual(raw, encode_animation_object_frame_pack(decoded))
+        self.assertEqual([2, 16], decoded["record_offsets"])
+        index = encode_offset_index({"format": "darkeden-afpki", "version": 1,
+                                     "offsets": decoded["record_offsets"], "trailing_bytes": b""})
+        with tempfile.TemporaryDirectory() as temp:
+            pack_path = Path(temp) / "AnimationObject.afpk"
+            index_path = Path(temp) / "AnimationObject.afpki"
+            pack_path.write_bytes(raw)
+            index_path.write_bytes(index)
+            self.assertEqual("verified", verify_visual_file(pack_path)["index_status"])
+            self.assertEqual("paired", verify_visual_file(index_path)["pair_status"])
+
+    def test_rgb565_sprite_raster_uses_legacy_color_key_and_pixel_order(self) -> None:
+        sprite = {"width": 3, "height": 1, "rows": [[1, 0, 3, 0xF800, 0x07E0, 0x001F]]}
+        self.assertEqual(bytes((255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255)),
+                         rasterize_rgb565_sprite(sprite))
+        transparent = {"width": 1, "height": 1, "rows": [[1, 0, 1, 0]]}
+        self.assertEqual(bytes((0, 0, 0, 0)), rasterize_rgb565_sprite(transparent))
+
+    def test_lazy_indexed_sprite_decode_matches_full_shared_codec(self) -> None:
+        doc = {"format": "darkeden-spk", "version": 1, "pixel_encoding": "rgb565",
+               "sprites": [{"id": 0, "width": 2, "height": 1, "rows": [[1, 0, 2, 0xF800, 0x07E0]]},
+                           {"id": 1, "width": 1, "height": 1, "rows": [[1, 0, 1, 0x001F]]}],
+               "trailing_bytes": b""}
+        raw = encode_sprite_pack(doc)
+        full = decode_sprite_pack(raw)
+        offsets = [int(sprite["offset"]) for sprite in full["sprites"]]
+        index = encode_offset_index({"format": "darkeden-spki", "version": 1,
+                                     "offsets": offsets, "trailing_bytes": b""})
+        with tempfile.TemporaryDirectory() as temp:
+            pack_path, index_path = Path(temp) / "Tile.spk", Path(temp) / "Tile.spki"
+            pack_path.write_bytes(raw); index_path.write_bytes(index)
+            self.assertEqual(full["sprites"][1]["rows"], decode_sprite_record(pack_path, index_path, 1)["rows"])
+            with self.assertRaises(VisualFormatError):
+                decode_sprite_record(pack_path, index_path, 2)
     def test_palette_sprite_variants_preserve_rows_and_classify_runtime_ignored_bytes(self) -> None:
         fixtures = [
             {"format": "darkeden-palspk", "version": 1, "pixel_encoding": "palette_index",

@@ -18,6 +18,8 @@ runtime does not load their JSON models or pay any catalog parsing cost.
 | `.cfpki` | Creature record offsets | Compared against decoded creature boundaries |
 | `.efpk` | Effect/direction/frame nesting, sprite slots, signed offsets and the original light/flag byte | Frame references are compared with compatible same-stem sprite packs where available |
 | `.efpki` | Effect record offsets | Compared against decoded effect boundaries |
+| `.afpk` | Map image-object animation sets, sprite IDs, and signed X/Y offsets | Frame IDs and sprite IDs can be checked against active map dependencies |
+| `.afpki` | Animation set offsets | Compared against decoded animation-set boundaries |
 
 Every recognized document retains ordered identifiers and unrecognized trailing
 bytes. Sprite and frame records are represented as raw fields; a successful
@@ -26,11 +28,14 @@ gameplay bindings have been semantically identified. The JSON model intentionall
 does not flatten sprites to PNG. A raster preview is derivative data and is not
 a reconstruction source.
 
-Palette packs (`.ppk`), resource packs (`.rpk`), and legacy palette/color sidecars
-are inventoried by the shared resource catalog but do not yet have lossless
-codecs. Existing client viewers and the supplied SPK extractor are useful for
-visual inspection; PNG export from those tools alone does not prove a pack can
-be rebuilt byte-for-byte.
+Palette packs (`.ppk`) have a shared lossless codec that preserves RGB565 palette
+words; resource packs (`.rpk`) and legacy palette/color sidecars are inventoried
+but not fully decoded. `rasterize_rgb565_sprite` creates a preview from verified
+SPK rows using the legacy viewer color-key behavior. Indexed sprite families can
+require palette/color-set metadata that is not yet universally joined to every
+frame or map; those associations remain conditional or unresolved unless an
+explicit runtime declaration is available. Raster previews are derived views,
+not proof that every palette binding is understood.
 
 ## Use
 
@@ -56,7 +61,9 @@ does not modify the installation. `resource-catalog --client-root` uses the
 same decoders to attach compact format summaries to client asset entities. Exact
 sidecar offset matches are verified dependencies; same-stem animation-to-sprite
 pack associations are marked inferred until confirmed against installed assets
-or runtime loading declarations. Filename-token role hints (such as “item” or
+or runtime loading declarations. MAP tile and drawable image-object dependencies
+are verified when the installed `FileDef.inf` selects the pack/index paths and
+the MAP codec resolves their sprite IDs. Filename-token role hints (such as “item” or
 “effect”) are also inferred rather than asserted as gameplay facts.
 
 The codecs follow the client `SpriteLib`, `framelib`, and `tools/engine/sprite`

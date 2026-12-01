@@ -23,6 +23,16 @@ python3 -m content_tools verify-resource-catalog \
 - The configured `FILE_INFO_ZONE` table is decoded with the lossless Zone.inf
   codec. Each zone record links to its explicit `filename` map and
   `info_filename` minimap when those exact paths exist.
+- A client MAP resource is decoded. Its tile IDs link to the active Tile
+  pack/index. Object type 3 links to regular ImageObject sprites; type 4 links
+  to shadow sprites. Types 5 and 7 use `AnimationObject.afpk/.afpki` and regular
+  ImageObject sprites; type 6 uses `AnimationObjectShadow.afpk/.afpki` and the
+  shadow sprite pack. The catalog checks referenced animation set and sprite
+  ranges when the active packs are available. The client source confirms type
+  dispatch in `MZone.cpp`, frame-pack loading and draw selection in
+  `MTopView.cpp`, and type 7's inheritance from `MAnimationObject`. These
+  relationships are absent when Studio uses a catalog generated without the
+  matching installed client.
 - A client Zone.inf record and server `ZoneInfo` row with the same numeric ID
   are linked as **inferred**. The codebases store separate tables; parity was
   observed in Project Mang, but matching numbers alone do not establish an
@@ -41,8 +51,9 @@ python3 -m content_tools verify-resource-catalog \
   creature body sprite. A valid frame ID does not guarantee every direction
   exists.
 
-Dependency status remains evidence-based. Exact FileDef paths, record indices,
-and decoded table fields are verified relationships. Same-number server/client
+Dependency status remains evidence-based. Exact FileDef paths, record indices, decoded table fields, and MAP-to-pack
+relationships sourced from the active client configuration and map parser are
+verified relationships. Same-number server/client
 zone IDs are inferred. Direction compatibility is a conditional validation
 because it requires the server-selected action/direction. Runtime use is
 installation-specific: the checked-in source documents `FileDef.inf` and
@@ -50,6 +61,11 @@ loose-file access, while an installed executable may differ and should be
 identified by build and resource hashes when behavior is in question.
 
 ## Operational and behavior boundaries
+
+- File identities distinguish `file:server:`, `file:client-source:`, and
+  `file:client-install:` roots. Their `source` paths are relative to the
+  corresponding configured root; absolute workspace extraction paths do not
+  belong in dependency identities.
 
 - Client loose `.inf`, `.map`, `.mip`, `.cfpk`, and sprite-pack resources are
   not interchangeable with RPK contents. The source client opens configured
@@ -89,8 +105,9 @@ identified by build and resource hashes when behavior is in question.
 
 ## Remaining limits
 
-The graph does not yet decode every client `Info/*.inf` layout, perform a full
-client executable/version compatibility matrix, parse arbitrary client scripts,
+The graph does not yet decode every client `Info/*.inf` layout, map every
+indexed palette/color-set selector to its visual palette semantics, perform a
+full client executable/version compatibility matrix, parse arbitrary client scripts,
 or infer all packet-driven behavior from server definitions. Installed inputs
 are evidence snapshots, not guarantees about a different Windows installation.
 The direction validator currently requires the selected direction to be

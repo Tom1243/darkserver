@@ -249,7 +249,7 @@ def encode_palette_sprite_pack(doc: dict[str, Any]) -> bytes:
 
 def decode_offset_index(data: bytes, variant: str = "spki") -> dict[str, Any]:
     variant = variant.lower().lstrip(".")
-    if variant not in {"spki", "ispki", "aspki", "sspki", "cfpki", "efpki"}:
+    if variant not in {"spki", "ispki", "aspki", "sspki", "cfpki", "efpki", "afpki"}:
         raise VisualFormatError(f"unsupported visual index variant {variant}")
     # Some client writers wrap the usual uint16 count + uint32 offsets in an
     # 11-byte envelope. Accept it only when both length fields, tag bytes, and
@@ -276,7 +276,7 @@ def decode_offset_index(data: bytes, variant: str = "spki") -> dict[str, Any]:
 
 def encode_offset_index(doc: dict[str, Any]) -> bytes:
     fmt = str(doc.get("format", ""))
-    if fmt not in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki"} or doc.get("version") != 1:
+    if fmt not in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki", "darkeden-afpki"} or doc.get("version") != 1:
         raise VisualFormatError(f"unsupported index source format {fmt!r}")
     offsets = [int(offset) for offset in doc["offsets"]]
     if len(offsets) > 65535 or any(offset < 0 or offset > 0xFFFFFFFF for offset in offsets):
@@ -335,6 +335,96 @@ def decode_indexed_sprite_pack(data: bytes, variant: str, offsets: list[int]) ->
             trailing = data[end:]
     return {"format": f"darkeden-{variant}", "version": 1, "pixel_encoding": mode,
             "sprites": sprites, "record_gaps": gaps, "trailing_bytes": trailing if count else data[2:]}
+
+
+def decode_sprite_record(pack_path: Path, index_path: Path, sprite_id: int) -> dict[str, Any]:
+    """Decode one indexed sprite without expanding an entire large pack.
+
+    This uses the existing sidecar-offset and row codecs, seeking only to the
+    selected record. It is intended for interactive viewers of Tile and
+    ImageObject packs where decoding every unrelated image would be wasteful.
+    """
+    pack_path, index_path = Path(pack_path), Path(index_path)
+    variant = pack_path.suffix.casefold().lstrip(".")
+    if variant not in {"spk", "ispk", "aspk", "sspk"}:
+        raise VisualFormatError(f"unsupported indexed sprite pack {pack_path.suffix}")
+    index_suffix = _index_variant_for_pack(pack_path.suffix)
+    if not index_suffix or index_path.suffix.casefold() != index_suffix:
+        raise VisualFormatError(f"index extension {index_path.suffix} does not match {pack_path.suffix}")
+    index_doc = decode_offset_index(index_path.read_bytes(), index_path.suffix[1:])
+    offsets = index_doc["offsets"]
+    size = pack_path.stat().st_size
+    if not 0 <= int(sprite_id) < len(offsets):
+        raise VisualFormatError(f"sprite ID {sprite_id} is outside indexed pack ({len(offsets)} records)")
+    sprite_id = int(sprite_id)
+    start = int(offsets[sprite_id])
+    limit = int(offsets[sprite_id + 1]) if sprite_id + 1 < len(offsets) else size
+    with pack_path.open("rb") as stream:
+        count_raw = stream.read(2)
+        if len(count_raw) != 2:
+            raise VisualFormatError("sprite pack has no complete record count")
+        count = int.from_bytes(count_raw, "little")
+        if count != len(offsets):
+            raise VisualFormatError(f"index has {len(offsets)} offsets but pack declares {count} records")
+        if start < 2 or start >= limit or limit > size:
+            raise VisualFormatError(f"sprite {sprite_id} index range is outside the pack")
+        stream.seek(start)
+        record = stream.read(limit - start)
+    r = _Reader(record)
+    width, height = r.unpack("<HH")
+    if width > 8192 or height > 8192 or width * height > 16_777_216:
+        raise VisualFormatError(f"sprite {sprite_id} has unreasonable dimensions {width}x{height}")
+    rows, end = _decode_rows(record, r.pos, height)
+    _check_rows(width, height, rows)
+    row_mode = {"aspk": "alpha", "ispk": "indexed", "sspk": "shadow"}.get(variant, "plain")
+    row_summaries = [_parse_runs(row, row_mode) for row in rows]
+    if end > len(record):
+        raise VisualFormatError(f"sprite {sprite_id} row data overlaps the next indexed record")
+    return {"id": sprite_id, "width": width, "height": height, "rows": rows,
+            "offset": start, "row_parse_status": "verified" if all(x[2] for x in row_summaries) else "unresolved",
+            "segment_count": sum(x[0] for x in row_summaries),
+            "opaque_pixels": sum(x[1] for x in row_summaries)}
+
+
+def rasterize_rgb565_sprite(sprite: dict[str, Any], transparent_color: int = 0) -> bytes:
+    """Convert a decoded RGB565 SPK record's RLE rows to top-down RGBA bytes.
+
+    Pixel and color-key behavior matches the shared legacy client viewer
+    implementation. This is a derived preview only; the raw sprite rows
+    remain the authoritative editable representation.
+    """
+    width, height = int(sprite["width"]), int(sprite["height"])
+    if width < 0 or height < 0 or width * height > 16_777_216:
+        raise VisualFormatError(f"unreasonable sprite dimensions {width}x{height}")
+    rows = sprite.get("rows", [])
+    _check_rows(width, height, rows)
+    output = bytearray(width * height * 4)
+    for y, row in enumerate(rows):
+        if not row:
+            continue
+        if not _parse_runs(row, "plain")[2]:
+            raise VisualFormatError(f"sprite row {y} has an invalid RGB565 RLE record")
+        segments, cursor, x = int(row[0]), 1, 0
+        for _ in range(segments):
+            if cursor + 2 > len(row):
+                raise VisualFormatError(f"sprite row {y} has a truncated RLE segment")
+            transparent, color_count = int(row[cursor]), int(row[cursor + 1])
+            cursor += 2
+            x += transparent
+            if cursor + color_count > len(row):
+                raise VisualFormatError(f"sprite row {y} has truncated RGB565 pixels")
+            for value in row[cursor:cursor + color_count]:
+                if x >= width:
+                    break
+                color = int(value)
+                offset = (y * width + x) * 4
+                output[offset] = ((color >> 11) & 0x1F) * 255 // 31
+                output[offset + 1] = ((color >> 5) & 0x3F) * 255 // 63
+                output[offset + 2] = (color & 0x1F) * 255 // 31
+                output[offset + 3] = 0 if color == transparent_color else 255
+                x += 1
+            cursor += color_count
+    return bytes(output)
 
 
 def _check_nested_count(r: _Reader, remaining_bytes_per_entry: int, label: str) -> int:
@@ -504,6 +594,52 @@ def encode_effect_frame_pack(doc: dict[str, Any]) -> bytes:
     return bytes(out)
 
 
+def decode_animation_object_frame_pack(data: bytes) -> dict[str, Any]:
+    """Decode CAnimationFramePack (AnimationObject.afpk) and retain set offsets.
+
+    Source layout is CFramePack<FRAME_ARRAY>: uint16 set count, then for each
+    set a uint16 frame count followed by CFrame records (uint16 sprite ID,
+    int16 X offset, int16 Y offset). Its .afpki sidecar points at each set.
+    """
+    r = _Reader(data)
+    set_count = _check_nested_count(r, 2, "animation object set")
+    animation_sets, record_offsets = [], []
+    for set_id in range(set_count):
+        record_offsets.append(r.pos)
+        frame_count = _check_nested_count(r, 6, f"animation object set {set_id} frame")
+        frames = []
+        for frame_id in range(frame_count):
+            sprite_id, x_offset, y_offset = r.unpack("<Hhh")
+            frames.append({"id": frame_id, "sprite_id": sprite_id,
+                           "x_offset": x_offset, "y_offset": y_offset})
+        animation_sets.append({"id": set_id, "frames": frames})
+    return {"format": "darkeden-afpk", "version": 1, "animation_sets": animation_sets,
+            "record_offsets": record_offsets, "trailing_bytes": data[r.pos:]}
+
+
+def encode_animation_object_frame_pack(doc: dict[str, Any]) -> bytes:
+    if doc.get("format") != "darkeden-afpk" or doc.get("version") != 1:
+        raise VisualFormatError("unsupported animation-object frame pack source format")
+    animation_sets = doc["animation_sets"]
+    if len(animation_sets) > 65535:
+        raise VisualFormatError("too many animation-object frame sets")
+    out = bytearray(struct.pack("<H", len(animation_sets)))
+    for set_id, animation_set in enumerate(animation_sets):
+        if int(animation_set.get("id", set_id)) != set_id:
+            raise VisualFormatError("animation-object frame set IDs must retain their original order")
+        frames = animation_set["frames"]
+        if len(frames) > 65535:
+            raise VisualFormatError("too many frames in animation-object frame set")
+        out.extend(struct.pack("<H", len(frames)))
+        for frame_id, frame in enumerate(frames):
+            if int(frame.get("id", frame_id)) != frame_id:
+                raise VisualFormatError("animation-object frame IDs must retain their original order")
+            out.extend(struct.pack("<Hhh", int(frame["sprite_id"]),
+                                   int(frame["x_offset"]), int(frame["y_offset"])))
+    out.extend(bytes(doc.get("trailing_bytes", b"")))
+    return bytes(out)
+
+
 def decode_visual_bytes(data: bytes, suffix: str) -> dict[str, Any]:
     suffix = suffix.lower()
     if suffix in {".spk", ".ispk", ".aspk", ".sspk"}:
@@ -518,12 +654,14 @@ def decode_visual_bytes(data: bytes, suffix: str) -> dict[str, Any]:
                 raise VisualFormatError(
                     f"sequential {suffix[1:]} decode failed ({sequential_error}); "
                     f"palette sprite decode failed ({palette_error})") from palette_error
-    if suffix in {".spki", ".ispki", ".aspki", ".sspki", ".cfpki", ".efpki"}:
+    if suffix in {".spki", ".ispki", ".aspki", ".sspki", ".cfpki", ".efpki", ".afpki"}:
         return decode_offset_index(data, suffix[1:])
     if suffix == ".cfpk":
         return decode_creature_frame_pack(data)
     if suffix == ".efpk":
         return decode_effect_frame_pack(data)
+    if suffix == ".afpk":
+        return decode_animation_object_frame_pack(data)
     if suffix == ".ppk":
         return decode_palette_pack(data)
     raise VisualFormatError(f"no visual codec for {suffix}")
@@ -535,12 +673,14 @@ def encode_visual_document(doc: dict[str, Any]) -> bytes:
         return encode_palette_sprite_pack(doc)
     if fmt.startswith("darkeden-") and fmt.removeprefix("darkeden-") in {"spk", "ispk", "aspk", "sspk"}:
         return encode_sprite_pack(doc)
-    if fmt in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki"}:
+    if fmt in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki", "darkeden-afpki"}:
         return encode_offset_index(doc)
     if fmt == "darkeden-cfpk":
         return encode_creature_frame_pack(doc)
     if fmt == "darkeden-efpk":
         return encode_effect_frame_pack(doc)
+    if fmt == "darkeden-afpk":
+        return encode_animation_object_frame_pack(doc)
     if fmt == "darkeden-ppk":
         return encode_palette_pack(doc)
     raise VisualFormatError(f"unknown visual document format {fmt!r}")
@@ -548,7 +688,7 @@ def encode_visual_document(doc: dict[str, Any]) -> bytes:
 
 def _index_variant_for_pack(suffix: str) -> str | None:
     return {".spk": ".spki", ".ispk": ".ispki", ".aspk": ".aspki", ".sspk": ".sspki",
-            ".cfpk": ".cfpki", ".efpk": ".efpki"}.get(suffix.lower())
+            ".cfpk": ".cfpki", ".efpk": ".efpki", ".afpk": ".afpki"}.get(suffix.lower())
 
 
 def _casefold_sibling(path: Path, suffix: str) -> tuple[Path | None, bool]:
@@ -632,9 +772,9 @@ def verify_visual_file(path: Path) -> dict[str, Any]:
                 result["index_issue"] = f"{index_path.name}: {exc}"
         elif index_path is None:
             result["index_status"] = "not_present"
-    if path.suffix.casefold() in {".spki", ".ispki", ".aspki", ".sspki", ".cfpki", ".efpki"}:
+    if path.suffix.casefold() in {".spki", ".ispki", ".aspki", ".sspki", ".cfpki", ".efpki", ".afpki"}:
         pack_suffix = {".spki": ".spk", ".ispki": ".ispk", ".aspki": ".aspk", ".sspki": ".sspk",
-                       ".cfpki": ".cfpk", ".efpki": ".efpk"}[path.suffix.casefold()]
+                       ".cfpki": ".cfpk", ".efpki": ".efpk", ".afpki": ".afpk"}[path.suffix.casefold()]
         pack_path, ambiguous_pack = _casefold_sibling(path, pack_suffix)
         if ambiguous_pack:
             result["pair_status"] = "ambiguous_pair"
@@ -669,7 +809,7 @@ def summarize_visual_document(doc: dict[str, Any]) -> dict[str, Any]:
                 "sprite_records": len(sprites),
                 "segments": sum(s["segment_count"] for s in sprites),
                 "opaque_pixels": sum(s["opaque_pixels"] for s in sprites)}
-    if fmt in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki"}:
+    if fmt in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki", "darkeden-afpki"}:
         return {"format": fmt, "offset_count": len(doc["offsets"]), "offsets": doc["offsets"],
                 "trailing_bytes": len(doc.get("trailing_bytes", b""))}
     if fmt == "darkeden-cfpk":
@@ -698,6 +838,15 @@ def summarize_visual_document(doc: dict[str, Any]) -> dict[str, Any]:
         return {"format": fmt, "effect_count": len(doc["effects"]), "direction_count": direction_count,
                 "frame_count": frame_count, "background_frames": background_count,
                 "record_offsets": doc["record_offsets"],
+                "sprite_ids": dict(sorted(sprite_ids.items())),
+                "trailing_bytes": len(doc.get("trailing_bytes", b""))}
+    if fmt == "darkeden-afpk":
+        sprite_ids, frame_count = Counter(), 0
+        for animation_set in doc["animation_sets"]:
+            frame_count += len(animation_set["frames"])
+            sprite_ids.update(str(frame["sprite_id"]) for frame in animation_set["frames"])
+        return {"format": fmt, "animation_set_count": len(doc["animation_sets"]),
+                "frame_count": frame_count, "record_offsets": doc["record_offsets"],
                 "sprite_ids": dict(sorted(sprite_ids.items())),
                 "trailing_bytes": len(doc.get("trailing_bytes", b""))}
     if fmt == "darkeden-ppk":

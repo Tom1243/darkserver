@@ -26,7 +26,7 @@ from .client_dependencies import add_installed_client_dependencies
 
 CATALOG_FORMAT = "darkeden-resource-catalog"
 CATALOG_VERSION = 1
-VISUAL_SUFFIXES = {".spk", ".spki", ".ispk", ".ispki", ".aspk", ".sspk", ".cfpk", ".cfpki", ".efpk", ".efpki", ".ppk"}
+VISUAL_SUFFIXES = {".spk", ".spki", ".ispk", ".ispki", ".aspk", ".sspk", ".cfpk", ".cfpki", ".efpk", ".efpki", ".afpk", ".afpki", ".ppk"}
 UNPARSED_PACK_SUFFIXES = {".rpk", ".pal", ".col"}
 
 
@@ -644,7 +644,7 @@ def _add_xml_quest_dependencies(server_root: Path, records: dict[str, list[dict[
                 macro, filename = match.groups()
                 declaration_id = f"client-quest-source:{macro}"
                 entities[declaration_id] = {"kind": "client_quest_source_declaration",
-                                            "source": "client:VS_UI/src/header/VS_UI_filepath.h",
+                                            "source": "client-source:VS_UI/src/header/VS_UI_filepath.h",
                                             "line": line_no, "macro": macro, "path": filename,
                                             "container": "RPK_TUTORIAL_ETC", "asset_present_in_source": False}
                 client_declarations.append(declaration_id)
@@ -969,12 +969,12 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
             macro, expression = match.groups()
             if not macro.startswith(("SPK_", "ISPK_", "ASPK_", "SSPK_", "CFPK_", "EFPK_", "RPK_", "FILE_INFO_", "TXT_")):
                 continue
-            literals = re.findall(r'"([^\"]+\.(?:spk|spki|ispk|ispki|aspk|sspk|cfpk|cfpki|efpk|efpki|ppk|rpk|inf|txt))"', expression, re.I)
+            literals = re.findall(r'"([^\"]+\.(?:spk|spki|ispk|ispki|aspk|sspk|cfpk|cfpki|efpk|efpki|afpk|afpki|ppk|rpk|inf|txt))"', expression, re.I)
             refs = []
             for literal in literals:
                 refs.append(literal.replace("\\", "/"))
             entity_id = f"client-macro:{macro}"
-            entities[entity_id] = {"kind": "client_asset_declaration", "source": "client:VS_UI/src/header/VS_UI_filepath.h", "line": line_no, "expression": expression.strip(), "paths": refs}
+            entities[entity_id] = {"kind": "client_asset_declaration", "source": "client-source:VS_UI/src/header/VS_UI_filepath.h", "line": line_no, "expression": expression.strip(), "paths": refs}
             client_summary["declared_resources"] += 1
             if refs:
                 for literal in refs:
@@ -997,7 +997,8 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                     if existing:
                         owner = next((candidate for candidate in layouts if candidate["root"] in existing.parents or candidate["root"] == existing), layout)
                         rel = existing.relative_to(owner["root"]).as_posix()
-                        target = f"file:client-install:{rel}" if owner["layout"] == "installed_client" else f"file:client:{rel}"
+                        target = (f"file:client-install:{rel}" if owner["layout"] == "installed_client"
+                                  else f"file:client-source:{rel}")
                         asset_entity = {"kind": "client_asset", "source": rel, "sha256": _sha256(existing),
                                         "size": existing.stat().st_size, "layout": owner["layout"]}
                         if existing.suffix.lower() in {".map", ".smp", ".ssi"}:
@@ -1032,7 +1033,7 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
             for path in sorted(asset_root.rglob("*")) if asset_root.is_dir() else []:
                 if path.is_file():
                     rel = path.relative_to(client_root).as_posix()
-                    target = f"file:client:{rel}"
+                    target = f"file:client-source:{rel}"
                     if target not in entities:
                         asset_entity = {"kind": "client_asset", "source": rel, "sha256": _sha256(path),
                                         "size": path.stat().st_size, "layout": "source_checkout"}
@@ -1191,7 +1192,7 @@ def _add_visual_dependencies(entities: dict[str, dict[str, Any]], edges: list[di
     visual = {key: value for key, value in entities.items() if value.get("visual_model")}
     by_asset_folded = {key.casefold(): (key, value) for key, value in visual.items()}
     index_to_pack = {".spki": ".spk", ".ispki": ".ispk", ".aspki": ".aspk", ".sspki": ".sspk",
-                     ".cfpki": ".cfpk", ".efpki": ".efpk"}
+                     ".cfpki": ".cfpk", ".efpki": ".efpk", ".afpki": ".afpk"}
     indexes_verified = 0
     frame_links = 0
     for source_id, entity in visual.items():
@@ -1214,7 +1215,8 @@ def _add_visual_dependencies(entities: dict[str, dict[str, Any]], edges: list[di
             pack_model = pack["visual_model"]
             index_offsets = model.get("offsets", [])
             record_offsets = pack_model.get("record_offsets", [])
-            expected_count = pack_model.get("sprite_count", pack_model.get("creature_count", pack_model.get("effect_count", 0)))
+            expected_count = pack_model.get("sprite_count", pack_model.get("creature_count",
+                                  pack_model.get("effect_count", pack_model.get("animation_set_count", 0))))
             if model.get("decode_status") == "verified" and pack_model.get("decode_status") == "verified" \
                     and len(index_offsets) == expected_count and index_offsets == record_offsets:
                 _add_edge(edges, source_id, pack_id, "indexes_visual_pack", evidence="sidecar offsets exactly match decoded record boundaries")
