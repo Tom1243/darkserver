@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from PySide6.QtGui import QImage, QColor
+from PySide6.QtGui import QImage, QColor, QPixmapCache
 from PySide6.QtWidgets import QApplication
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,6 +60,31 @@ class RenderingCacheTests(unittest.TestCase):
                 refreshed_provider = IndexedSpriteSource(pack, index)
                 canvas._sprite_pixmap(refreshed_provider, 7)
                 self.assertEqual(2, rasterize.call_count)
+
+    def test_prepared_raster_survives_application_cache_reset(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            pack, index = root / "tile.spk", root / "tile.spki"
+            pack.write_bytes(b"pack")
+            index.write_bytes(b"index")
+            cache_dir = root / "persistent-render-cache"
+            provider = IndexedSpriteSource(pack, index)
+            image = QImage(2, 2, QImage.Format.Format_ARGB32)
+            image.fill(QColor("white"))
+            first_canvas = MapCanvas()
+            first_canvas.persistent_render_cache = cache_dir
+            with patch.object(MapCanvas, "_qimage", return_value=image) as rasterize, \
+                    patch("rendering.decode_sprite_record", return_value={"id": 7}):
+                first_canvas._sprite_pixmap(provider, 7)
+                rasterize.assert_called_once()
+            self.assertEqual(1, len(list(cache_dir.glob("*.png"))))
+
+            QPixmapCache.clear()
+            second_canvas = MapCanvas()
+            second_canvas.persistent_render_cache = cache_dir
+            with patch.object(MapCanvas, "_qimage", side_effect=AssertionError("decoded cached raster")):
+                cached = second_canvas._sprite_pixmap(IndexedSpriteSource(pack, index), 7)
+            self.assertFalse(cached.isNull())
 
 
 if __name__ == "__main__":

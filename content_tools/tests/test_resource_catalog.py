@@ -4,13 +4,14 @@ import unittest
 import tempfile
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 from content_tools.maps import (decode_client_map, decode_smp, decode_ssi, encode_client_map,
                                 encode_smp, encode_ssi, export_map_source, compile_map_sources,
-                                verify_client_map_roundtrips, verify_client_server_collision_pair,
+                                inspect_map_bytes, verify_client_map_roundtrips, verify_client_server_collision_pair,
                                 MapFormatError)
 from content_tools.resources import (build_resource_catalog, validate_resource_catalog,
-                                     inventory_client_resources)
+                                     inventory_client_resources, _add_files)
 from content_tools.client_zone import encode_client_zone_table
 from content_tools.client_dependencies import resolve_client_path
 
@@ -51,6 +52,41 @@ class ResourceInventoryCacheTests(unittest.TestCase):
             self.assertEqual(1, third_events[-1]["reused_hashes"])
             self.assertNotEqual(second[(1, "data/image/two.bin")]["sha256"],
                                 third[(1, "data/image/two.bin")]["sha256"])
+
+    def test_map_model_checkpoint_reuses_unchanged_decode_and_refreshes_changed_bytes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "server"
+            data = root / "data"
+            data.mkdir(parents=True)
+            doc = {"format": "darkeden-server-smp", "version": 1,
+                   "header": {"version": b"=SMP=", "zone_id": 1, "zone_group_id": 0,
+                              "zone_name": b"test", "zone_type": 0, "zone_level": 0,
+                              "description": b""}, "width": 1, "height": 1,
+                   "cells": [{"x": 0, "y": 0, "flags": 0}], "trailing_bytes": b""}
+            path = data / "test.smp"
+            path.write_bytes(encode_smp(doc))
+            args = ({}, {"item_classes": {}, "items_by_class": {}, "options": {}},
+                    [], [])
+            first_entities = {}
+            with patch("content_tools.resources.inspect_map_bytes", wraps=inspect_map_bytes) as inspect:
+                _add_files(root, [], args[0], args[1], first_entities, args[2], args[3])
+                self.assertEqual(1, inspect.call_count)
+            entity = first_entities["file:server:data/test.smp"]
+            cache = {"file:server:data/test.smp": {"sha256": entity["sha256"],
+                                                    "model": entity["map_model"]}}
+
+            second_entities = {}
+            with patch("content_tools.resources.inspect_map_bytes", wraps=inspect_map_bytes) as inspect:
+                _add_files(root, [], args[0], args[1], second_entities, [], [], map_model_cache=cache)
+                self.assertEqual(0, inspect.call_count)
+
+            doc["cells"][0]["flags"] = 2
+            path.write_bytes(encode_smp(doc))
+            changed_entities = {}
+            with patch("content_tools.resources.inspect_map_bytes", wraps=inspect_map_bytes) as inspect:
+                _add_files(root, [], args[0], args[1], changed_entities, [], [], map_model_cache=cache)
+                self.assertEqual(1, inspect.call_count)
+            self.assertEqual(1, changed_entities["file:server:data/test.smp"]["map_model"]["collision_cells"])
 
 
 class UnifiedResourceCatalogTests(unittest.TestCase):
@@ -317,6 +353,25 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         for path in (ROOT / "data").glob("*.ssi"):
             original = path.read_bytes()
             self.assertEqual(original, encode_ssi(decode_ssi(original)), path.name)
+
+    def test_unknown_smp_portal_type_uses_engine_no_payload_behavior_and_roundtrips(self) -> None:
+        document = {"format": "darkeden-server-smp", "version": 1,
+                    "header": {"version": b"=SMP=", "zone_id": 72, "zone_group_id": 1,
+                               "zone_name": b"test", "zone_type": 0, "zone_level": 0,
+                               "description": b""},
+                    "width": 2, "height": 1,
+                    "cells": [{"x": 0, "y": 0, "flags": 0x80,
+                               "portal": {"type": 135, "targets": []}},
+                              {"x": 1, "y": 0, "flags": 0}],
+                    "trailing_bytes": b"future"}
+        raw = encode_smp(document)
+        decoded = decode_smp(raw)
+        portal = decoded["cells"][0]["portal"]
+        self.assertEqual("unknown_type_ignored_without_payload", portal["engine_behavior"])
+        self.assertEqual([], portal["targets"])
+        self.assertEqual(raw, encode_smp(decoded))
+        self.assertEqual(1, decoded["cells"][1]["x"])
+        self.assertEqual(b"future", decoded["trailing_bytes"])
 
     def test_client_map_codec_preserves_tile_and_object_fields(self) -> None:
         doc = {"format": "darkeden-client-map", "version": 1,

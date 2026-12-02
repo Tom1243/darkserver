@@ -25,9 +25,12 @@ references.
 The build-time codec in `content_tools/maps.py` losslessly decodes and
 re-encodes every server SMP/SSI fixture in the repository. It also decodes and
 re-encodes supported client MAP tiles and image objects, retaining unknown
-trailing bytes and legacy header width variants. Unknown portal or image-object
-types fail closed and remain inventoried with unresolved parse status, so the
-tool will not silently discard bytes. Existing `tools/viewers/map_viewer` and
+trailing bytes and legacy header width variants. `Zone::reload` consumes only
+the portal type byte for unrecognized values (including 4 and 135), declines
+to create a portal, and continues to the next cell. The codec preserves these
+as opaque no-payload markers; round-trip support does not imply that the game
+implements their behavior. Unknown image-object types still fail closed and
+remain unresolved. Existing `tools/viewers/map_viewer` and
 `tools/viewers/zone_parser` remain available for visual inspection and parser
 cross-checking.
 

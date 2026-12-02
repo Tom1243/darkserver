@@ -27,6 +27,7 @@ from .client_dependencies import add_installed_client_dependencies, resolve_clie
 
 CATALOG_FORMAT = "darkeden-resource-catalog"
 CATALOG_VERSION = 1
+MAP_MODEL_CACHE_VERSION = 2
 VISUAL_SUFFIXES = {".spk", ".spki", ".ispk", ".ispki", ".aspk", ".sspk", ".cfpk", ".cfpki", ".efpk", ".efpki", ".afpk", ".afpki", ".ppk"}
 UNPARSED_PACK_SUFFIXES = {".rpk", ".pal", ".col"}
 CLIENT_INVENTORY_FORMAT = "darkeden-client-resource-inventory"
@@ -1118,7 +1119,8 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                entities: dict[str, dict[str, Any]],
                edges: list[dict[str, str]], unresolved: list[dict[str, str]],
                inspect_client_visuals: bool = True,
-               client_inventory: dict[tuple[int, str], dict[str, Any]] | None = None) -> dict[str, Any]:
+               client_inventory: dict[tuple[int, str], dict[str, Any]] | None = None,
+               map_model_cache: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     server_data = server_root / "data"
     file_counts: dict[str, int] = {}
     data_files = sorted(p for p in server_data.rglob("*") if p.is_file() and not p.name.startswith("."))
@@ -1128,12 +1130,17 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
         suffix = path.suffix.lower()
         kind = {".bin": "treasure", ".smp": "map_surface", ".ssi": "map_index", ".lua": "lua_script", ".luc": "lua_bytecode", ".xml": "xml_resource"}.get(suffix, "server_resource")
         entity_id = f"file:server:{rel}"
+        fingerprint = _sha256(path)
         entities[entity_id] = {"kind": kind, "source": rel, "logical_root": "server",
-                               "sha256": _sha256(path), "size": path.stat().st_size}
+                               "sha256": fingerprint, "size": path.stat().st_size}
         if suffix in {".smp", ".ssi"}:
             try:
-                map_model = inspect_map_bytes(path.read_bytes(), suffix)
-            except MapFormatError as exc:
+                cached = (map_model_cache or {}).get(entity_id, {})
+                map_model = (cached.get("model") if cached.get("sha256") == fingerprint
+                             else inspect_map_bytes(path.read_bytes(), suffix))
+            except Exception as exc:
+                # One unsupported or damaged map must remain a visible catalog
+                # entity without preventing unrelated resources from indexing.
                 map_model = {"format": f"darkeden-server-{suffix[1:]}", "decode_status": "unresolved",
                              "reason": str(exc)}
                 unresolved.append({"source": entity_id, "reference": rel, "field": "map_binary",
@@ -1273,8 +1280,10 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                                         "layout": owner["layout"]}
                         if existing.suffix.lower() in {".map", ".smp", ".ssi"}:
                             try:
-                                asset_entity["map_model"] = inspect_map_bytes(existing.read_bytes(), existing.suffix)
-                            except MapFormatError as exc:
+                                cached = (map_model_cache or {}).get(target, {})
+                                asset_entity["map_model"] = (cached.get("model") if cached.get("sha256") == metadata["sha256"]
+                                                             else inspect_map_bytes(existing.read_bytes(), existing.suffix))
+                            except Exception as exc:
                                 asset_entity["map_model"] = {"format": "darkeden-client-map" if existing.suffix.lower() == ".map" else f"darkeden-server-{existing.suffix[1:].lower()}",
                                                              "decode_status": "unresolved", "reason": str(exc)}
                                 unresolved.append({"source": target, "reference": rel, "field": "map_binary",
@@ -1314,8 +1323,10 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
                                         "layout": "source_checkout"}
                         if path.suffix.lower() in {".map", ".smp", ".ssi"}:
                             try:
-                                asset_entity["map_model"] = inspect_map_bytes(path.read_bytes(), path.suffix)
-                            except MapFormatError as exc:
+                                cached = (map_model_cache or {}).get(target, {})
+                                asset_entity["map_model"] = (cached.get("model") if cached.get("sha256") == metadata["sha256"]
+                                                             else inspect_map_bytes(path.read_bytes(), path.suffix))
+                            except Exception as exc:
                                 asset_entity["map_model"] = {"format": "darkeden-client-map" if path.suffix.lower() == ".map" else f"darkeden-server-{path.suffix[1:].lower()}",
                                                               "decode_status": "unresolved", "reason": str(exc)}
                                 unresolved.append({"source": target, "reference": rel, "field": "map_binary",
@@ -1340,8 +1351,10 @@ def _add_files(server_root: Path, client_roots: list[Path], item_tables: dict[st
             suffix = path.suffix.lower()
             if suffix in {".map", ".smp", ".ssi"}:
                 try:
-                    entity["map_model"] = inspect_map_bytes(path.read_bytes(), suffix)
-                except MapFormatError as exc:
+                    cached = (map_model_cache or {}).get(target, {})
+                    entity["map_model"] = (cached.get("model") if cached.get("sha256") == metadata["sha256"]
+                                            else inspect_map_bytes(path.read_bytes(), suffix))
+                except Exception as exc:
                     entity["map_model"] = {"format": "darkeden-client-map" if suffix == ".map" else f"darkeden-server-{suffix[1:]}",
                                             "decode_status": "unresolved", "reason": str(exc),
                                             "parser_source": "client/tools/engine/sprite/src/zone.c" if suffix == ".map" else "server/src/server/gameserver/Zone.cpp"}
@@ -1857,18 +1870,54 @@ def load_authored_sql_records(source_dir: Path) -> dict[str, list[dict[str, Any]
     return records
 
 
+def _load_map_model_cache(checkpoint: Path | None) -> dict[str, dict[str, Any]]:
+    if checkpoint is None or not Path(checkpoint).is_file():
+        return {}
+    result = {}
+    try:
+        with Path(checkpoint).open("r", encoding="utf-8") as stream:
+            for line in stream:
+                row = json.loads(line)
+                if (row.get("cache_version") == MAP_MODEL_CACHE_VERSION and
+                        isinstance(row.get("resource"), str) and isinstance(row.get("sha256"), str)):
+                    result[row["resource"]] = {"sha256": row["sha256"], "model": row.get("model")}
+    except (OSError, ValueError):
+        return {}
+    return result
+
+
+def _write_map_model_cache(checkpoint: Path | None, entities: dict[str, dict[str, Any]]) -> int:
+    if checkpoint is None:
+        return 0
+    rows = [(resource, entity.get("sha256"), entity["map_model"])
+            for resource, entity in entities.items()
+            if entity.get("map_model") is not None and entity.get("sha256")]
+    checkpoint = Path(checkpoint)
+    checkpoint.parent.mkdir(parents=True, exist_ok=True)
+    partial = checkpoint.with_name(checkpoint.name + ".partial")
+    with partial.open("w", encoding="utf-8", newline="\n") as stream:
+        for resource, digest, model in sorted(rows):
+            stream.write(json.dumps({"cache_version": MAP_MODEL_CACHE_VERSION,
+                                     "resource": resource, "sha256": digest, "model": model},
+                                    ensure_ascii=False, separators=(",", ":")) + "\n")
+    partial.replace(checkpoint)
+    return len(rows)
+
+
 def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | None = None,
                            sql_source_dir: Path | None = None,
                            inspect_client_visuals: bool = True,
                            inventory_checkpoint: Path | None = None,
                            inventory_batch_size: int = 128,
-                           progress_callback: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
+                           progress_callback: Callable[[dict[str, Any]], None] | None = None,
+                           map_model_checkpoint: Path | None = None) -> dict[str, Any]:
     sql_path = server_root / "initdb" / "DARKEDEN.sql"
     sql_bytes = sql_path.read_bytes()
     sql = sql_bytes.decode("latin1")
     entities: dict[str, dict[str, Any]] = {}
     edges: list[dict[str, str]] = []
     unresolved: list[dict[str, str]] = []
+    map_model_cache = _load_map_model_cache(map_model_checkpoint)
     authored_records, sql_sources = _load_authored_sql_rows(sql_source_dir) if sql_source_dir else ({}, None)
     records, item_tables = _add_db_entities(server_root, sql, entities, edges, unresolved, authored_records)
     item_catalog = make_catalog_from_records(records, f"{sql_path.name}; sha256={hashlib.sha256(sql_bytes).hexdigest()}" +
@@ -1883,7 +1932,7 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
         progress_callback({"phase": "catalog", "message": "Scanning server and project resources"})
     files = _add_files(server_root, client_roots, item_tables, item_catalog, entities, edges, unresolved,
                        inspect_client_visuals=inspect_client_visuals,
-                       client_inventory=client_inventory)
+                       client_inventory=client_inventory, map_model_cache=map_model_cache)
     available_roots = {"server"}
     for root in client_roots:
         layout = _client_layout(root)
@@ -1900,6 +1949,7 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
     quest_catalog = _add_xml_quest_dependencies(server_root, records, item_tables, entities, edges, unresolved, client_source_root)
     _add_lua_dependencies(server_root, records, edges, unresolved)
     effect_header_sha256 = _add_effect_definitions(server_root, records, entities, edges, unresolved)
+    map_model_entries = _write_map_model_cache(map_model_checkpoint, entities)
 
     # An explicitly unresolved portal join documents the current schema gap.
     for trigger in records.get("ZoneTriggers", []):
@@ -1931,6 +1981,9 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
         sources["client_resources"] = client_sources
     if client_inventory_summary:
         sources["client_inventory"] = client_inventory_summary
+    if map_model_checkpoint is not None:
+        sources["map_model_checkpoint"] = {"path": Path(map_model_checkpoint).name,
+                                           "entities": map_model_entries}
     sources["project_registration"] = {"format": "studio-project.json manifests",
                                         "projects": project_counts["projects"]}
     compact_edges: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
@@ -1995,12 +2048,14 @@ def write_resource_catalog(server_root: Path, output: Path, client_root: Path | 
                            inspect_client_visuals: bool = True,
                            inventory_checkpoint: Path | None = None,
                            inventory_batch_size: int = 128,
-                           progress_callback: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
+                           progress_callback: Callable[[dict[str, Any]], None] | None = None,
+                           map_model_checkpoint: Path | None = None) -> dict[str, Any]:
     catalog = build_resource_catalog(server_root, client_root, sql_source_dir,
                                      inspect_client_visuals=inspect_client_visuals,
                                      inventory_checkpoint=inventory_checkpoint,
                                      inventory_batch_size=inventory_batch_size,
-                                     progress_callback=progress_callback)
+                                     progress_callback=progress_callback,
+                                     map_model_checkpoint=map_model_checkpoint)
     if inventory_checkpoint is not None:
         validate_resource_catalog(catalog)
         relation_path = inventory_checkpoint.with_name(

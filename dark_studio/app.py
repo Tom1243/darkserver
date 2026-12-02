@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import os
 import sys
@@ -185,17 +186,36 @@ class ResourcePreparationWorker(QThread):
     failed = Signal(str)
 
     def __init__(self, server_root: Path, client_roots: list[Path], workspace: Path,
-                 export_maps: bool):
+                 export_maps: bool, force_rebuild: bool = False):
         super().__init__()
         self.server_root, self.client_roots = Path(server_root), list(client_roots)
         self.workspace, self.export_maps = Path(workspace), bool(export_maps)
+        self.force_rebuild = bool(force_rebuild)
 
     def run(self):
         try:
+            workspace_resolved = self.workspace.expanduser().resolve()
+            for source_root in [self.server_root, *self.client_roots]:
+                source_resolved = source_root.expanduser().resolve()
+                if workspace_resolved == source_resolved or source_resolved in workspace_resolved.parents:
+                    raise ValueError(f"resource workspace must be outside original resource root: {source_root}")
             self.workspace.mkdir(parents=True, exist_ok=True)
             self.progress.emit({"phase": "catalog", "message": "Building resource catalog"})
             catalog_path = self.workspace / "resource-catalog.json.gz"
             inventory = self.workspace / "cache" / "client-inventory.jsonl"
+            map_models = self.workspace / "cache" / "decoded-map-models.jsonl"
+            if self.force_rebuild:
+                inventory.unlink(missing_ok=True)
+                inventory.with_name(inventory.stem + ".relationships.jsonl").unlink(missing_ok=True)
+                map_models.unlink(missing_ok=True)
+                prepared = self.workspace / "prepared"
+                if prepared.exists():
+                    import shutil
+                    shutil.rmtree(prepared)
+                rendered_cache = self.workspace / "cache" / "rendered-sprites"
+                if rendered_cache.exists():
+                    import shutil
+                    shutil.rmtree(rendered_cache)
             reused_hashes = 0
             def report_progress(event):
                 nonlocal reused_hashes
@@ -207,34 +227,21 @@ class ResourcePreparationWorker(QThread):
                 inspect_client_visuals=False,
                 inventory_checkpoint=inventory if self.client_roots else None,
                 inventory_batch_size=64,
-                progress_callback=report_progress)
-            exported = 0
-            if self.export_maps:
-                jobs = []
-                for root_index, root in enumerate([self.server_root, *self.client_roots], 1):
-                    label = "server" if root_index == 1 else f"client-{root_index - 1}"
-                    if label == "server":
-                        roots = [root / "data"]
-                    elif (root / "VS_UI" / "src" / "header" / "VS_UI_filepath.h").is_file():
-                        roots = [root / "English" / "Data", root / "DarkEden" / "Data"]
-                    elif root.name.casefold() == "data" and (root / "Info").is_dir():
-                        roots = [root]
-                    else:
-                        roots = [root / relative for relative in
-                                 ("Data", "DARKEDEN/Data", "DARKEDEN/DARKEDEN/Data")]
-                    for content_root in roots:
-                        if content_root.is_dir():
-                            jobs.extend((label, root, path) for path in content_root.rglob("*")
-                                        if path.is_file() and path.suffix.casefold() in {".map", ".smp", ".ssi"})
-                total = len(jobs)
-                for number, (label, root, source) in enumerate(jobs, 1):
-                    relative = source.relative_to(root)
-                    target = self.workspace / "readable" / label / relative.parent / f"{relative.name}.json"
-                    export_map_source(source, target)
-                    exported += 1
-                    self.progress.emit({"phase": "readable_export", "files": number,
-                                        "total": total,
-                                        "message": f"Exported supported map resource {number:,} of {total:,}"})
+                progress_callback=report_progress,
+                map_model_checkpoint=map_models)
+            exported, export_failures = (prepare_readable_maps(
+                self.server_root, self.client_roots, self.workspace,
+                force_rebuild=self.force_rebuild, progress_callback=self.progress.emit)
+                if self.export_maps else (0, []))
+            errors = list(export_failures)
+            for resource_id, entity in catalog.get("entities", {}).items():
+                model = entity.get("map_model", {})
+                if model.get("decode_status") == "unresolved":
+                    errors.append({"resource": resource_id,
+                                   "file": entity.get("source", resource_id),
+                                   "reason": model.get("reason", "map codec could not decode resource")})
+            error_path = self.workspace / "preparation-errors.json"
+            error_path.write_text(json.dumps(errors, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             summary = catalog.get("summary", {})
             inventory_summary = catalog.get("generated_from", {}).get("client_inventory", {})
             self.completed.emit({"catalog": str(catalog_path), "inventory": str(inventory),
@@ -242,9 +249,143 @@ class ResourcePreparationWorker(QThread):
                                  "dependencies": summary.get("verified_dependencies", 0) + summary.get("inferred_dependencies", 0),
                                  "client_files": inventory_summary.get("entities", 0),
                                  "reused_hashes": reused_hashes,
-                                 "readable_maps": exported})
+                                 "readable_maps": exported,
+                                 "map_export_failures": len(export_failures),
+                                 "resource_failures": len(errors), "errors": str(error_path),
+                                 "force_rebuild": self.force_rebuild})
         except Exception as exc:
             self.failed.emit(str(exc))
+
+
+def _map_resource_roots(server_root: Path, client_roots: list[Path]):
+    """Yield the established root-relative map inputs, without decoding them."""
+    yield "server", server_root, server_root / "data"
+    for number, root in enumerate(client_roots, 1):
+        if (root / "VS_UI" / "src" / "header" / "VS_UI_filepath.h").is_file():
+            logical_root = "client-source"
+            content_roots = [root / "English" / "Data", root / "DarkEden" / "Data"]
+        elif root.name.casefold() == "data" and (root / "Info").is_dir():
+            logical_root = "client-install"
+            resource_root = root.parent
+            content_roots = [root]
+        else:
+            data_dir = next((root / rel for rel in ("Data", "DARKEDEN/Data", "DARKEDEN/DARKEDEN/Data")
+                             if (root / rel / "Info").is_dir()), None)
+            logical_root = "client-install"
+            resource_root = root
+            content_roots = [data_dir] if data_dir else []
+        if logical_root == "client-source":
+            resource_root = root
+        for content_root in content_roots:
+            if content_root.is_dir():
+                yield f"{logical_root}-{number}", resource_root, content_root
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def prepare_readable_maps(server_root: Path, client_roots: list[Path], workspace: Path,
+                          force_rebuild: bool = False, progress_callback=None):
+    """Incrementally decode supported map files into an isolated generated cache.
+
+    The cache is deliberately outside project/source directories, so refreshes
+    cannot overwrite authored edits. A manifest reconciles references globally
+    and removes stale generated entries when their original files disappear.
+    """
+    workspace = Path(workspace)
+    output_root = workspace / "prepared" / "readable"
+    manifest_path = workspace / "prepared" / "map-cache-manifest.json"
+    previous = {}
+    if not force_rebuild and manifest_path.is_file():
+        try:
+            prior_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if prior_manifest.get("version") == 2:
+                previous = prior_manifest.get("maps", {})
+        except (OSError, ValueError):
+            previous = {}
+    jobs = []
+    for label, root, content_root in _map_resource_roots(Path(server_root), list(client_roots)):
+        for source in content_root.rglob("*"):
+            if source.is_file() and source.suffix.casefold() in {".map", ".smp", ".ssi"}:
+                relative = source.relative_to(root).as_posix()
+                resource_id = f"file:{label.rsplit('-', 1)[0]}:{relative}"
+                target_relative = (Path(label) / relative).as_posix() + ".json"
+                jobs.append((resource_id, source, target_relative))
+    current = {}
+    errors = []
+    exported = reused = 0
+    total = len(jobs)
+    for number, (resource_id, source, target_relative) in enumerate(jobs, 1):
+        target = output_root / target_relative
+        try:
+            digest = _file_sha256(source)
+            old = previous.get(resource_id, {})
+            if (old.get("sha256") == digest and target.is_file() and
+                    old.get("output_sha256") == _file_sha256(target)):
+                reused += 1
+            else:
+                export_map_source(source, target)
+                exported += 1
+            current[resource_id] = {"sha256": digest, "output": target_relative,
+                                    "output_sha256": _file_sha256(target)}
+        except Exception as exc:
+            reason = str(exc)
+            try:
+                target.unlink(missing_ok=True)
+            except OSError as cleanup_error:
+                reason += f"; stale generated output could not be removed: {cleanup_error}"
+            errors.append({"resource": resource_id, "file": str(source), "reason": reason})
+        if progress_callback:
+            progress_callback({"phase": "readable_export", "files": number, "total": total,
+                               "message": f"Prepared supported map resource {number:,} of {total:,}"})
+    # Delete only paths recorded as generated by this cache, never user project files.
+    for resource_id, row in previous.items():
+        if resource_id not in current:
+            stale = output_root / str(row.get("output", ""))
+            try:
+                stale.resolve().relative_to(output_root.resolve())
+            except ValueError:
+                continue
+            if stale.is_file():
+                try:
+                    stale.unlink(missing_ok=True)
+                except OSError as exc:
+                    errors.append({"resource": resource_id, "file": str(stale),
+                                   "reason": f"source was removed, but stale generated cache could not be removed: {exc}"})
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps({"format": "darkeden-prepared-map-cache", "version": 2,
+                                         "maps": current}, sort_keys=True, indent=2) + "\n",
+                             encoding="utf-8")
+    for folder in sorted(output_root.rglob("*"), reverse=True):
+        if folder.is_dir():
+            try:
+                folder.rmdir()
+            except OSError:
+                pass
+    return exported + reused, errors
+
+
+def load_prepared_map_sources(workspace: Path) -> dict[str, Path]:
+    manifest = Path(workspace) / "prepared" / "map-cache-manifest.json"
+    root = Path(workspace) / "prepared" / "readable"
+    try:
+        rows = json.loads(manifest.read_text(encoding="utf-8")).get("maps", {})
+    except (OSError, ValueError):
+        return {}
+    result = {}
+    for resource_id, row in rows.items():
+        relative = Path(str(row.get("output", "")))
+        if relative.is_absolute() or ".." in relative.parts:
+            continue
+        candidate = root / relative
+        if candidate.is_file():
+            result[resource_id] = candidate
+    return result
 
 
 class RpkExtractionWorker(QThread):
@@ -308,6 +449,7 @@ class MapCanvas(QGraphicsView):
         self.object_animation_sources: dict[str, AnimationFrameSource] = {}
         self.authentic_tile_art = False
         self.render_warnings: list[str] = []
+        self.persistent_render_cache: Path | None = None
 
     def load_document(self, document: dict[str, Any], visual_resources: dict[str, Path] | None = None,
                       server_overlay: dict[str, Any] | None = None,
@@ -534,8 +676,7 @@ class MapCanvas(QGraphicsView):
         raw = sprite_rgba(sprite)
         return QImage(raw, width, height, width * 4, QImage.Format.Format_RGBA8888).copy()
 
-    @classmethod
-    def _sprite_pixmap(cls, provider: IndexedSpriteSource, sprite_id: int,
+    def _sprite_pixmap(self, provider: IndexedSpriteSource, sprite_id: int,
                        sprite: dict[str, Any] | None = None,
                        color_set_ids: tuple[int, ...] | None = None) -> QPixmap:
         key = (f"darkeden:{provider.pack_fingerprint}:{provider.index_fingerprint}:"
@@ -543,16 +684,53 @@ class MapCanvas(QGraphicsView):
         cached = QPixmapCache.find(key)
         if cached is not None:
             return cached
+        persistent = None
+        if self.persistent_render_cache is not None:
+            cache_name = hashlib.sha256(key.encode("utf-8")).hexdigest() + ".png"
+            persistent = self.persistent_render_cache / cache_name
+            if persistent.is_file():
+                pixmap = QPixmap(str(persistent))
+                if not pixmap.isNull():
+                    try:
+                        os.utime(persistent, None)
+                    except OSError:
+                        pass
+                    QPixmapCache.insert(key, pixmap)
+                    return pixmap
         sprite = sprite or provider.get(sprite_id)
         if color_set_ids is None:
-            image = cls._qimage(sprite)
+            image = self._qimage(sprite)
         else:
             raw = rasterize_indexed_sprite(sprite, tuple(color_set_ids))
             image = QImage(raw, int(sprite["width"]), int(sprite["height"]),
                            int(sprite["width"]) * 4, QImage.Format.Format_RGBA8888).copy()
         pixmap = QPixmap.fromImage(image)
         QPixmapCache.insert(key, pixmap)
+        if persistent is not None:
+            persistent.parent.mkdir(parents=True, exist_ok=True)
+            temp = persistent.with_suffix(".partial.png")
+            if pixmap.save(str(temp), "PNG"):
+                temp.replace(persistent)
+                self._persistent_cache_write_count = getattr(self, "_persistent_cache_write_count", 0) + 1
+                if self._persistent_cache_write_count % 128 == 0:
+                    self._trim_persistent_render_cache()
         return pixmap
+
+    def _trim_persistent_render_cache(self, max_bytes: int = 512 * 1024 * 1024):
+        """Bound persistent raster thumbnails; source packs remain authoritative."""
+        if self.persistent_render_cache is None:
+            return
+        try:
+            entries = sorted((path.stat().st_mtime_ns, path, path.stat().st_size)
+                             for path in self.persistent_render_cache.glob("*.png"))
+            total = sum(size for _, _, size in entries)
+            for _mtime, path, size in entries:
+                if total <= max_bytes:
+                    break
+                path.unlink(missing_ok=True)
+                total -= size
+        except OSError:
+            return
 
     def drawForeground(self, painter: QPainter, rect: QRectF):
         if not self.layers.get("grid", False) or not self.map_doc:
@@ -880,11 +1058,14 @@ class MapsPage(QWidget):
     map_selected = Signal(Path, dict)
     MAX_ASSET_ROWS = 300
 
-    def __init__(self, projects: list[dict[str, Any]], catalog: dict[str, Any], client_root: Path | None, parent=None):
+    def __init__(self, projects: list[dict[str, Any]], catalog: dict[str, Any], client_root: Path | None,
+                 prepared_sources: dict[str, Path] | None = None, render_cache: Path | None = None, parent=None):
         super().__init__(parent)
         self.projects = projects
         self.catalog = catalog
         self.client_root = client_root
+        self.prepared_sources = dict(prepared_sources or {})
+        self.prepared_for_path: dict[Path, Path] = {}
         self.sources: list[Path] = []
         self.source_labels: list[str] = []
         self.current_path: Path | None = None
@@ -911,13 +1092,18 @@ class MapsPage(QWidget):
                 path = resolve_catalog_asset_path(entity, self.client_root)
                 if path.is_file() and path.suffix.casefold() == ".map":
                     self.sources.append(path)
-                    self.source_labels.append(f"Installed client  /  {path.stem} · Zone {model.get('zone_id')}")
+                    prepared = self.prepared_sources.get(resource_id)
+                    suffix = " · prepared cache" if prepared and prepared.is_file() else ""
+                    self.source_labels.append(f"Installed client  /  {path.stem} · Zone {model.get('zone_id')}{suffix}")
+                    if prepared and prepared.is_file():
+                        self.prepared_for_path[path.resolve()] = prepared
                     self.browser.addItem(self.source_labels[-1])
         self.browser.currentRowChanged.connect(self._select_row)
         search = QLineEdit()
         search.setPlaceholderText("Search zones and projects…")
         search.textChanged.connect(self._filter_maps)
         self.canvas = MapCanvas()
+        self.canvas.persistent_render_cache = Path(render_cache) if render_cache else None
         canvas_container = QWidget()
         cv = QVBoxLayout(canvas_container)
         toolbar = QHBoxLayout()
@@ -1003,7 +1189,8 @@ class MapsPage(QWidget):
             return
         path = self.sources[row]
         try:
-            doc = load_map(path)
+            prepared = self.prepared_for_path.get(path.resolve())
+            doc = load_map(prepared if prepared and prepared.is_file() else path)
         except Exception as exc:
             QMessageBox.critical(self, "Map load failed", str(exc))
             return
@@ -1145,7 +1332,12 @@ class MainWindow(QMainWindow):
         self.settings = self._read_settings()
         options = options or argparse.Namespace(catalog=None, client_root=None, client_source_root=None,
                                                server_root=None, projects_root=None)
-        self.catalog_path = Path(options.catalog or self.settings.get("catalog", DEFAULT_CATALOG)).expanduser()
+        self.resource_workspace = Path(self.settings.get(
+            "resource_workspace", Path.home() / "DarkEdenStudioWorkspace")).expanduser()
+        prepared_catalog = self.resource_workspace / "resource-catalog.json.gz"
+        default_catalog = (prepared_catalog if prepared_catalog.is_file()
+                           else self.settings.get("catalog", DEFAULT_CATALOG))
+        self.catalog_path = Path(options.catalog or default_catalog).expanduser()
         saved_roots = self.settings.get("resource_roots", {})
         install_value = options.client_root or saved_roots.get("client-install") or self.settings.get("client_root")
         source_value = options.client_source_root or saved_roots.get("client-source")
@@ -1155,8 +1347,7 @@ class MainWindow(QMainWindow):
                                 ("client-install", install_value)) if value}
         self.client_root = self.resource_roots.get("client-install")
         self.projects_root = Path(options.projects_root or self.settings.get("projects_root", PROJECT_ROOT)).expanduser()
-        self.resource_workspace = Path(self.settings.get(
-            "resource_workspace", Path.home() / "DarkEdenStudioWorkspace")).expanduser()
+        self.prepared_maps_enabled = bool(self.settings.get("prepared_maps", True))
         try:
             self.catalog = load_catalog(self.catalog_path)
         except Exception as exc:
@@ -1170,6 +1361,9 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self.statusBar().showMessage(f"Catalog: {len(self.catalog['entities']):,} resources · {len(self.projects)} project(s) loaded")
         self._select_default_map()
+        if not options.catalog and prepared_catalog.is_file() and self.resource_roots.get("server", ROOT).is_dir():
+            QTimer.singleShot(0, lambda: self._start_preparation(
+                export_maps=self.prepared_maps_enabled, force_rebuild=False, automatic=True))
 
     def _read_settings(self):
         try:
@@ -1184,7 +1378,8 @@ class MainWindow(QMainWindow):
                                       "client_root": str(self.client_root) if self.client_root else "",
                                       "resource_roots": {key: str(path) for key, path in self.resource_roots.items()},
                                       "projects_root": str(self.projects_root),
-                                      "resource_workspace": str(self.resource_workspace)}, indent=2) + "\n", encoding="utf-8")
+                                      "resource_workspace": str(self.resource_workspace),
+                                      "prepared_maps": self.prepared_maps_enabled}, indent=2) + "\n", encoding="utf-8")
 
     def _build_ui(self):
         self._build_menus()
@@ -1192,8 +1387,7 @@ class MainWindow(QMainWindow):
         top.setDocumentMode(True)
         top.setMovable(False)
         self.tabs = top
-        self.maps = MapsPage(self.projects, self.catalog, self.client_root)
-        self.maps.canvas.undo_stack = self.undo_stack
+        self.maps = self._make_maps_page()
         self.undo_stack.cleanChanged.connect(self._update_window_title)
         top.addTab(self.maps, "Maps")
         self.inspector = QTextEdit()
@@ -1242,8 +1436,70 @@ class MainWindow(QMainWindow):
         self.preparation_bar.hide()
         self.statusBar().addPermanentWidget(self.preparation_status, 1)
         self.statusBar().addPermanentWidget(self.preparation_bar)
-        self.maps.canvas.selection_changed.connect(self.show_map_selection)
-        self.maps.map_selected.connect(self.show_map)
+
+    def _make_maps_page(self):
+        page = MapsPage(self.projects, self.catalog, self.client_root,
+                        prepared_sources=load_prepared_map_sources(self.resource_workspace),
+                        render_cache=self.resource_workspace / "cache" / "rendered-sprites")
+        page.canvas.undo_stack = self.undo_stack
+        page.canvas.selection_changed.connect(self.show_map_selection)
+        page.map_selected.connect(self.show_map)
+        return page
+
+    def _activate_prepared_catalog(self, catalog_path: Path):
+        """Switch browsers and map resolution to the prepared shared catalog."""
+        catalog = load_catalog(catalog_path)
+        self.catalog_path, self.catalog = Path(catalog_path), catalog
+        self.resource_roots.update(project_resource_roots(self.projects))
+        if self.undo_stack.isClean():
+            old_maps = self.maps
+            old_path = old_maps.current_path
+            old_scale = old_maps.canvas.transform().m11()
+            old_layers = dict(old_maps.canvas.layers)
+            new_maps = self._make_maps_page()
+            index = self.tabs.indexOf(old_maps)
+            self.tabs.removeTab(index)
+            self.tabs.insertTab(index, new_maps, "Maps")
+            self.maps = new_maps
+            old_maps.deleteLater()
+            for name, enabled in old_layers.items():
+                if name in new_maps.layer_boxes:
+                    new_maps.layer_boxes[name].setChecked(enabled)
+                elif name == "grid":
+                    new_maps.grid_box.setChecked(enabled)
+            selected = next((i for i, path in enumerate(new_maps.sources)
+                             if old_path and path.resolve() == old_path.resolve()), -1)
+            if selected >= 0:
+                new_maps.browser.setCurrentRow(selected)
+                if old_scale > 0:
+                    new_maps.canvas.scale(old_scale, old_scale)
+            else:
+                self._select_default_map()
+        else:
+            # Keep the live editable scene and its undo history intact. Updated
+            # decoded map sources are used next time an installed map is opened.
+            self.maps.catalog = catalog
+            self.maps.prepared_sources = load_prepared_map_sources(self.resource_workspace)
+            self.maps.prepared_for_path.clear()
+            for resource_id, entity in catalog.get("entities", {}).items():
+                if entity.get("map_model", {}).get("format") != "darkeden-client-map" or not self.client_root:
+                    continue
+                prepared = self.maps.prepared_sources.get(resource_id)
+                if prepared and prepared.is_file():
+                    try:
+                        resolved = resolve_catalog_asset_path(entity, self.client_root)
+                    except ValueError:
+                        continue
+                    self.maps.prepared_for_path[resolved.resolve()] = prepared
+        for index in range(self.tabs.count()):
+            page = self.tabs.widget(index)
+            if isinstance(page, CatalogPage):
+                page.catalog = catalog
+                page.all_entities = categorized_entities(catalog, page.title)
+                page.populate()
+        self._save_settings()
+        self.statusBar().showMessage(
+            f"Prepared workspace active · {len(catalog['entities']):,} resources · {len(self.projects)} project(s)")
 
     def _build_menus(self):
         file_menu = self.menuBar().addMenu("File")
@@ -1587,24 +1843,38 @@ class MainWindow(QMainWindow):
         if not path:
             return
         self.resource_workspace = Path(path).expanduser()
-        self._save_settings()
         export_maps = QMessageBox.question(
             self, "Readable map sources",
-            "Also export supported MAP, SMP, and SSI files to a readable/ folder in this workspace?\n\n"
-            "Original resources remain untouched.",
+            "Prepare reusable MAP, SMP, and SSI decoded resources for faster map opening?\n\n"
+            "Generated files are kept under prepared/ and will not overwrite project-authored sources.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes) == QMessageBox.StandardButton.Yes
+        self.prepared_maps_enabled = export_maps
+        force_rebuild = QMessageBox.question(
+            self, "Full resource rebuild",
+            "Force a full cache rebuild? This clears only generated indexes and prepared map caches.\n"
+            "Project source files and original client/server resources are kept.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
+        self._save_settings()
+        self._start_preparation(export_maps, force_rebuild)
+
+    def _start_preparation(self, export_maps: bool, force_rebuild: bool = False,
+                            automatic: bool = False):
+        if getattr(self, "resource_preparation_worker", None) and self.resource_preparation_worker.isRunning():
+            return
         server_root = self.resource_roots.get("server", ROOT)
         client_roots = [self.resource_roots[key] for key in ("client-install", "client-source")
-                        if key in self.resource_roots]
+                        if key in self.resource_roots and self.resource_roots[key].is_dir()]
         self.prepare_action.setEnabled(False)
         self.preparation_bar.setRange(0, 0)
         self.preparation_bar.show()
-        self.preparation_status.setText("Starting resource preparation…")
-        worker = ResourcePreparationWorker(server_root, client_roots, self.resource_workspace, export_maps)
+        self.preparation_status.setText("Refreshing prepared resources…" if automatic else "Starting resource preparation…")
+        worker = ResourcePreparationWorker(server_root, client_roots, self.resource_workspace,
+                                           export_maps, force_rebuild)
         worker.progress.connect(self._resource_preparation_progress)
-        worker.completed.connect(self._resource_preparation_complete)
-        worker.failed.connect(self._resource_preparation_failed)
+        worker.completed.connect(lambda result: self._resource_preparation_complete(result, automatic))
+        worker.failed.connect(lambda message: self._resource_preparation_failed(message, automatic))
         worker.finished.connect(lambda: self.prepare_action.setEnabled(True))
         self.resource_preparation_worker = worker
         worker.start()
@@ -1622,26 +1892,34 @@ class MainWindow(QMainWindow):
         self.preparation_status.setText(message)
         self.build_output.setPlainText(message)
 
-    def _resource_preparation_complete(self, result: dict[str, Any]):
+    def _resource_preparation_complete(self, result: dict[str, Any], automatic: bool = False):
+        try:
+            self._activate_prepared_catalog(Path(result["catalog"]))
+        except Exception as exc:
+            self._resource_preparation_failed(f"Preparation completed, but its catalog could not be activated: {exc}", automatic)
+            return
         self.preparation_bar.setRange(0, 1)
         self.preparation_bar.setValue(1)
         self.preparation_status.setText(
-            f"Prepared {int(result['entities']):,} resources · {int(result['dependencies']):,} links")
+            f"Prepared {int(result['entities']):,} resources · {int(result['dependencies']):,} links · "
+            f"{int(result.get('resource_failures', 0))} resource issue(s)")
         self.build_output.setPlainText(
-            "Resource workspace prepared.\n\n"
+            ("Prepared workspace incrementally refreshed.\n\n" if automatic else "Resource workspace prepared.\n\n") +
             f"Persistent combined catalog: {result['catalog']}\n"
             f"Client resources inventoried: {int(result['client_files']):,}\n"
             f"File hashes reused from prior preparation: {int(result['reused_hashes']):,}\n"
-            f"Readable MAP/SMP/SSI sources exported: {int(result['readable_maps']):,}\n\n"
-            "The catalog and inventory are safe workspace outputs. Client/server roots were read only.")
+            f"Prepared map resources reused or refreshed: {int(result['readable_maps']):,}\n"
+            f"Resource failures: {int(result.get('resource_failures', 0))} (details: {result.get('errors')})\n\n"
+            "Generated cache/index files are separate from authored project sources. Client/server roots were read only.")
         QTimer.singleShot(6000, self.preparation_bar.hide)
 
-    def _resource_preparation_failed(self, message: str):
+    def _resource_preparation_failed(self, message: str, automatic: bool = False):
         self.preparation_bar.setRange(0, 1)
         self.preparation_bar.setValue(0)
         self.preparation_status.setText("Resource preparation failed")
         self.build_output.setPlainText(f"Resource workspace preparation failed:\n{message}")
-        QMessageBox.critical(self, "Resource preparation failed", message)
+        if not automatic:
+            QMessageBox.critical(self, "Resource preparation failed", message)
 
     def extract_rpk_archive(self):
         archive, _ = QFileDialog.getOpenFileName(self, "Choose RPK archive", str(self.client_root or Path.home()),

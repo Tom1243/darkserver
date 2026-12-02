@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app import MAP_CELL_H, MAP_CELL_W, MapCanvas, pick_object_hit, scene_to_tile, tile_to_scene
+from app import (MAP_CELL_H, MAP_CELL_W, MapCanvas, pick_object_hit, scene_to_tile,
+                 tile_to_scene, prepare_readable_maps, load_prepared_map_sources)
 from content_tools.maps import encode_client_map, load_map_resource, save_map_document_source
 
 
@@ -37,6 +38,51 @@ class MapEditorCoordinateTests(unittest.TestCase):
             save_map_document_source(doc, target, "MangHollow.map")
             reloaded = load_map_resource(target)
         self.assertEqual(original, encode_client_map(reloaded))
+
+    def test_preparation_continues_after_bad_resource_and_keeps_authored_sources(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            server = root / "server"
+            data = server / "data"
+            data.mkdir(parents=True)
+            client = root / "client"
+            map_dir = client / "Data" / "Map"
+            map_dir.mkdir(parents=True)
+            (client / "Data" / "Info").mkdir()
+            doc = {"format": "darkeden-client-map", "version": 1,
+                   "header": {"version": b"=MAP_2000_05_10=", "zone_id": 1,
+                              "zone_group_id": 0, "zone_name": b"test", "zone_type": 0,
+                              "zone_level": 0, "description": b"", "type_width": 1},
+                   "tile_file_position": 0, "object_file_position": 0, "width": 1,
+                   "height": 1, "tiles": [{"x": 0, "y": 0, "sprite_id": 0,
+                                             "properties": 0, "light": 0}],
+                   "objects": [], "trailing_bytes": b""}
+            good = map_dir / "good.map"
+            good.write_bytes(encode_client_map(doc))
+            bad = map_dir / "bad.map"
+            bad.write_bytes(b"broken map")
+            workspace = root / "workspace"
+            authored = workspace / "projects" / "source.map.json"
+            authored.parent.mkdir(parents=True)
+            authored.write_text("authored content", encoding="utf-8")
+
+            count, failures = prepare_readable_maps(server, [client], workspace)
+            self.assertEqual(1, count)
+            self.assertEqual(1, len(failures))
+            self.assertEqual(str(bad), failures[0]["file"])
+            prepared = load_prepared_map_sources(workspace)
+            self.assertIn("file:client-install:Data/Map/good.map", prepared)
+            self.assertEqual("authored content", authored.read_text(encoding="utf-8"))
+
+            count, failures = prepare_readable_maps(server, [client], workspace)
+            self.assertEqual(1, count)  # same two source resources were reused
+            self.assertEqual(1, len(failures))
+            self.assertEqual("authored content", authored.read_text(encoding="utf-8"))
+
+            bad.unlink()
+            prepare_readable_maps(server, [client], workspace)
+            self.assertNotIn("file:client-install:Data/Map/bad.map", load_prepared_map_sources(workspace))
+            self.assertEqual("authored content", authored.read_text(encoding="utf-8"))
 
     def test_map_canvas_does_not_create_hidden_grid_item_per_tile(self):
         source = ROOT / "content/projects/project-mang/maps/source/client/MangHollow.map.json"

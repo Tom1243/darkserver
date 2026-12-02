@@ -304,7 +304,8 @@ def decode_smp(data: bytes) -> dict[str, Any]:
             cell: dict[str, Any] = {"x": x, "y": y, "flags": flags}
             if flags & 0x80:
                 (portal_type,) = r.unpack("<B")
-                portal: dict[str, Any] = {"type": portal_type, "type_name": _PORTAL_NAMES.get(portal_type, "unknown")}
+                portal: dict[str, Any] = {"type": portal_type,
+                                          "type_name": _PORTAL_NAMES.get(portal_type, "unknown")}
                 if portal_type in (0, 1, 2, 5, 6, 7):
                     (target_zone, target_x, target_y) = r.unpack("<HBB")
                     portal["targets"] = [{"zone_id": target_zone, "x": target_x, "y": target_y}]
@@ -312,10 +313,12 @@ def decode_smp(data: bytes) -> dict[str, Any]:
                     (count,) = r.unpack("<B")
                     portal["targets"] = [dict(zip(("zone_id", "x", "y"), r.unpack("<HBB"))) for _ in range(count)]
                 else:
-                    # This enum value has no payload contract in Zone::load.
-                    # Preserve it as opaque but fail closed because later cell boundaries
-                    # cannot be established safely.
-                    raise MapFormatError(f"unsupported portal type {portal_type} at ({x},{y})")
+                    # Zone::reload consumes only the portal type byte for enum
+                    # values it does not handle, sets bAddPortal=false, and
+                    # continues at the next cell. Preserve the marker with no
+                    # invented payload so later cell boundaries stay exact.
+                    portal["targets"] = []
+                    portal["engine_behavior"] = "unknown_type_ignored_without_payload"
                 cell["portal"] = portal
             cells.append(cell)
     return {"format": "darkeden-server-smp", "version": 1, "header": header,
@@ -342,16 +345,17 @@ def encode_smp(doc: dict[str, Any]) -> bytes:
             if not portal:
                 raise MapFormatError(f"portal flag set without portal data at ({x},{y})")
             portal_type = int(portal["type"])
-            if portal_type not in _PORTAL_NAMES:
-                raise MapFormatError(f"unsupported portal type {portal_type} at ({x},{y})")
             out.extend(struct.pack("<B", portal_type))
             targets = portal.get("targets", [])
-            if portal_type == 3:
+            if portal_type in (0, 1, 2, 5, 6, 7):
+                if len(targets) != 1:
+                    raise MapFormatError(f"portal type {portal_type} needs exactly one target")
+            elif portal_type == 3:
                 if len(targets) > 255:
                     raise MapFormatError("multi-target portal has more than 255 targets")
                 out.extend(struct.pack("<B", len(targets)))
-            elif len(targets) != 1:
-                raise MapFormatError(f"portal type {portal_type} needs exactly one target")
+            elif targets:
+                raise MapFormatError(f"unknown portal type {portal_type} has no engine payload contract")
             for target in targets:
                 out.extend(struct.pack("<HBB", int(target["zone_id"]), int(target["x"]), int(target["y"])))
         elif portal:
