@@ -25,6 +25,11 @@ To include client declarations and any client assets available in that checkout:
 python3 -m content_tools resource-catalog --client-root /path/to/darkclient
 ```
 
+The builder also indexes the structured English translation checkpoint found
+under the server root's `localization/` directory. Point at another copy with
+`--localization-root /path/to/localization`; Studio can separately configure
+the localization filesystem root under **Tools → Set English localization root**.
+
 The client argument is optional. The catalog always indexes the server
 definitions. When provided, it reads `VS_UI_filepath.h`, records known visual
 tool locations, and indexes assets present under `English/Data` or
@@ -39,6 +44,29 @@ Packed sprite and animation formats are documented in
 [`VISUAL_RESOURCE_FOUNDATION.md`](VISUAL_RESOURCE_FOUNDATION.md).
 Installed client identity, runtime path, and cross-resource requirements are
 documented in [`CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md`](CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md).
+
+## Stock NPC placement and display text
+
+`NPC.ZoneID` identifies a server NPC definition's zone association, while
+`Triggers.Actions` can establish the runtime zone, tile, and facing through a
+`SetPosition` action. Catalog generation now decodes the action's MySQL escape
+sequences, stores a parsed `trigger_model`, and links each uniquely name-matched
+trigger to its NPC identity and destination zone. Studio follows those catalog
+relationships when showing stock NPCs on a MAP. Multiple or unmatched trigger
+owners are not promoted to verified NPC placement links.
+
+The seed SQL file is UTF-8 text with legacy CP949 payloads represented through
+Latin-1 code points. The catalog builder now reads the SQL syntax as UTF-8;
+`content_tools.text_encoding.decode_legacy_text` repairs the known legacy
+representations for display without rewriting source. For English NPC names,
+the structured English checkpoint is indexed under a `localization` root and
+joined to server NPC definitions by exact `NPCID`. Studio may also follow
+`client-npc-record -> NPC.inf` catalog edges to use the installed client's
+active/English name record. Existing `EName` fields remain the English source
+for monsters and applicable database definitions. Script-level dialogue and
+choice translations are indexed and linked to the exact `ScriptID` as inferred
+candidates; the missing NPCScript.inf parser means segment identity is not
+verified yet. Item/skill translations are not joined by filename similarity.
 
 For a large installed `Data/` tree, inventory files in flushed JSONL batches
 before the dependency join. Hashes are streamed and visual payloads can be

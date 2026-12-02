@@ -2,12 +2,17 @@ from __future__ import annotations
 
 import unittest
 import tempfile
+import gzip
+import json
+import struct
 from pathlib import Path
 from core import compile_map_project_to_staging
 
 from core import (discover_projects, match_map_catalog_entity,
                   resolve_catalog_asset_path, resolve_catalog_resource_path, resolve_map_visual_resources,
-                  resource_root_for_id, project_resource_roots, map_server_overlay)
+                  resource_root_for_id, project_resource_roots, map_server_overlay,
+                  catalog_entity_label, categorized_entities)
+from content_tools.text_encoding import decode_legacy_text
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -82,6 +87,89 @@ class StudioCoreTests(unittest.TestCase):
         self.assertEqual([{"mtype": 13361, "count": 10, "name": "Mang", "definition_found": True,
                            "position_status": "zone-configured; live spawn positions are not static MAP data"}],
                          overlay["monsters"])
+
+    def test_stock_npc_placements_follow_global_catalog_triggers(self):
+        with gzip.open(ROOT / "content/catalogs/resource-catalog.json.gz", "rt", encoding="utf-8") as stream:
+            catalog = json.load(stream)
+        overlay = map_server_overlay(catalog, [], 2021)
+        self.assertEqual(3, len(overlay["npcs"]))
+        smairovich = next(npc for npc in overlay["npcs"] if str(npc["npc_id"]) == "108")
+        self.assertEqual((31, 17, 1), (smairovich["position"]["x"], smairovich["position"]["y"],
+                                      smairovich["position"]["direction"]))
+        self.assertEqual("trigger-configured", smairovich["position_status"])
+        next_zone = map_server_overlay(catalog, [], 2022)
+        self.assertTrue(any(npc["position"] and npc["position"]["x"] == 38
+                            for npc in next_zone["npcs"]))
+
+    def test_stock_monsters_show_configured_population_not_fake_positions(self):
+        with gzip.open(ROOT / "content/catalogs/resource-catalog.json.gz", "rt", encoding="utf-8") as stream:
+            catalog = json.load(stream)
+        overlay = map_server_overlay(catalog, [], 11)
+        self.assertGreater(len(overlay["monsters"]), 0)
+        self.assertTrue(all(group["count"] > 0 and group["definition_found"]
+                            for group in overlay["monsters"]))
+        self.assertTrue(all(group["position_status"].startswith("zone-configured")
+                            and "position" not in group for group in overlay["monsters"]))
+
+    def test_legacy_text_decoder_repairs_seed_mojibake_and_cp949_bytes(self):
+        self.assertEqual("안녕", decode_legacy_text("안녕".encode("cp949")))
+        recovered = decode_legacy_text("Â¸Ã§ÃÂ³Â²Â®")
+        self.assertTrue(any("\uac00" <= char <= "\ud7a3" for char in recovered))
+
+    def test_english_npc_name_uses_catalog_link_and_configured_root(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            npc_info = root / "English/Data/Info/NPC.inf"
+            npc_info.parent.mkdir(parents=True)
+            name, description = b"Mang Keeper", b"Hollow guide"
+            npc_info.write_bytes(
+                struct.pack("<iI", 1, 8002) + struct.pack("<i", len(name)) + name +
+                struct.pack("<i", 0) + struct.pack("<i", len(description)) + description +
+                struct.pack("<i", 44))
+            catalog = {"entities": {
+                "db:NPC:8002:8002:MangKeeper": {"kind": "npc", "table": "NPC",
+                    "data": {"Name": "MangKeeper", "NPCID": "8002", "ZoneID": "8002",
+                             "SpriteType": "44", "Race": "4"}},
+                "db:Triggers:16001": {"table": "Triggers", "data": {"TriggerID": "16001",
+                    "NPC": "MangKeeper", "Actions": "ActionType : SetPosition\\nZoneID : 8002\\nX : 34\\nY : 30\\nDir : 1"},
+                    "trigger_model": {"set_positions": [{"zone_id": 8002, "x": 34, "y": 30,
+                                                            "direction": 1}]}},
+                "file:client-source:English/Data/Info/NPC.inf": {"kind": "client_asset",
+                    "source": "English/Data/Info/NPC.inf"}},
+                "dependencies": [{"from": "client-npc-record:Data/Info/NPC.inf:8002",
+                                  "to": "file:client-source:English/Data/Info/NPC.inf",
+                                  "relation": "record_in_client_resource"}]}
+            overlay = map_server_overlay(catalog, [], 8002, {"client-source": root})
+            self.assertEqual("Mang Keeper", overlay["npcs"][0]["display_name"])
+
+    def test_catalog_browser_labels_follow_language_without_mutating_source(self):
+        npc_id = "db:NPC:108:2021:legacy-name"
+        locale_id = "localized:English:NPC:108"
+        catalog = {"entities": {locale_id: {"kind": "localized_resource_record", "locale": "English",
+                        "record_kind": "NPC", "data": {"id": 108, "name": "Smilovich"}}},
+                   "dependencies": [{"from": npc_id, "to": locale_id, "relation": "has_locale_variant"}]}
+        entity = {"kind": "npc", "data": {"NPCID": "108", "Name": "legacy-name"}}
+        self.assertEqual("Smilovich", catalog_entity_label(catalog, npc_id, entity, "English"))
+        self.assertEqual(decode_legacy_text("legacy-name"),
+                         catalog_entity_label(catalog, npc_id, entity, "Source"))
+
+    def test_dialogue_browser_includes_script_and_translation_candidates(self):
+        script_id = "db:Script:200"
+        translation_id = "localized:English:NPCDialogue:200:0"
+        catalog = {"entities": {script_id: {"kind": "database_resource", "table": "Script",
+                                            "data": {"ScriptID": "200"}},
+                                 translation_id: {"kind": "localized_resource_record", "locale": "English",
+                                     "record_kind": "NPCDialogue", "data": {"script_id": 200,
+                                                                                  "dialogue_index": 0,
+                                                                                  "english": "Welcome."}}},
+                   "dependencies": [{"from": script_id, "to": translation_id,
+                                     "relation": "has_script_translation_candidate", "status": "inferred"}]}
+        rows = categorized_entities(catalog, "Dialogue")
+        self.assertEqual({script_id, translation_id}, {rid for rid, _ in rows})
+        self.assertIn("candidate", catalog_entity_label(catalog, script_id,
+                        catalog["entities"][script_id], "English"))
+        self.assertIn("Welcome.", catalog_entity_label(catalog, translation_id,
+                        catalog["entities"][translation_id], "English"))
 
     def test_staging_compile_checks_client_server_collision_pair(self):
         source_root = ROOT / "content/projects/project-mang/maps/source"

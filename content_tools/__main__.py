@@ -164,7 +164,9 @@ def resource_catalog(args: argparse.Namespace) -> int:
                                      inspect_client_visuals=not args.defer_client_visual_decode,
                                      inventory_checkpoint=Path(args.inventory_checkpoint)
                                      if args.inventory_checkpoint else None,
-                                     inventory_batch_size=args.inventory_batch_size)
+                                     inventory_batch_size=args.inventory_batch_size,
+                                     localization_root=Path(args.localization_root)
+                                     if args.localization_root else None)
     validate_resource_catalog(catalog)
     summary = catalog["summary"]
     print(f"Wrote unified resource catalog to {output}")
@@ -453,6 +455,7 @@ def main() -> int:
     p.add_argument("--inventory-checkpoint", help="write a root-relative JSONL client inventory in flushed batches before catalog relationship reconciliation")
     p.add_argument("--inventory-batch-size", type=int, default=128,
                    help="number of file records per durable inventory checkpoint batch (default: 128)")
+    p.add_argument("--localization-root", help="root containing structured English translation resources; defaults to server-root/localization")
     p.set_defaults(run=resource_catalog)
     p = sub.add_parser("verify-resource-catalog", help="validate catalog entity and dependency references")
     p.add_argument("--catalog", default=str(DEFAULT_RESOURCE_CATALOG))

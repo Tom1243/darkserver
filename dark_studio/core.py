@@ -12,7 +12,9 @@ from content_tools.maps import (compile_map_sources, load_map_resource,
 from content_tools.resources import load_resource_catalog, load_authored_sql_records
 from content_tools.sql_content import parse_literal_insert_rows
 from content_tools.client_dependencies import resolve_creature_visual_dependencies
+from content_tools.client_npc import npc_info_entries
 from content_tools.visual import decode_creature_frame_pack, decode_offset_index
+from content_tools.text_encoding import decode_legacy_text
 
 PROJECT_FORMAT = "darkeden-content-project"
 PROJECT_VERSION = 1
@@ -104,8 +106,57 @@ def categorized_entities(catalog: dict[str, Any], kind: str) -> list[tuple[str, 
                "Quests": {"quest", "quest_source"}, "Dialogue": {"dialogue", "dialogue_script"},
                "Assets": {"client_file", "client_resource", "visual_resource", "zone"}}
     allowed = mapping.get(kind, set())
+    def include(entity: dict[str, Any]) -> bool:
+        if entity.get("kind") in allowed:
+            return True
+        if kind == "Dialogue" and entity.get("table") == "Script":
+            return True
+        return (kind == "Dialogue" and entity.get("kind") == "localized_resource_record" and
+                entity.get("record_kind") in {"NPCDialogue", "NPCChoice"})
     return sorted(((rid, ent) for rid, ent in catalog.get("entities", {}).items()
-                   if ent.get("kind") in allowed), key=lambda item: item[0])
+                   if include(ent)), key=lambda item: item[0])
+
+
+def catalog_entity_label(catalog: dict[str, Any], resource_id: str,
+                         entity: dict[str, Any], display_language: str = "English") -> str:
+    """Return a readable catalog label without changing the authored data."""
+    data = entity.get("data", {})
+    if not isinstance(data, dict):
+        data = {}
+    if display_language.casefold() == "english":
+        if entity.get("kind") == "localized_resource_record" and entity.get("record_kind") in {"NPCDialogue", "NPCChoice"}:
+            data_text = entity.get("data", {}).get("english")
+            if data_text:
+                label = "English dialogue candidate" if entity.get("record_kind") == "NPCDialogue" else "English choice candidate"
+                return f"{label} · {data_text}"
+        for edge in catalog.get("dependencies", []):
+            if edge.get("from") != resource_id or edge.get("relation") != "has_locale_variant":
+                continue
+            localized = catalog.get("entities", {}).get(str(edge.get("to", "")), {})
+            if localized.get("locale") == "English":
+                name = localized.get("data", {}).get("name")
+                if name:
+                    return str(name)
+        if entity.get("table") == "Script":
+            script_id = str(data.get("ScriptID", resource_id.rsplit(":", 1)[-1]))
+            candidate = next((catalog.get("entities", {}).get(str(edge.get("to", "")), {}).get("data", {}).get("english")
+                              for edge in catalog.get("dependencies", [])
+                              if edge.get("from") == resource_id and edge.get("relation") == "has_script_translation_candidate"
+                              and catalog.get("entities", {}).get(str(edge.get("to", "")), {}).get("data", {}).get("english")), None)
+            return f"Script {script_id} · English candidate available" if candidate else f"Script {script_id}"
+        for key in ("EName", "EnglishName", "english_name", "Title", "title"):
+            if data.get(key):
+                return decode_legacy_text(str(data[key]))
+    else:
+        for key in ("HName", "Name", "FullName", "ShortName", "name", "title"):
+            if data.get(key):
+                return decode_legacy_text(str(data[key]))
+    for model_key in ("quest_model", "dialogue_model", "zone_model"):
+        model = entity.get(model_key, {})
+        for key in ("title", "name"):
+            if model.get(key):
+                return decode_legacy_text(str(model[key]))
+    return resource_id
 
 
 def load_map(path: Path) -> dict[str, Any]:
@@ -217,7 +268,8 @@ def resolve_map_visual_resources(catalog: dict[str, Any], map_resource_id: str,
 
 
 def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], zone_id: int,
-                       resource_roots: dict[str, Path] | None = None) -> dict[str, Any]:
+                       resource_roots: dict[str, Path] | None = None,
+                       display_language: str = "English") -> dict[str, Any]:
     """Resolve map-associated server definitions through catalog entities and project sources.
 
     Authored project rows are read from manifest-declared groups with the shared
@@ -232,8 +284,12 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
             rows["ZoneInfo"].append(dict(data))
         elif table == "MonsterInfo" and isinstance(data, dict):
             rows["MonsterInfo"].append(dict(data))
-        elif entity.get("kind") == "npc" and isinstance(data, dict) and str(data.get("ZoneID")) == str(zone_id):
+        elif entity.get("kind") == "npc" and isinstance(data, dict):
             rows["NPC"].append(dict(data))
+        elif table == "Triggers" and isinstance(data, dict):
+            row = dict(data)
+            row["_trigger_model"] = entity.get("trigger_model", {})
+            rows["Triggers"].append(row)
     evidence = []
     for project in projects:
         sql_source = project.get("resolved_resources", {}).get("server_sql")
@@ -265,8 +321,6 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
     # authored row for the same native identity while retaining catalog rows.
     unique = {}
     for npc in rows["NPC"]:
-        if str(npc.get("ZoneID", zone_id)) != str(zone_id):
-            continue
         unique[(str(npc.get("NPCID", "")), str(npc.get("Name", "")))] = npc
     npc_rows = list(unique.values())
     zone_rows = [row for row in rows["ZoneInfo"] if str(row.get("ZoneID")) == str(zone_id)]
@@ -277,27 +331,53 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
         for mtype, count in re.findall(r"\(\s*(\d+)\s*,\s*(\d+)\s*\)", str(zone.get("MonsterList", ""))):
             definition = monster_by_id.get(mtype, {})
             monsters.append({"mtype": int(mtype), "count": int(count),
-                             "name": definition.get("EName") or definition.get("HName") or f"MType {mtype}",
+                             "name": ((definition.get("EName") if display_language.casefold() == "english" else None)
+                                      or decode_legacy_text(str(definition.get("HName") or "")) or f"MType {mtype}"),
                              "definition_found": bool(definition),
                              "position_status": "zone-configured; live spawn positions are not static MAP data"})
-    trigger_npcs = {}
+    trigger_npcs: dict[str, list[dict[str, Any]]] = {}
     for trigger in rows["Triggers"]:
+        positions = trigger.get("_trigger_model", {}).get("set_positions", [])
+        if positions:
+            for position in positions:
+                if int(position.get("zone_id", -1)) == zone_id:
+                    trigger_npcs.setdefault(str(trigger.get("NPC", "")), []).append(
+                        {"x": int(position["x"]), "y": int(position["y"]),
+                         "direction": int(position.get("direction", 0)),
+                         "evidence": f"trigger {trigger.get('TriggerID')} SetPosition action"})
+            continue
         actions = str(trigger.get("Actions", ""))
-        fields = {key: value for key, value in re.findall(r"^\s*(ZoneID|X|Y|Dir)\s*:\s*(\d+)\s*$",
-                                                          actions, re.MULTILINE | re.IGNORECASE)}
-        if str(fields.get("ZoneID", "")) == str(zone_id) and "X" in fields and "Y" in fields:
-            trigger_npcs[str(trigger.get("NPC", ""))] = {"x": int(fields["X"]), "y": int(fields["Y"]),
-                                                            "direction": int(fields.get("Dir", "0")),
-                                                            "evidence": f"trigger {trigger.get('TriggerID')} SetPosition action"}
+        # Older prepared catalogs contain literal ``n`` where the SQL parser
+        # dropped a MySQL newline escape. Normalize only recognized field
+        # boundaries so those catalogs remain useful until refreshed.
+        actions = re.sub(r"n(?=[ \t]+(?:ActionType|ZoneID|X|Y|Dir)\s*:)", "\n", actions,
+                         flags=re.IGNORECASE)
+        for block in re.split(r"(?=ActionType\s*:\s*SetPosition\b)", actions, flags=re.IGNORECASE):
+            if not re.match(r"\s*ActionType\s*:\s*SetPosition\b", block, re.IGNORECASE):
+                continue
+            block = re.split(r"ActionType\s*:", block, maxsplit=1, flags=re.IGNORECASE)[-1]
+            fields = {key.casefold(): value for key, value in re.findall(
+                r"^\s*(ZoneID|X|Y|Dir)\s*:\s*(\d+)\s*$", block, re.MULTILINE | re.IGNORECASE)}
+            if str(fields.get("zoneid", "")) == str(zone_id) and "x" in fields and "y" in fields:
+                trigger_npcs.setdefault(str(trigger.get("NPC", "")), []).append(
+                    {"x": int(fields["x"]), "y": int(fields["y"]),
+                     "direction": int(fields.get("dir", "0")),
+                     "evidence": f"trigger {trigger.get('TriggerID')} SetPosition action"})
+    translated_names = (_catalog_npc_display_names(catalog, resource_roots or {})
+                        if display_language.casefold() == "english" else {})
     npcs = []
     for npc in npc_rows:
         name = str(npc.get("Name", ""))
-        location = trigger_npcs.get(name)
+        location = next(iter(trigger_npcs.get(name, [])), None)
+        if str(npc.get("ZoneID", "")) != str(zone_id) and not location:
+            continue
         coords = location or (dict(x=int(npc["X"]), y=int(npc["Y"])) if npc.get("X") is not None and npc.get("Y") is not None else None)
-        entry = {"name": name, "npc_id": npc.get("NPCID"), "sprite_type": npc.get("SpriteType"),
+        display_name = translated_names.get(int(npc.get("NPCID", -1)), "") or decode_legacy_text(name)
+        entry = {"name": name, "display_name": display_name,
+                 "npc_id": npc.get("NPCID"), "sprite_type": npc.get("SpriteType"),
                  "race": npc.get("Race"), "main_color": int(npc.get("MainColor", 0) or 0),
                  "sub_color": int(npc.get("SubColor", 0) or 0), "position": coords,
-                 "position_status": "configured" if coords else "zone association found; static position unresolved"}
+                 "position_status": "trigger-configured" if location else "configured" if coords else "zone association found; static position unresolved"}
         if coords and resource_roots:
             try:
                 entry["visual_frames"] = resolve_creature_preview_frames(
@@ -326,6 +406,54 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
                 spawn["visual_status"] = "placeholder: no compatible client creature frame"
     return {"zone_id": zone_id, "zone": zone, "npcs": npcs, "monsters": monsters,
             "evidence": evidence, "source_status": "catalog and manifest-declared project sources"}
+
+
+def _catalog_npc_display_names(catalog: dict[str, Any], roots: dict[str, Path]) -> dict[int, str]:
+    """Read NPC names from catalog-linked NPC.inf resources when available.
+
+    Client NPC.inf and server NPC definitions share the native NPCID. Only
+    files reached through the catalog's record_in_client_resource relation are
+    considered; no filename or sprite-ID mapping is guessed here.
+    """
+    entities = catalog.get("entities", {})
+    localized_names = {}
+    for edge in catalog.get("dependencies", []):
+        if edge.get("relation") != "has_locale_variant":
+            continue
+        target = entities.get(str(edge.get("to", "")), {})
+        data = target.get("data", {})
+        if target.get("locale") == "English" and target.get("record_kind") == "NPC":
+            try:
+                localized_names[int(data.get("id"))] = str(data.get("name", ""))
+            except (TypeError, ValueError):
+                continue
+    linked = set()
+    for edge in catalog.get("dependencies", []):
+        source = str(edge.get("from", ""))
+        target = str(edge.get("to", ""))
+        if (source.startswith("client-npc-record:") and
+                edge.get("relation") == "record_in_client_resource" and
+                str(entities.get(target, {}).get("source", "")).casefold().endswith("npc.inf")):
+            linked.add(target)
+    candidates = []
+    for resource_id in linked:
+        entity = entities.get(resource_id, {})
+        try:
+            path = resolve_catalog_resource_path(resource_id, entity, roots)
+            if not path.is_file():
+                continue
+            rows = npc_info_entries(path.read_bytes())
+        except (OSError, ValueError):
+            continue
+        source = str(entity.get("source", ""))
+        english_path = "/english/" in f"/{source.replace(chr(92), '/').casefold().strip('/')}/"
+        labels = {int(row["id"]): decode_legacy_text(row.get("name", b"")) for row in rows}
+        english_labels = sum(bool(value) and value.isascii() and value.isprintable()
+                             for value in labels.values())
+        candidates.append(((1 if english_path else 0, english_labels, len(labels)), labels))
+    if candidates:
+        localized_names.update(max(candidates, key=lambda item: item[0])[1])
+    return localized_names
 
 
 @lru_cache(maxsize=8)

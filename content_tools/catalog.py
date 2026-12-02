@@ -74,7 +74,15 @@ def _rows(sql: str, table: str) -> Iterator[list[str | None]]:
             char = sql[i]
             if quoted:
                 if char == "\\" and i + 1 < len(sql):
-                    token.append(sql[i + 1])
+                    # MySQL string escapes are significant in resources such
+                    # as Triggers.Actions.  The previous parser discarded the
+                    # backslash but also turned ``\\n`` into the letter ``n``,
+                    # collapsing each action onto one line and making the
+                    # server's SetPosition grammar impossible to inspect.
+                    escaped = sql[i + 1]
+                    token.append({"0": "\0", "b": "\b", "n": "\n",
+                                  "r": "\r", "t": "\t", "Z": "\x1a",
+                                  "\\": "\\", "'": "'", '"': '"'}.get(escaped, escaped))
                     i += 2
                     continue
                 if char == "'":

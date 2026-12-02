@@ -11,12 +11,48 @@ from content_tools.maps import (decode_client_map, decode_smp, decode_ssi, encod
                                 inspect_map_bytes, verify_client_map_roundtrips, verify_client_server_collision_pair,
                                 MapFormatError)
 from content_tools.resources import (build_resource_catalog, validate_resource_catalog,
-                                     inventory_client_resources, _add_files)
+                                     inventory_client_resources, _add_files,
+                                     _add_english_localization)
 from content_tools.client_zone import encode_client_zone_table
 from content_tools.client_dependencies import resolve_client_path
+from content_tools.catalog import _rows
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class SeedSqlEscapingTests(unittest.TestCase):
+    def test_seed_row_parser_preserves_mysql_action_newlines(self):
+        sql = ("CREATE TABLE `Triggers` (`TriggerID` int, `Actions` text) ENGINE=InnoDB;\n"
+               "INSERT INTO `Triggers` VALUES (1,'ActionType : SetPosition\\n"
+               "\\tZoneID : 2021\\n\\tX : 31\\n\\tY : 17\\n\\tDir : 1');")
+        rows = list(_rows(sql, "Triggers"))
+        self.assertEqual("ActionType : SetPosition\n\tZoneID : 2021\n\tX : 31\n\tY : 17\n\tDir : 1",
+                         rows[0][1])
+
+    def test_english_locale_records_join_by_native_ids_and_preserve_inferred_scope(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            archive_path = root / "translation.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("English/NPC.json", json.dumps({"records": [
+                    {"id": 108, "name": "Smilovich"}]}))
+                archive.writestr("English/NPC dialogue in progress.json", json.dumps([
+                    {"script_id": 200, "dialogue_index": 0, "english": "Welcome."}]))
+                archive.writestr("English/NPC choices.json", json.dumps([
+                    {"script_id": 200, "choice_index": 0, "english": "Continue."}]))
+            entities, edges = {}, []
+            unresolved = []
+            result = _add_english_localization(root,
+                {"NPC": [{"NPCID": "108", "ZoneID": "2021", "Name": "legacy"}],
+                 "Script": [{"ScriptID": "200"}]}, entities, edges, unresolved)
+            self.assertEqual(1, result["counts"]["verified_npc_links"])
+            self.assertEqual(2, result["counts"]["inferred_script_links"])
+            npc_edge = next(edge for edge in edges if edge["relation"] == "has_locale_variant")
+            self.assertEqual("verified", npc_edge["status"])
+            self.assertTrue(any(edge["status"] == "inferred" for edge in edges
+                                if edge["relation"] == "has_script_translation_candidate"))
 
 
 class ResourceInventoryCacheTests(unittest.TestCase):
@@ -131,6 +167,15 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
         self.assertIn("db:MonsterInfo:4", entities)
         self.assertTrue(any(key.startswith("db:NPC:21:2021:") for key in entities))
         self.assertGreater(self.catalog["summary"]["verified_dependencies"], 30_000)
+        positioned = [entity for entity in entities.values()
+                      if entity.get("table") == "Triggers" and
+                      any(position.get("zone_id") == 2021
+                          for position in entity.get("trigger_model", {}).get("set_positions", []))]
+        self.assertEqual(3, len(positioned))
+        self.assertTrue(all(position.get("status") == "verified"
+                            for entity in positioned
+                            for position in entity["trigger_model"]["set_positions"]
+                            if position.get("zone_id") == 2021))
 
     def test_major_resource_relationships_are_indexed(self) -> None:
         relations = {edge["relation"] for edge in self.catalog["dependencies"]}
@@ -138,7 +183,18 @@ class UnifiedResourceCatalogTests(unittest.TestCase):
             "spawns_monster", "uses_treasure_table", "may_drop_item", "may_apply_option",
             "dialogue_for_npc", "uses_map_asset", "requires_quest", "rewards_item",
             "references_option", "compiled_lua_counterpart", "applies_effect", "portal_targets_zone",
+            "sets_npc_spawn_position", "sets_npc_spawn_zone", "has_locale_variant",
+            "has_script_translation_candidate",
         }.issubset(relations))
+        exact_npc_translation = [edge for edge in self.catalog["dependencies"]
+                                 if edge["relation"] == "has_locale_variant"
+                                 and edge["from"].startswith("db:NPC:108:")]
+        self.assertEqual(1, len(exact_npc_translation))
+        self.assertEqual("verified", exact_npc_translation[0]["status"])
+        script_candidates = [edge for edge in self.catalog["dependencies"]
+                             if edge["relation"] == "has_script_translation_candidate"]
+        self.assertTrue(script_candidates)
+        self.assertTrue(all(edge["status"] == "inferred" for edge in script_candidates))
         race_treasure_edges = [edge for edge in self.catalog["dependencies"]
                                if edge["from"] == "db:MonsterInfo:4"
                                and edge["relation"] == "uses_treasure_table"]

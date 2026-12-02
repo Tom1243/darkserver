@@ -28,7 +28,7 @@ from core import (categorized_entities, discover_projects, load_catalog, load_ma
                   resolve_catalog_asset_path,
                   resolve_catalog_resource_path,
                   resource_neighbors, match_map_catalog_entity, resolve_map_visual_resources,
-                  project_resource_roots, map_server_overlay)
+                  project_resource_roots, map_server_overlay, catalog_entity_label)
 from rendering import AnimationFrameSource, IndexedSpriteSource, sprite_rgba
 from content_tools.visual import rasterize_indexed_sprite
 from content_tools.maps import save_map_document_source
@@ -186,16 +186,19 @@ class ResourcePreparationWorker(QThread):
     failed = Signal(str)
 
     def __init__(self, server_root: Path, client_roots: list[Path], workspace: Path,
-                 export_maps: bool, force_rebuild: bool = False):
+                 export_maps: bool, force_rebuild: bool = False,
+                 localization_root: Path | None = None):
         super().__init__()
         self.server_root, self.client_roots = Path(server_root), list(client_roots)
         self.workspace, self.export_maps = Path(workspace), bool(export_maps)
         self.force_rebuild = bool(force_rebuild)
+        self.localization_root = Path(localization_root) if localization_root else None
 
     def run(self):
         try:
             workspace_resolved = self.workspace.expanduser().resolve()
-            for source_root in [self.server_root, *self.client_roots]:
+            for source_root in [self.server_root, *self.client_roots,
+                                *([self.localization_root] if self.localization_root else [])]:
                 source_resolved = source_root.expanduser().resolve()
                 if workspace_resolved == source_resolved or source_resolved in workspace_resolved.parents:
                     raise ValueError(f"resource workspace must be outside original resource root: {source_root}")
@@ -228,7 +231,8 @@ class ResourcePreparationWorker(QThread):
                 inventory_checkpoint=inventory if self.client_roots else None,
                 inventory_batch_size=64,
                 progress_callback=report_progress,
-                map_model_checkpoint=map_models)
+                map_model_checkpoint=map_models,
+                localization_root=self.localization_root)
             exported, export_failures = (prepare_readable_maps(
                 self.server_root, self.client_roots, self.workspace,
                 force_rebuild=self.force_rebuild, progress_callback=self.progress.emit)
@@ -634,7 +638,7 @@ class MapCanvas(QGraphicsView):
                 marker.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
                 marker.setZValue(15); marker.setData(0, {"kind": "npc", **npc})
                 scene.addItem(marker); self.npc_items.append(marker)
-            label = QGraphicsSimpleTextItem(str(npc.get("name", "NPC")))
+            label = QGraphicsSimpleTextItem(str(npc.get("display_name") or npc.get("name", "NPC")))
             label.setBrush(QBrush(QColor("#ffd5f1"))); label.setPos(center.x() + 10, center.y() - 32)
             label.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
             label.setZValue(15); label.setData(0, {"kind": "npc", **npc})
@@ -1025,6 +1029,7 @@ class CatalogPage(QWidget):
     def __init__(self, title: str, catalog: dict[str, Any], parent=None):
         super().__init__(parent)
         self.title, self.catalog = title, catalog
+        self.display_language = "English"
         self.all_entities = categorized_entities(catalog, title)
         layout = QVBoxLayout(self)
         self.search = QLineEdit()
@@ -1038,15 +1043,21 @@ class CatalogPage(QWidget):
 
     def populate(self):
         query = self.search.text().casefold().strip()
-        rows = [(rid, ent) for rid, ent in self.all_entities
-                if not query or query in (rid + " " + json.dumps(ent, ensure_ascii=False)).casefold()]
+        rows = [(rid, ent, catalog_entity_label(self.catalog, rid, ent, self.display_language))
+                for rid, ent in self.all_entities]
+        rows = [(rid, ent, label) for rid, ent, label in rows
+                if not query or query in (rid + " " + label + " " + json.dumps(ent, ensure_ascii=False)).casefold()]
         self.listing.clear()
-        for rid, ent in rows[:1500]:
-            item = QListWidgetItem(f"{rid}   ·   {ent.get('kind','resource')}")
+        for rid, ent, label in rows[:1500]:
+            item = QListWidgetItem(f"{label}   ·   {rid}   ·   {ent.get('kind','resource')}")
             item.setData(Qt.ItemDataRole.UserRole, rid)
             self.listing.addItem(item)
         if len(rows) > 1500:
             self.listing.addItem(QListWidgetItem(f"Showing first 1,500 of {len(rows)} matches; refine search."))
+
+    def set_display_language(self, language: str):
+        self.display_language = language
+        self.populate()
 
     def _selected(self, current, _previous):
         if current and current.data(Qt.ItemDataRole.UserRole):
@@ -1056,6 +1067,7 @@ class CatalogPage(QWidget):
 
 class MapsPage(QWidget):
     map_selected = Signal(Path, dict)
+    display_language_changed = Signal(str)
     MAX_ASSET_ROWS = 300
 
     def __init__(self, projects: list[dict[str, Any]], catalog: dict[str, Any], client_root: Path | None,
@@ -1070,6 +1082,7 @@ class MapsPage(QWidget):
         self.source_labels: list[str] = []
         self.current_path: Path | None = None
         self.current_paired_path: Path | None = None
+        self.display_language = "English"
         self.current_source_root: Path | None = None
         self.browser = QListWidget()
         for project in projects:
@@ -1119,6 +1132,12 @@ class MapsPage(QWidget):
         self.coordinate_label = QLabel("Tile: —")
         self.canvas.hovered_tile.connect(lambda x, y: self.coordinate_label.setText(f"Tile: ({x}, {y})"))
         toolbar.addWidget(self.coordinate_label)
+        toolbar.addWidget(QLabel("Names:"))
+        self.display_language_select = QComboBox()
+        self.display_language_select.addItem("English", "English")
+        self.display_language_select.addItem("Source", "Source")
+        self.display_language_select.currentIndexChanged.connect(self._change_display_language)
+        toolbar.addWidget(self.display_language_select)
         self.grid_box = QCheckBox("Tile grid")
         self.grid_box.toggled.connect(lambda state: self.canvas.set_layer("grid", state))
         toolbar.addWidget(self.grid_box)
@@ -1183,6 +1202,12 @@ class MapsPage(QWidget):
         query = text.casefold().strip()
         for row in range(self.browser.count()):
             self.browser.item(row).setHidden(query not in self.browser.item(row).text().casefold())
+
+    def _change_display_language(self, index: int):
+        self.display_language = str(self.display_language_select.itemData(index) or "English")
+        self.display_language_changed.emit(self.display_language)
+        if 0 <= self.browser.currentRow() < len(self.sources):
+            self._select_row(self.browser.currentRow())
 
     def _select_row(self, row: int):
         if not 0 <= row < len(self.sources):
@@ -1251,7 +1276,7 @@ class MapsPage(QWidget):
                          f"Animated object · frame set {frame_id}")
                         for obj_type, frame_id in animations)
         overlay = getattr(self.canvas, "server_overlay", {})
-        rows.extend(("npc", npc, f"NPC · {npc.get('name')} · identity {npc.get('npc_id')}")
+        rows.extend(("npc", npc, f"NPC · {npc.get('display_name') or npc.get('name')} · identity {npc.get('npc_id')}")
                     for npc in overlay.get("npcs", []))
         rows.extend(("monster", monster,
                      f"Monster · {monster.get('name')} × {monster.get('count')} · MType {monster.get('mtype')}")
@@ -1342,9 +1367,10 @@ class MainWindow(QMainWindow):
         install_value = options.client_root or saved_roots.get("client-install") or self.settings.get("client_root")
         source_value = options.client_source_root or saved_roots.get("client-source")
         server_value = options.server_root or saved_roots.get("server")
+        localization_value = saved_roots.get("localization") or (ROOT / "localization" if (ROOT / "localization").is_dir() else None)
         self.resource_roots = {key: Path(value).expanduser() for key, value in
                                (("server", server_value), ("client-source", source_value),
-                                ("client-install", install_value)) if value}
+                                ("client-install", install_value), ("localization", localization_value)) if value}
         self.client_root = self.resource_roots.get("client-install")
         self.projects_root = Path(options.projects_root or self.settings.get("projects_root", PROJECT_ROOT)).expanduser()
         self.prepared_maps_enabled = bool(self.settings.get("prepared_maps", True))
@@ -1444,7 +1470,14 @@ class MainWindow(QMainWindow):
         page.canvas.undo_stack = self.undo_stack
         page.canvas.selection_changed.connect(self.show_map_selection)
         page.map_selected.connect(self.show_map)
+        page.display_language_changed.connect(self._set_catalog_display_language)
         return page
+
+    def _set_catalog_display_language(self, language: str):
+        for index in range(self.tabs.count()):
+            page = self.tabs.widget(index)
+            if isinstance(page, CatalogPage):
+                page.set_display_language(language)
 
     def _activate_prepared_catalog(self, catalog_path: Path):
         """Switch browsers and map resolution to the prepared shared catalog."""
@@ -1528,6 +1561,7 @@ class MainWindow(QMainWindow):
         catalog_action = QAction("Set resource catalog…", self); catalog_action.triggered.connect(self.choose_catalog)
         client_action = QAction("Set installed client root…", self); client_action.triggered.connect(self.choose_client_root)
         source_action = QAction("Set client source root…", self); source_action.triggered.connect(self.choose_client_source_root)
+        localization_action = QAction("Set English localization root…", self); localization_action.triggered.connect(self.choose_localization_root)
         server_action = QAction("Set server root…", self); server_action.triggered.connect(self.choose_server_root)
         prepare_action = QAction("Prepare resource workspace…", self)
         prepare_action.triggered.connect(self.prepare_resource_workspace)
@@ -1535,7 +1569,7 @@ class MainWindow(QMainWindow):
         extract_action = QAction("Extract RPK archive…", self)
         extract_action.triggered.connect(self.extract_rpk_archive)
         tools_menu.addAction(catalog_action); tools_menu.addAction(client_action)
-        tools_menu.addAction(source_action); tools_menu.addAction(server_action)
+        tools_menu.addAction(source_action); tools_menu.addAction(localization_action); tools_menu.addAction(server_action)
         tools_menu.addSeparator()
         tools_menu.addAction(prepare_action)
         tools_menu.addAction(extract_action)
@@ -1567,7 +1601,7 @@ class MainWindow(QMainWindow):
         map_resource_id = self._show_map_catalog_relationships(int(doc["header"]["zone_id"]), path)
         visuals = resolve_map_visual_resources(self.catalog, map_resource_id, self.resource_roots) if map_resource_id else {}
         overlay = map_server_overlay(self.catalog, self.projects, int(doc["header"]["zone_id"]),
-                                     self.resource_roots)
+                                     self.resource_roots, self.maps.display_language)
         paired_doc, paired_error = None, None
         if self.maps.current_paired_path:
             try:
@@ -1632,7 +1666,7 @@ class MainWindow(QMainWindow):
         if data.get("kind") == "npc":
             position = data.get("position") or {}
             self.inspector.setPlainText(
-                f"Server NPC · {data.get('name')}\nIdentity: {data.get('npc_id')}\n"
+                f"Server NPC · {data.get('display_name') or data.get('name')}\nIdentity: {data.get('npc_id')}\n"
                 f"Appearance sprite type: {data.get('sprite_type')}\nRace: {data.get('race')}\n"
                 f"Zone position: {position.get('x', 'unresolved')}, {position.get('y', 'unresolved')}\n"
                 f"Direction: {position.get('direction', 'unresolved')}\nPosition source: {position.get('evidence', data.get('position_status'))}\n\n"
@@ -1831,6 +1865,12 @@ class MainWindow(QMainWindow):
             self.resource_roots["client-source"] = Path(path); self._save_settings()
             QMessageBox.information(self, "Client source root", "Client source root saved for resolving file:client-source catalog resources.")
 
+    def choose_localization_root(self):
+        path = QFileDialog.getExistingDirectory(self, "Choose localization root", str(self.resource_roots.get("localization", ROOT / "localization")))
+        if path:
+            self.resource_roots["localization"] = Path(path); self._save_settings()
+            QMessageBox.information(self, "Localization root", "Localization root saved. Restart or refresh the prepared catalog to index its translation records.")
+
     def choose_server_root(self):
         path = QFileDialog.getExistingDirectory(self, "Choose server checkout root", str(self.resource_roots.get("server", Path.home())))
         if path:
@@ -1871,7 +1911,8 @@ class MainWindow(QMainWindow):
         self.preparation_bar.show()
         self.preparation_status.setText("Refreshing prepared resources…" if automatic else "Starting resource preparation…")
         worker = ResourcePreparationWorker(server_root, client_roots, self.resource_workspace,
-                                           export_maps, force_rebuild)
+                                           export_maps, force_rebuild,
+                                           self.resource_roots.get("localization"))
         worker.progress.connect(self._resource_preparation_progress)
         worker.completed.connect(lambda result: self._resource_preparation_complete(result, automatic))
         worker.failed.connect(lambda message: self._resource_preparation_failed(message, automatic))

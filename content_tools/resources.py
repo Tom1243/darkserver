@@ -12,6 +12,7 @@ import gzip
 import json
 import re
 import os
+import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Callable
@@ -23,6 +24,7 @@ from .treasure import ContentError, decode_binary, encode_binary, load_json
 from .visual import VisualFormatError, inspect_visual_bytes
 from .sql_content import DEFAULT_SCHEMA as SQL_CONTENT_SCHEMA, validate_sources
 from .client_dependencies import add_installed_client_dependencies, resolve_client_path
+from .localization import load_english_translation_records
 
 
 CATALOG_FORMAT = "darkeden-resource-catalog"
@@ -33,6 +35,22 @@ UNPARSED_PACK_SUFFIXES = {".rpk", ".pal", ".col"}
 CLIENT_INVENTORY_FORMAT = "darkeden-client-resource-inventory"
 CLIENT_INVENTORY_VERSION = 1
 RESOURCE_TOOLING = [
+    {"id": "legacy-game-text", "applies_to": {"roots": ["server", "client-install", "client-source"],
+         "tables": ["NPC", "MonsterInfo", "ZoneInfo", "Triggers", "Script"],
+         "paths": ["Data/Info/NPC.inf", "English/Data/Info/NPC.inf"]},
+     "parser": "content_tools.text_encoding.decode_legacy_text; content_tools.client_npc.npc_info_entries",
+     "validators": [], "commands": ["resource-catalog"],
+     "documentation": ["content/RESOURCE_CATALOG.md", "content/CLIENT_RESOURCE_DEPENDENCY_FOUNDATION.md"],
+     "status": "display decoding supports UTF-8, CP949 and known Latin-1 mojibake layers; English NPC labels resolve from identity-linked translations or client NPC.inf",
+     "evidence": "The seed dump encoding, client NPC.inf codec, and exact NPCID shared key; English display labels are catalog-linked and do not replace authored source strings."},
+    {"id": "english-localization", "applies_to": {"roots": ["localization"],
+         "paths": ["English/NPC.json", "English/NPC dialogue in progress.json", "English/NPC choices.json"]},
+     "parser": "content_tools.localization.load_english_translation_records",
+     "validators": ["content_tools.resources.validate_resource_catalog"],
+     "commands": ["resource-catalog", "verify-resource-catalog"],
+     "documentation": ["content/RESOURCE_CATALOG.md"],
+     "status": "NPC variants join by verified NPCID; script-level dialogue and choice records retain inferred links until text identity is validated",
+     "evidence": "Structured English checkpoint records carry NPC ID or ScriptID plus record indexes; no filename-only item or skill joins are asserted."},
     {"id": "client-map", "applies_to": {"roots": ["client-install", "client-source", "project/*", "generated/*"], "suffixes": [".map"]},
      "parser": "content_tools.maps.decode_client_map", "compiler": "content_tools.maps.encode_client_map",
      "validators": ["content_tools.maps.verify_client_map_roundtrips", "content_tools.maps.verify_client_server_collision_pair"],
@@ -445,6 +463,26 @@ def _zone_development_model(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _trigger_development_model(row: dict[str, Any]) -> dict[str, Any]:
+    """Decode verified SetPosition actions from a Triggers row for Studio."""
+    actions = str(row.get("Actions") or "")
+    positions = []
+    blocks = re.split(r"(?=^\s*ActionType\s*:)", actions, flags=re.MULTILINE | re.IGNORECASE)
+    for block in blocks:
+        kind = re.search(r"^\s*ActionType\s*:\s*(\w+)", block, re.MULTILINE | re.IGNORECASE)
+        if not kind or kind.group(1).casefold() != "setposition":
+            continue
+        fields = {key.casefold(): value for key, value in re.findall(
+            r"^\s*(ZoneID|X|Y|Dir)\s*:\s*(\d+)\s*$", block, re.MULTILINE | re.IGNORECASE)}
+        if "zoneid" in fields and "x" in fields and "y" in fields:
+            positions.append({"zone_id": int(fields["zoneid"]), "x": int(fields["x"]),
+                              "y": int(fields["y"]), "direction": int(fields.get("dir", "0")),
+                              "status": "verified",
+                              "evidence": "Triggers.Actions SetPosition fields decoded from seed SQL"})
+    return {"set_positions": positions,
+            "source_status": "verified" if positions else "no decoded SetPosition action"}
+
+
 def _table_records(sql: str, table: str) -> tuple[list[str], list[dict[str, str | None]]]:
     columns = _table_columns(sql, table)
     rows = []
@@ -560,6 +598,8 @@ def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, 
                 entities[entity_id]["dialogue_model"] = _database_script_dialogue_model(row)
             if table == "ZoneInfo":
                 entities[entity_id]["zone_model"] = _zone_development_model(row)
+            if table == "Triggers":
+                entities[entity_id]["trigger_model"] = _trigger_development_model(row)
 
     # Concrete, semantics-backed links. Anything that fails resolution is
     # retained as unresolved instead of silently becoming an asserted edge.
@@ -691,6 +731,27 @@ def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, 
         else:
             unresolved.append({"source": src, "reference": zone, "field": "ZoneID", "reason": "zone target missing"})
 
+    for row in records_by_table.get("Triggers", []):
+        trigger_id = f"db:Triggers:{row.get('TriggerID')}"
+        matches = npc_names.get(str(row.get("NPC") or ""), [])
+        if len(matches) != 1:
+            continue
+        npc = matches[0]
+        npc_id = f"db:NPC:{npc.get('NPCID')}:{npc.get('ZoneID')}:{npc.get('Name')}"
+        model = _trigger_development_model(row)
+        for position in model["set_positions"]:
+            zone_id = str(position["zone_id"])
+            if zone_id not in zones:
+                unresolved.append({"source": trigger_id, "reference": zone_id,
+                                   "field": "Actions.SetPosition.ZoneID",
+                                   "reason": "NPC placement target zone is not in ZoneInfo"})
+                continue
+            evidence = (f"Trigger {row.get('TriggerID')} SetPosition coordinates "
+                        f"({position['x']},{position['y']},dir={position['direction']})")
+            _add_edge(edges, trigger_id, npc_id, "sets_npc_spawn_position", evidence=evidence)
+            _add_edge(edges, trigger_id, f"db:ZoneInfo:{zone_id}", "sets_npc_spawn_zone",
+                      evidence="Triggers.Actions SetPosition.ZoneID")
+
     for row in records_by_table.get("Script", []):
         owner = str(row.get("OwnerID") or "")
         matches = npc_names.get(owner, [])
@@ -741,6 +802,113 @@ def _add_db_entities(server_root: Path, sql: str, entities: dict[str, dict[str, 
                     unresolved.append({"source": src, "reference": target, "field": "TargetNPCID", "reason": "NPC target missing"})
 
     return records_by_table, item_tables
+
+
+def _add_english_localization(localization_root: Path | None,
+                             records: dict[str, list[dict[str, Any]]],
+                             entities: dict[str, dict[str, Any]],
+                             edges: list[dict[str, str]],
+                             unresolved: list[dict[str, str]]) -> dict[str, Any] | None:
+    """Add supported English records and exact native identity relationships."""
+    if localization_root is None or not Path(localization_root).is_dir():
+        return None
+    root = Path(localization_root)
+    direct_dir = root / "English"
+    archive = None
+    for candidate in sorted(root.glob("*.zip")):
+        try:
+            with zipfile.ZipFile(candidate) as zip_file:
+                if "English/NPC.json" in zip_file.namelist():
+                    archive = candidate
+                    break
+        except (OSError, zipfile.BadZipFile):
+            continue
+    source_path = direct_dir if (direct_dir / "NPC.json").is_file() else archive
+    if source_path is None:
+        return None
+    try:
+        localized, member_paths = load_english_translation_records(source_path)
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        unresolved.append({"source": f"file:localization:{source_path.name}",
+                           "reference": str(source_path), "field": "English localization",
+                           "reason": f"translation resource could not be parsed: {exc}"})
+        return None
+    if not localized:
+        return None
+    entities.setdefault("resource-root:localization", {"kind": "resource_root", "source": "",
+                    "logical_root": "localization", "evidence": "configured English localization input root"})
+    localization_resources: dict[str, str] = {}
+    archive_digest = None
+    if source_path.is_file():
+        archive_id = f"file:localization:{source_path.relative_to(root).as_posix()}"
+        archive_digest = _sha256(source_path)
+        entities[archive_id] = {"kind": "localization_archive", "source": source_path.relative_to(root).as_posix(),
+                                "logical_root": "localization", "sha256": archive_digest,
+                                "size": source_path.stat().st_size, "locale": "English"}
+        localization_resources = {kind: archive_id for kind in localized}
+    else:
+        for kind, relative_member in member_paths.items():
+            member_path = source_path / relative_member
+            if not member_path.is_file():
+                continue
+            root_relative = (source_path.relative_to(root) / relative_member).as_posix()
+            resource_id = f"file:localization:{root_relative}"
+            entities[resource_id] = {"kind": "localization_resource", "source": root_relative,
+                                     "logical_root": "localization", "sha256": _sha256(member_path),
+                                     "size": member_path.stat().st_size, "locale": "English"}
+            localization_resources[kind] = resource_id
+    npc_rows = records.get("NPC", [])
+    scripts = {str(row.get("ScriptID")): row for row in records.get("Script", [])}
+    counts = {"npc": 0, "dialogue": 0, "choices": 0, "verified_npc_links": 0,
+              "inferred_script_links": 0}
+    for kind, rows in localized.items():
+        for row in rows:
+            if kind == "npc":
+                key = str(row.get("id", ""))
+                record_kind = "NPC"
+            else:
+                key = f"{row.get('script_id', '')}:{row.get('dialogue_index', row.get('choice_index', ''))}"
+                record_kind = "NPCDialogue" if kind == "dialogue" else "NPCChoice"
+            if not key:
+                continue
+            record_id = f"localized:English:{record_kind}:{key}"
+            relative_member = member_paths.get(kind, "")
+            if source_path.is_file():
+                provenance = f"{source_path.relative_to(root).as_posix()}!/{relative_member}"
+            else:
+                provenance = (source_path.relative_to(root) / relative_member).as_posix()
+            entities[record_id] = {"kind": "localized_resource_record", "locale": "English",
+                                   "record_kind": record_kind, "key": key,
+                                   "source": provenance, "logical_root": "localization",
+                                   "data": dict(row), "evidence": "identity key declared by English translation dataset"}
+            if kind in localization_resources:
+                _add_edge(edges, record_id, localization_resources[kind], "record_in_localization_resource",
+                          evidence=f"English translation checkpoint member {relative_member}")
+            if kind == "npc":
+                matched = False
+                for npc in npc_rows:
+                    if str(npc.get("NPCID")) == key:
+                        matched = True
+                        native_id = f"db:NPC:{npc.get('NPCID')}:{npc.get('ZoneID')}:{npc.get('Name')}"
+                        _add_edge(edges, native_id, record_id, "has_locale_variant", evidence="NPC.json record id equals NPC.NPCID")
+                        counts["verified_npc_links"] += 1
+                if not matched:
+                    unresolved.append({"source": record_id, "reference": key, "field": "NPC.json id",
+                                       "reason": "English NPC identity has no server NPC.NPCID match"})
+            else:
+                native = scripts.get(str(row.get("script_id", "")))
+                if native:
+                    _add_edge(edges, f"db:Script:{row.get('script_id')}", record_id,
+                              "has_script_translation_candidate", status="inferred",
+                              evidence="English dataset ScriptID equals server Script.ScriptID; exact segment mapping is pending NPCScript codec")
+                    counts["inferred_script_links"] += 1
+                else:
+                    unresolved.append({"source": record_id, "reference": str(row.get("script_id", "")),
+                                       "field": "translation ScriptID",
+                                       "reason": "English dialogue/choice ScriptID has no server Script record"})
+            counts[kind] += 1
+    return {"source": source_path.relative_to(root).as_posix(), "sha256": archive_digest,
+            "locale": "English", "counts": counts}
 
 
 def _add_xml_quest_dependencies(server_root: Path, records: dict[str, list[dict[str, Any]]], item_tables: dict[str, str],
@@ -1910,16 +2078,27 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
                            inventory_checkpoint: Path | None = None,
                            inventory_batch_size: int = 128,
                            progress_callback: Callable[[dict[str, Any]], None] | None = None,
-                           map_model_checkpoint: Path | None = None) -> dict[str, Any]:
+                           map_model_checkpoint: Path | None = None,
+                           localization_root: Path | None = None) -> dict[str, Any]:
     sql_path = server_root / "initdb" / "DARKEDEN.sql"
     sql_bytes = sql_path.read_bytes()
-    sql = sql_bytes.decode("latin1")
+    # The checked-in seed dump is UTF-8 text. Its legacy Korean fields are
+    # represented as Latin-1 code points for the original CP949 bytes, but
+    # decoding the entire UTF-8 file as Latin-1 added a second mojibake layer
+    # and broke exact joins such as Triggers.NPC -> NPC.Name.
+    try:
+        sql = sql_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        sql = sql_bytes.decode("latin1")
     entities: dict[str, dict[str, Any]] = {}
     edges: list[dict[str, str]] = []
     unresolved: list[dict[str, str]] = []
     map_model_cache = _load_map_model_cache(map_model_checkpoint)
     authored_records, sql_sources = _load_authored_sql_rows(sql_source_dir) if sql_source_dir else ({}, None)
     records, item_tables = _add_db_entities(server_root, sql, entities, edges, unresolved, authored_records)
+    localization_summary = _add_english_localization(
+        Path(localization_root) if localization_root is not None else server_root / "localization",
+        records, entities, edges, unresolved)
     item_catalog = make_catalog_from_records(records, f"{sql_path.name}; sha256={hashlib.sha256(sql_bytes).hexdigest()}" +
                                              (f"; authored_sources_sha256={sql_sources['sha256']}" if sql_sources else ""))
     client_roots = [] if client_root is None else [client_root] if isinstance(client_root, Path) else list(client_root)
@@ -1967,6 +2146,8 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
     }
     if sql_sources:
         sources["authored_sql_sources"] = sql_sources
+    if localization_summary:
+        sources["localization"] = localization_summary
     if client_roots:
         client_sources = []
         for index, layout in enumerate((_client_layout(root) for root in client_roots), 1):
@@ -2049,13 +2230,15 @@ def write_resource_catalog(server_root: Path, output: Path, client_root: Path | 
                            inventory_checkpoint: Path | None = None,
                            inventory_batch_size: int = 128,
                            progress_callback: Callable[[dict[str, Any]], None] | None = None,
-                           map_model_checkpoint: Path | None = None) -> dict[str, Any]:
+                           map_model_checkpoint: Path | None = None,
+                           localization_root: Path | None = None) -> dict[str, Any]:
     catalog = build_resource_catalog(server_root, client_root, sql_source_dir,
                                      inspect_client_visuals=inspect_client_visuals,
                                      inventory_checkpoint=inventory_checkpoint,
                                      inventory_batch_size=inventory_batch_size,
                                      progress_callback=progress_callback,
-                                     map_model_checkpoint=map_model_checkpoint)
+                                     map_model_checkpoint=map_model_checkpoint,
+                                     localization_root=localization_root)
     if inventory_checkpoint is not None:
         validate_resource_catalog(catalog)
         relation_path = inventory_checkpoint.with_name(
