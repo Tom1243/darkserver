@@ -683,7 +683,9 @@ class MapCanvas(QGraphicsView):
     def _sprite_pixmap(self, provider: IndexedSpriteSource, sprite_id: int,
                        sprite: dict[str, Any] | None = None,
                        color_set_ids: tuple[int, ...] | None = None) -> QPixmap:
-        key = (f"darkeden:{provider.pack_fingerprint}:{provider.index_fingerprint}:"
+        # Bump the raster namespace when pixel-format dispatch changes so a
+        # persistent preview produced by an older renderer cannot mask fixes.
+        key = (f"darkeden-raster-v2:{provider.pack_fingerprint}:{provider.index_fingerprint}:"
                f"{int(sprite_id)}:{tuple(color_set_ids or ())}")
         cached = QPixmapCache.find(key)
         if cached is not None:
