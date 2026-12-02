@@ -14,7 +14,7 @@ import re
 import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .catalog import TREASURE_ITEM_TABLES, _rows, _table_columns, make_catalog_from_records
 from .maps import MapFormatError, inspect_map_bytes
@@ -158,7 +158,9 @@ def _client_family_hint(relative: str) -> str:
 
 
 def inventory_client_resources(client_roots: list[Path], checkpoint: Path,
-                               batch_size: int = 128) -> tuple[dict[tuple[int, str], dict[str, Any]], dict[str, Any]]:
+                               batch_size: int = 128,
+                               progress_callback: Callable[[dict[str, Any]], None] | None = None
+                               ) -> tuple[dict[tuple[int, str], dict[str, Any]], dict[str, Any]]:
     """Stream file identities and hashes to a JSONL checkpoint before decoding.
 
     The checkpoint is an inventory aid for the unified catalog, not a second
@@ -174,8 +176,31 @@ def inventory_client_resources(client_roots: list[Path], checkpoint: Path,
     batch: list[dict[str, Any]] = []
     batch_number = total = 0
     family_counts: dict[str, int] = {}
-    root_rows = [{"input_index": i, "layout": layout["layout"]}
+    root_rows = [{"input_index": i, "layout": layout["layout"],
+                  "root_fingerprint": hashlib.sha256(
+                      str(Path(layout["root"]).resolve()).encode("utf-8")).hexdigest()}
                  for i, layout in enumerate(layouts, 1)]
+
+    # Reuse prior hashes when a resource's path, size, and modification time
+    # are unchanged. Content hashes remain the stored identity; stat data is
+    # only a fast invalidation hint in this local preparation checkpoint.
+    previous: dict[tuple[int, str], dict[str, Any]] = {}
+    if checkpoint.is_file():
+        try:
+            with checkpoint.open("r", encoding="utf-8") as prior_stream:
+                header = json.loads(next(prior_stream))
+                if (header.get("record_type") == "header" and
+                        header.get("roots") == root_rows):
+                    for line in prior_stream:
+                        record = json.loads(line)
+                        for row in record.get("entities", []):
+                            previous[(int(row["root_index"]), row["path"].casefold())] = row
+        except (OSError, ValueError, KeyError, StopIteration):
+            previous.clear()
+    if progress_callback:
+        progress_callback({"phase": "inventory", "files": 0, "reused_hashes": 0,
+                           "batch": 0, "message": "Scanning configured client roots"})
+    reused_hashes = 0
 
     with tmp.open("w", encoding="utf-8", newline="\n") as stream:
         stream.write(json.dumps({"record_type": "header", "format": CLIENT_INVENTORY_FORMAT,
@@ -194,6 +219,10 @@ def inventory_client_resources(client_roots: list[Path], checkpoint: Path,
                                     sort_keys=True, separators=(",", ":")) + "\n")
             stream.flush()
             os.fsync(stream.fileno())
+            if progress_callback:
+                progress_callback({"phase": "inventory", "files": total,
+                                   "reused_hashes": reused_hashes, "batch": batch_number,
+                                   "message": f"Indexed {total:,} client resources"})
             batch = []
 
         for root_index, layout in enumerate(layouts, 1):
@@ -217,9 +246,17 @@ def inventory_client_resources(client_roots: list[Path], checkpoint: Path,
                         continue
                     seen.add(identity)
                     family = _client_family_hint(relative)
+                    stat = path.stat()
+                    old = previous.get((root_index, identity))
+                    if (old and old.get("size") == stat.st_size and
+                            old.get("mtime_ns") == stat.st_mtime_ns and old.get("sha256")):
+                        fingerprint = old["sha256"]
+                        reused_hashes += 1
+                    else:
+                        fingerprint = _sha256(path)
                     row = {"logical_root": logical_root, "root_index": root_index,
-                           "path": relative, "size": path.stat().st_size,
-                           "sha256": _sha256(path), "family_hint": family,
+                           "path": relative, "size": stat.st_size, "mtime_ns": stat.st_mtime_ns,
+                           "sha256": fingerprint, "family_hint": family,
                            "classification_status": "inferred",
                            "classification_evidence": "coarse directory and extension grouping; no runtime dependency asserted"}
                     indexed[(root_index, identity)] = row
@@ -231,6 +268,10 @@ def inventory_client_resources(client_roots: list[Path], checkpoint: Path,
         flush_batch()
 
     tmp.replace(checkpoint)
+    if progress_callback:
+        progress_callback({"phase": "inventory_complete", "files": total,
+                           "reused_hashes": reused_hashes, "batch": batch_number,
+                           "message": "Inventory complete; reconciling catalog relationships"})
     return indexed, {"format": CLIENT_INVENTORY_FORMAT, "version": CLIENT_INVENTORY_VERSION,
                      "entities": total, "batches": batch_number, "batch_size": batch_size,
                      "entities_by_family_hint": dict(sorted(family_counts.items())),
@@ -1820,7 +1861,8 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
                            sql_source_dir: Path | None = None,
                            inspect_client_visuals: bool = True,
                            inventory_checkpoint: Path | None = None,
-                           inventory_batch_size: int = 128) -> dict[str, Any]:
+                           inventory_batch_size: int = 128,
+                           progress_callback: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
     sql_path = server_root / "initdb" / "DARKEDEN.sql"
     sql_bytes = sql_path.read_bytes()
     sql = sql_bytes.decode("latin1")
@@ -1836,7 +1878,9 @@ def build_resource_catalog(server_root: Path, client_root: Path | list[Path] | N
     client_inventory_summary = None
     if inventory_checkpoint is not None:
         client_inventory, client_inventory_summary = inventory_client_resources(
-            client_roots, inventory_checkpoint, inventory_batch_size)
+            client_roots, inventory_checkpoint, inventory_batch_size, progress_callback)
+    elif progress_callback:
+        progress_callback({"phase": "catalog", "message": "Scanning server and project resources"})
     files = _add_files(server_root, client_roots, item_tables, item_catalog, entities, edges, unresolved,
                        inspect_client_visuals=inspect_client_visuals,
                        client_inventory=client_inventory)
@@ -1950,11 +1994,13 @@ def write_resource_catalog(server_root: Path, output: Path, client_root: Path | 
                            sql_source_dir: Path | None = None,
                            inspect_client_visuals: bool = True,
                            inventory_checkpoint: Path | None = None,
-                           inventory_batch_size: int = 128) -> dict[str, Any]:
+                           inventory_batch_size: int = 128,
+                           progress_callback: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
     catalog = build_resource_catalog(server_root, client_root, sql_source_dir,
                                      inspect_client_visuals=inspect_client_visuals,
                                      inventory_checkpoint=inventory_checkpoint,
-                                     inventory_batch_size=inventory_batch_size)
+                                     inventory_batch_size=inventory_batch_size,
+                                     progress_callback=progress_callback)
     if inventory_checkpoint is not None:
         validate_resource_catalog(catalog)
         relation_path = inventory_checkpoint.with_name(

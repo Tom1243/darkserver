@@ -38,6 +38,17 @@ class MapEditorCoordinateTests(unittest.TestCase):
             reloaded = load_map_resource(target)
         self.assertEqual(original, encode_client_map(reloaded))
 
+    def test_map_canvas_does_not_create_hidden_grid_item_per_tile(self):
+        source = ROOT / "content/projects/project-mang/maps/source/client/MangHollow.map.json"
+        doc = load_map_resource(source)
+        canvas = MapCanvas()
+        canvas.load_document(doc)
+        self.assertEqual(4096, len(canvas.base_layer_item.tiles))
+        self.assertEqual([], canvas.grid_items)
+        # 4096 base-tile graphics items and 4096 hidden grid items were the old
+        # per-cell overhead. The base layer is now one viewport-painted item.
+        self.assertLess(len(canvas.scene().items()), 3000)
+
     def test_object_placement_preserves_template_and_undoes(self):
         doc = {"format": "darkeden-client-map", "version": 1, "header": {"zone_id": 1},
                "tile_file_position": 0, "object_file_position": 0, "width": 4, "height": 4,
@@ -127,6 +138,7 @@ class MapEditorCoordinateTests(unittest.TestCase):
                "trailing_bytes": b""}
         canvas = MapCanvas(); canvas.resize(500, 400); canvas.undo_stack = QUndoStack()
         canvas.load_document(doc); canvas.show(); self.app.processEvents()
+        initial_scene_items = len(canvas.scene().items())
         start = canvas.mapFromScene(QPointF(72, 36))
         end = canvas.mapFromScene(QPointF(120, 60))
         canvas.mousePressEvent(QMouseEvent(QMouseEvent.Type.MouseButtonPress, QPointF(start),
@@ -135,6 +147,10 @@ class MapEditorCoordinateTests(unittest.TestCase):
         canvas.mouseMoveEvent(QMouseEvent(QMouseEvent.Type.MouseMove, QPointF(end),
                                           Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton,
                                           Qt.KeyboardModifier.NoModifier))
+        visual = canvas.object_visuals[0][0]
+        self.assertEqual((96, 48), (visual.rect().x() + visual.pos().x(),
+                                    visual.rect().y() + visual.pos().y()))
+        self.assertEqual(initial_scene_items, len(canvas.scene().items()))
         canvas.mouseReleaseEvent(QMouseEvent(QMouseEvent.Type.MouseButtonRelease, QPointF(end),
                                              Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton,
                                              Qt.KeyboardModifier.NoModifier))
@@ -144,6 +160,11 @@ class MapEditorCoordinateTests(unittest.TestCase):
         canvas.undo_stack.undo()
         self.assertEqual((48, 24), (canvas.map_doc["objects"][0]["pixel_x"],
                                     canvas.map_doc["objects"][0]["pixel_y"]))
+        self.assertEqual((48, 24), (visual.rect().x() + visual.pos().x(),
+                                    visual.rect().y() + visual.pos().y()))
+        canvas.undo_stack.redo()
+        self.assertEqual((96, 48), (visual.rect().x() + visual.pos().x(),
+                                    visual.rect().y() + visual.pos().y()))
 
 
 if __name__ == "__main__":

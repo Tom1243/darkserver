@@ -13,15 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from PySide6.QtCore import Qt, QRectF, Signal, QTimer, QPointF
-from PySide6.QtGui import (QAction, QColor, QBrush, QPainter, QPen, QWheelEvent,
+from PySide6.QtCore import Qt, QRectF, Signal, QTimer, QPointF, QThread
+from PySide6.QtGui import (QAction, QColor, QBrush, QPainter, QPen, QWheelEvent, QPixmapCache,
                            QImage, QPixmap, QUndoCommand, QUndoStack, QMouseEvent, QIcon)
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDockWidget, QFileDialog,
     QGraphicsItem, QGraphicsRectItem, QGraphicsEllipseItem, QGraphicsSimpleTextItem,
     QGraphicsPixmapItem, QGraphicsScene, QGraphicsView, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QSplitter, QTabWidget, QTextEdit, QToolBar, QTreeWidget, QTreeWidgetItem,
-    QVBoxLayout, QWidget, QComboBox, QInputDialog, QPushButton)
+    QVBoxLayout, QWidget, QComboBox, QInputDialog, QPushButton, QProgressBar)
 
 from core import (categorized_entities, discover_projects, load_catalog, load_map,
                   resolve_catalog_asset_path,
@@ -32,6 +32,8 @@ from rendering import AnimationFrameSource, IndexedSpriteSource, sprite_rgba
 from content_tools.visual import rasterize_indexed_sprite
 from content_tools.maps import save_map_document_source
 from content_tools.visual import decode_offset_index
+from content_tools.resources import write_resource_catalog
+from content_tools.maps import export_map_source
 
 DEFAULT_CATALOG = ROOT / "content/catalogs/resource-catalog.json.gz"
 PROJECT_ROOT = ROOT / "content/projects"
@@ -69,6 +71,97 @@ class _DocumentEdit(QUndoCommand):
         self.canvas.replace_document(self.after)
 
 
+class _ObjectMoveEdit(QUndoCommand):
+    """Undo record for an incremental drag; it never rebuilds the map scene."""
+    def __init__(self, canvas: "MapCanvas", index: int, before: dict[str, Any],
+                 after: dict[str, Any], dx: int, dy: int):
+        super().__init__("Move map object")
+        self.canvas, self.index = canvas, index
+        self.before, self.after = copy.deepcopy(before), copy.deepcopy(after)
+        self.dx, self.dy = dx * MAP_CELL_W, dy * MAP_CELL_H
+        self.first_redo = True
+
+    def undo(self):
+        self.canvas._set_object_record(self.index, self.before, -self.dx, -self.dy)
+
+    def redo(self):
+        if self.first_redo:
+            self.first_redo = False
+            self.canvas._set_object_record(self.index, self.after, 0, 0)
+            return
+        self.canvas._set_object_record(self.index, self.after, self.dx, self.dy)
+
+
+class _MapBaseLayerItem(QGraphicsItem):
+    """Paint diagnostic tile fills on demand instead of one scene item per cell."""
+    def __init__(self, document: dict[str, Any], tiles: dict[tuple[int, int], dict[str, Any]] | None = None):
+        super().__init__()
+        self.width, self.height = int(document["width"]), int(document["height"])
+        self.tiles = tiles if tiles is not None else {
+            (int(tile["x"]), int(tile["y"])): tile for tile in document["tiles"]}
+        self.art_cells: set[tuple[int, int]] = set()
+        self.bounds = QRectF(0, 0, self.width * MAP_CELL_W, self.height * MAP_CELL_H)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemUsesExtendedStyleOption)
+        self.setZValue(0)
+        self.setData(0, {"kind": "tile_layer"})
+
+    def boundingRect(self):
+        return self.bounds
+
+    def paint(self, painter, option, widget=None):
+        exposed = option.exposedRect.intersected(self.bounds)
+        if exposed.isEmpty():
+            return
+        x0 = max(0, int(exposed.left() // MAP_CELL_W))
+        y0 = max(0, int(exposed.top() // MAP_CELL_H))
+        x1 = min(self.width, int(exposed.right() // MAP_CELL_W) + 1)
+        y1 = min(self.height, int(exposed.bottom() // MAP_CELL_H) + 1)
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                tile = self.tiles.get((x, y))
+                if tile is None:
+                    continue
+                if (x, y) in self.art_cells:
+                    continue
+                sid = int(tile["sprite_id"])
+                fill = QColor("#242d34") if sid == 0xFFFF else QColor.fromHsv(
+                    (sid * 29) % 360, 34, 94 + ((sid * 13) % 38))
+                painter.fillRect(QRectF(x * MAP_CELL_W, y * MAP_CELL_H,
+                                        MAP_CELL_W, MAP_CELL_H), fill)
+
+
+class _MapCollisionLayerItem(QGraphicsItem):
+    """Draw collision tint in one exposed-region pass, independent of terrain."""
+    def __init__(self, document: dict[str, Any], tiles: dict[tuple[int, int], dict[str, Any]] | None = None):
+        super().__init__()
+        self.width, self.height = int(document["width"]), int(document["height"])
+        self.tiles = tiles if tiles is not None else {
+            (int(tile["x"]), int(tile["y"])): tile for tile in document["tiles"]}
+        self.bounds = QRectF(0, 0, self.width * MAP_CELL_W, self.height * MAP_CELL_H)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemUsesExtendedStyleOption)
+        self.setZValue(2)
+        self.setData(0, {"kind": "collision_layer"})
+
+    def boundingRect(self):
+        return self.bounds
+
+    def paint(self, painter, option, widget=None):
+        exposed = option.exposedRect.intersected(self.bounds)
+        if exposed.isEmpty():
+            return
+        x0 = max(0, int(exposed.left() // MAP_CELL_W))
+        y0 = max(0, int(exposed.top() // MAP_CELL_H))
+        x1 = min(self.width, int(exposed.right() // MAP_CELL_W) + 1)
+        y1 = min(self.height, int(exposed.bottom() // MAP_CELL_H) + 1)
+        tint = QColor(220, 72, 74, 125)
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                tile = self.tiles.get((x, y))
+                if tile and int(tile.get("properties", 0)) & 0x07:
+                    painter.fillRect(QRectF(x * MAP_CELL_W, y * MAP_CELL_H,
+                                            MAP_CELL_W, MAP_CELL_H), tint)
+
+
 def pick_object_hit(hits: list[QGraphicsItem], visible_sprite_indices: set[int]):
     """Return an opaque artwork hit, or an unavailable-art footprint fallback."""
     object_hits = [item for item in hits if item.data(0)
@@ -84,6 +177,93 @@ def pick_object_hit(hits: list[QGraphicsItem], visible_sprite_indices: set[int])
 def app_settings_path() -> Path:
     base = Path(os.environ.get("APPDATA", Path.home() / ".config"))
     return base / "DarkEdenStudio" / "settings.json"
+
+
+class ResourcePreparationWorker(QThread):
+    progress = Signal(dict)
+    completed = Signal(dict)
+    failed = Signal(str)
+
+    def __init__(self, server_root: Path, client_roots: list[Path], workspace: Path,
+                 export_maps: bool):
+        super().__init__()
+        self.server_root, self.client_roots = Path(server_root), list(client_roots)
+        self.workspace, self.export_maps = Path(workspace), bool(export_maps)
+
+    def run(self):
+        try:
+            self.workspace.mkdir(parents=True, exist_ok=True)
+            self.progress.emit({"phase": "catalog", "message": "Building resource catalog"})
+            catalog_path = self.workspace / "resource-catalog.json.gz"
+            inventory = self.workspace / "cache" / "client-inventory.jsonl"
+            reused_hashes = 0
+            def report_progress(event):
+                nonlocal reused_hashes
+                reused_hashes = max(reused_hashes, int(event.get("reused_hashes", 0)))
+                self.progress.emit(dict(event))
+            catalog = write_resource_catalog(
+                self.server_root, catalog_path,
+                self.client_roots or None,
+                inspect_client_visuals=False,
+                inventory_checkpoint=inventory if self.client_roots else None,
+                inventory_batch_size=64,
+                progress_callback=report_progress)
+            exported = 0
+            if self.export_maps:
+                jobs = []
+                for root_index, root in enumerate([self.server_root, *self.client_roots], 1):
+                    label = "server" if root_index == 1 else f"client-{root_index - 1}"
+                    if label == "server":
+                        roots = [root / "data"]
+                    elif (root / "VS_UI" / "src" / "header" / "VS_UI_filepath.h").is_file():
+                        roots = [root / "English" / "Data", root / "DarkEden" / "Data"]
+                    elif root.name.casefold() == "data" and (root / "Info").is_dir():
+                        roots = [root]
+                    else:
+                        roots = [root / relative for relative in
+                                 ("Data", "DARKEDEN/Data", "DARKEDEN/DARKEDEN/Data")]
+                    for content_root in roots:
+                        if content_root.is_dir():
+                            jobs.extend((label, root, path) for path in content_root.rglob("*")
+                                        if path.is_file() and path.suffix.casefold() in {".map", ".smp", ".ssi"})
+                total = len(jobs)
+                for number, (label, root, source) in enumerate(jobs, 1):
+                    relative = source.relative_to(root)
+                    target = self.workspace / "readable" / label / relative.parent / f"{relative.name}.json"
+                    export_map_source(source, target)
+                    exported += 1
+                    self.progress.emit({"phase": "readable_export", "files": number,
+                                        "total": total,
+                                        "message": f"Exported supported map resource {number:,} of {total:,}"})
+            summary = catalog.get("summary", {})
+            inventory_summary = catalog.get("generated_from", {}).get("client_inventory", {})
+            self.completed.emit({"catalog": str(catalog_path), "inventory": str(inventory),
+                                 "entities": summary.get("entities", 0),
+                                 "dependencies": summary.get("verified_dependencies", 0) + summary.get("inferred_dependencies", 0),
+                                 "client_files": inventory_summary.get("entities", 0),
+                                 "reused_hashes": reused_hashes,
+                                 "readable_maps": exported})
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
+class RpkExtractionWorker(QThread):
+    completed = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, archive: Path, unrar: Path, output: Path):
+        super().__init__()
+        self.archive, self.unrar, self.output = Path(archive), Path(unrar), Path(output)
+
+    def run(self):
+        import subprocess
+        command = [sys.executable, "-m", "content_tools", "extract-rpk", str(self.archive),
+                   "--unrar", str(self.unrar), "--output-dir", str(self.output)]
+        try:
+            result = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True)
+            self.completed.emit(result.stdout.strip() or f"Extracted {self.archive.name} to {self.output}")
+        except subprocess.CalledProcessError as exc:
+            self.failed.emit((exc.stderr or exc.stdout or str(exc)).strip())
 
 
 class MapCanvas(QGraphicsView):
@@ -112,10 +292,12 @@ class MapCanvas(QGraphicsView):
         self.selected: tuple[str, int, int] | None = None
         self.selected_object_index: int | None = None
         self.cell_items: dict[tuple[int, int], QGraphicsRectItem] = {}
+        self.base_layer_item: _MapBaseLayerItem | None = None
         self.object_items: list[QGraphicsRectItem] = []
         self.collision_items: list[QGraphicsRectItem] = []
         self.tile_sprite_items = []
         self.object_sprite_items = []
+        self.object_visuals: dict[int, list[QGraphicsItem]] = {}
         self.selection_art: QGraphicsRectItem | None = None
         self.footprint_items: list[QGraphicsRectItem] = []
         self.grid_items: list[QGraphicsRectItem] = []
@@ -153,6 +335,7 @@ class MapCanvas(QGraphicsView):
         self.collision_items.clear()
         self.tile_sprite_items.clear()
         self.object_sprite_items.clear()
+        self.object_visuals.clear()
         self.grid_items.clear()
         self.npc_items.clear(); self.monster_items.clear(); self.animation_items.clear()
         self.selection_art = None
@@ -164,29 +347,10 @@ class MapCanvas(QGraphicsView):
         scene.clear()
         width, height = int(document["width"]), int(document["height"])
         tiles = {(int(t["x"]), int(t["y"])): t for t in document["tiles"]}
-        for (x, y), tile in tiles.items():
-            sprite_id = int(tile["sprite_id"])
-            if sprite_id == 0xFFFF:
-                fill = QColor("#242d34")
-            else:
-                # Diagnostic tint indexed by real tile ID. Authentic artwork is
-                # rendered once an installed-root catalog maps this tile to its pack.
-                fill = QColor.fromHsv((sprite_id * 29) % 360, 34, 94 + ((sprite_id * 13) % 38))
-            cell = QGraphicsRectItem(x * MAP_CELL_W, y * MAP_CELL_H, MAP_CELL_W, MAP_CELL_H)
-            cell.setBrush(QBrush(fill))
-            cell.setPen(QPen(QColor("#111820"), 0.5))
-            cell.setData(0, {"kind": "tile", "x": x, "y": y, **tile})
-            cell.setZValue(0)
-            scene.addItem(cell)
-            self.cell_items[(x, y)] = cell
-            if int(tile["properties"]) & 0x07:
-                overlay = QGraphicsRectItem(x * MAP_CELL_W, y * MAP_CELL_H, MAP_CELL_W, MAP_CELL_H)
-                overlay.setBrush(QBrush(QColor(220, 72, 74, 125)))
-                overlay.setPen(Qt.PenStyle.NoPen)
-                overlay.setZValue(2)
-                overlay.setData(0, {"kind": "collision", "x": x, "y": y, "properties": int(tile["properties"])})
-                scene.addItem(overlay)
-                self.collision_items.append(overlay)
+        self.base_layer_item = _MapBaseLayerItem(document, tiles)
+        scene.addItem(self.base_layer_item)
+        self.collision_layer_item = _MapCollisionLayerItem(document, tiles)
+        scene.addItem(self.collision_layer_item)
         tile_provider = None
         object_provider = None
         shadow_provider = None
@@ -211,21 +375,19 @@ class MapCanvas(QGraphicsView):
                 if sid == 0xFFFF:
                     continue
                 try:
-                    sprite = tile_provider.get(sid)
-                    image = self._qimage(sprite)
-                    pixmap_item = scene.addPixmap(QPixmap.fromImage(image))
+                    pixmap_item = scene.addPixmap(self._sprite_pixmap(tile_provider, sid))
                     pixmap_item.setOffset(x * MAP_CELL_W, y * MAP_CELL_H)
                     # MAP tile records already define the artwork's pixel origin.
                     # Do not squash larger multi-cell tiles into a single cell.
                     pixmap_item.setZValue(1)
                     pixmap_item.setData(0, {"kind": "tile", "x": x, "y": y, **tile})
                     self.tile_sprite_items.append(pixmap_item)
-                    cell = self.cell_items[(x, y)]
-                    cell.setBrush(Qt.BrushStyle.NoBrush)
-                    cell.setPen(Qt.PenStyle.NoPen)
+                    self.base_layer_item.art_cells.add((x, y))
                 except Exception:
                     self.render_warnings.append(f"Tile sprite {sid} at ({x}, {y}) could not be decoded.")
                     continue
+            expected_art = sum(int(tile["sprite_id"]) != 0xFFFF for tile in tiles.values())
+            self.authentic_tile_art = len(self.base_layer_item.art_cells) >= expected_art
         ordered_objects = sorted(enumerate(document["objects"]),
                                  key=lambda pair: (int(pair[1]["pixel_y"]), int(pair[1]["pixel_x"])))
         for draw_order, (index, obj) in enumerate(ordered_objects):
@@ -239,13 +401,16 @@ class MapCanvas(QGraphicsView):
             item = QGraphicsRectItem(left * MAP_CELL_W, top * MAP_CELL_H,
                                      max(1, right-left) * MAP_CELL_W,
                                      max(1, bottom-top) * MAP_CELL_H)
-            item.setBrush(Qt.BrushStyle.NoBrush)
+            # Keep an invisible, non-empty hit shape for maps whose sprite pack
+            # is unavailable; artwork-backed objects still use alpha hits.
+            item.setBrush(QBrush(QColor(0, 0, 0, 0)))
             item.setPen(Qt.PenStyle.NoPen)
             item.setData(0, {"kind": "object", "index": index, **obj})
             item.setZValue(2)
             item.setToolTip(f"MAP object #{index} · sprite {obj['sprite_id']} · {len(positions)} occupied tiles")
             scene.addItem(item)
             self.object_items.append(item)
+            self.object_visuals[index] = [item]
             object_type = int(obj["type"])
             frame_id = int(obj.get("extra", {}).get("frame_id", -1))
             base_x, base_y = int(obj["pixel_x"]), int(obj["pixel_y"])
@@ -287,13 +452,13 @@ class MapCanvas(QGraphicsView):
                 if provider is None or sprite_id == 0xFFFF:
                     continue
                 try:
-                    sprite = provider.get(sprite_id)
-                    pixmap_item = scene.addPixmap(QPixmap.fromImage(self._qimage(sprite)))
+                    pixmap_item = scene.addPixmap(self._sprite_pixmap(provider, sprite_id))
                     pixmap_item.setOffset(base_x + x_offset, base_y + y_offset)
                     pixmap_item.setShapeMode(QGraphicsPixmapItem.ShapeMode.MaskShape)
                     pixmap_item.setZValue(sprite_z)
                     pixmap_item.setData(0, {"kind": "object", "index": index, **obj})
                     self.object_sprite_items.append(pixmap_item)
+                    self.object_visuals[index].append(pixmap_item)
                     if object_type in (5, 6, 7):
                         self.animation_items.append(pixmap_item)
                 except Exception as exc:
@@ -310,11 +475,9 @@ class MapCanvas(QGraphicsView):
                 for frame in frames:
                     try:
                         provider = IndexedSpriteSource(Path(frame["pack"]), Path(frame["index"]))
-                        sprite = provider.get(int(frame["sprite_id"]))
-                        raw = rasterize_indexed_sprite(sprite, tuple(frame["color_set_ids"]))
-                        image = QImage(raw, int(sprite["width"]), int(sprite["height"]),
-                                       int(sprite["width"]) * 4, QImage.Format.Format_RGBA8888).copy()
-                        pixmap = scene.addPixmap(QPixmap.fromImage(image))
+                        pixmap = scene.addPixmap(self._sprite_pixmap(
+                            provider, int(frame["sprite_id"]), None,
+                            tuple(frame["color_set_ids"])))
                         anchor = tile_to_scene(x, y) + QPointF(MAP_CELL_W / 2, MAP_CELL_H)
                         pixmap.setOffset(anchor.x() + int(frame["x_offset"]),
                                          anchor.y() + int(frame["y_offset"]))
@@ -357,15 +520,6 @@ class MapCanvas(QGraphicsView):
         self.hover_item.setZValue(20)
         self.hover_item.setVisible(False)
         scene.addItem(self.hover_item)
-        for x in range(width):
-            for y in range(height):
-                cell = QGraphicsRectItem(x * MAP_CELL_W, y * MAP_CELL_H, MAP_CELL_W, MAP_CELL_H)
-                cell.setBrush(Qt.BrushStyle.NoBrush)
-                cell.setPen(QPen(QColor(210, 220, 230, 65), 0))
-                cell.setZValue(10)
-                cell.setData(0, {"kind": "grid", "x": x, "y": y})
-                scene.addItem(cell)
-                self.grid_items.append(cell)
         self._apply_layers()
         if preserve_view and old_transform is not None and old_center is not None:
             self.setTransform(old_transform)
@@ -380,20 +534,47 @@ class MapCanvas(QGraphicsView):
         raw = sprite_rgba(sprite)
         return QImage(raw, width, height, width * 4, QImage.Format.Format_RGBA8888).copy()
 
+    @classmethod
+    def _sprite_pixmap(cls, provider: IndexedSpriteSource, sprite_id: int,
+                       sprite: dict[str, Any] | None = None,
+                       color_set_ids: tuple[int, ...] | None = None) -> QPixmap:
+        key = (f"darkeden:{provider.pack_fingerprint}:{provider.index_fingerprint}:"
+               f"{int(sprite_id)}:{tuple(color_set_ids or ())}")
+        cached = QPixmapCache.find(key)
+        if cached is not None:
+            return cached
+        sprite = sprite or provider.get(sprite_id)
+        if color_set_ids is None:
+            image = cls._qimage(sprite)
+        else:
+            raw = rasterize_indexed_sprite(sprite, tuple(color_set_ids))
+            image = QImage(raw, int(sprite["width"]), int(sprite["height"]),
+                           int(sprite["width"]) * 4, QImage.Format.Format_RGBA8888).copy()
+        pixmap = QPixmap.fromImage(image)
+        QPixmapCache.insert(key, pixmap)
+        return pixmap
+
+    def drawForeground(self, painter: QPainter, rect: QRectF):
+        if not self.layers.get("grid", False) or not self.map_doc:
+            return
+        painter.save()
+        painter.setPen(QPen(QColor(210, 220, 230, 75), 0))
+        exposed = rect.intersected(self.sceneRect())
+        left = max(0, int(exposed.left() // MAP_CELL_W))
+        top = max(0, int(exposed.top() // MAP_CELL_H))
+        right = min(int(self.map_doc["width"]), int(exposed.right() // MAP_CELL_W) + 1)
+        bottom = min(int(self.map_doc["height"]), int(exposed.bottom() // MAP_CELL_H) + 1)
+        for x in range(left, right + 1):
+            painter.drawLine(x * MAP_CELL_W, top * MAP_CELL_H, x * MAP_CELL_W, bottom * MAP_CELL_H)
+        for y in range(top, bottom + 1):
+            painter.drawLine(left * MAP_CELL_W, y * MAP_CELL_H, right * MAP_CELL_W, y * MAP_CELL_H)
+        painter.restore()
+
     def _apply_layers(self):
-        for cell in self.cell_items.values():
-            cell.setVisible(self.layers["terrain"] or self.layers["collision"])
-            info = cell.data(0) or {}
-            if info.get("kind") == "tile":
-                if self.layers["collision"] and (int(info.get("properties", 0)) & 0x07):
-                    cell.setBrush(QBrush(QColor(220, 72, 74, 175)))
-                elif int(info.get("sprite_id", 0xFFFF)) == 0xFFFF:
-                    cell.setBrush(QBrush(QColor("#242d34")))
-                elif self.authentic_tile_art:
-                    cell.setBrush(Qt.BrushStyle.NoBrush)
-                else:
-                    sid = int(info["sprite_id"])
-                    cell.setBrush(QBrush(QColor.fromHsv((sid * 29) % 360, 34, 94 + ((sid * 13) % 38))))
+        if self.base_layer_item:
+            self.base_layer_item.setVisible(self.layers["terrain"])
+        if getattr(self, "collision_layer_item", None):
+            self.collision_layer_item.setVisible(self.layers["collision"])
         for item in self.object_items:
             item.setVisible(self.layers["objects"])
         for item in self.collision_items:
@@ -402,8 +583,6 @@ class MapCanvas(QGraphicsView):
             item.setVisible(self.layers["terrain"])
         for item in self.object_sprite_items:
             item.setVisible(self.layers["objects"])
-        for item in self.grid_items:
-            item.setVisible(self.layers.get("grid", False))
         for item in self.npc_items:
             item.setVisible(self.layers.get("npc", True))
         for item in self.monster_items:
@@ -459,6 +638,7 @@ class MapCanvas(QGraphicsView):
             self.select_object(index, clicked)
             self._drag_start = point
             self._drag_moved = False
+            self._drag_applied = (0, 0)
             return
         tile = next((t for t in self.map_doc["tiles"] if int(t["x"]) == x and int(t["y"]) == y), {})
         self.selected_object_index = None
@@ -486,6 +666,22 @@ class MapCanvas(QGraphicsView):
         self.selection_changed.emit({"kind": "object", "index": index, **obj,
                                      "visible_bounds": self.selection_art.rect().getRect() if self.selection_art else None,
                                      "occupied_cells": obj.get("positions", [])})
+
+    def _translate_object_visuals(self, index: int, dx: float, dy: float):
+        for item in self.object_visuals.get(index, []):
+            item.moveBy(dx, dy)
+        if self.selected_object_index == index and self.selection_art is not None:
+            self.selection_art.moveBy(dx, dy)
+
+    def _set_object_record(self, index: int, record: dict[str, Any], dx: float, dy: float):
+        if self.map_doc is None or not 0 <= index < len(self.map_doc["objects"]):
+            return
+        self._translate_object_visuals(index, dx, dy)
+        self.map_doc["objects"][index] = copy.deepcopy(record)
+        for item in self.object_visuals.get(index, []):
+            data = dict(item.data(0) or {})
+            data.update(record)
+            item.setData(0, data)
 
     def _paint_tile(self, x: int, y: int):
         tile = next((item for item in self.map_doc["tiles"]
@@ -522,6 +718,20 @@ class MapCanvas(QGraphicsView):
                 elif event.buttons() & Qt.MouseButton.LeftButton and self.selected_object_index is not None:
                     if (point - self._drag_start).manhattanLength() > 5:
                         self._drag_moved = True
+                    if self._drag_moved:
+                        start_x, start_y = scene_to_tile(self._drag_start)
+                        target_x, target_y = x - start_x, y - start_y
+                        obj = self.map_doc["objects"][self.selected_object_index]
+                        points = obj.get("positions", [])
+                        valid = points and all(0 <= int(p["x"]) + target_x < self.map_doc["width"] and
+                                               0 <= int(p["y"]) + target_y < self.map_doc["height"]
+                                               for p in points)
+                        if valid:
+                            prior_x, prior_y = getattr(self, "_drag_applied", (0, 0))
+                            self._translate_object_visuals(self.selected_object_index,
+                                (target_x - prior_x) * MAP_CELL_W,
+                                (target_y - prior_y) * MAP_CELL_H)
+                            self._drag_applied = (target_x, target_y)
                 self.setToolTip(f"Tile ({x}, {y})")
             else:
                 self.hover_item.setVisible(False)
@@ -545,19 +755,20 @@ class MapCanvas(QGraphicsView):
                 self._stroke_changed = False
                 return
             if self.selected_object_index is not None and getattr(self, "_drag_moved", False):
-                end = self.mapToScene(event.position().toPoint())
-                start_x, start_y = scene_to_tile(self._drag_start)
-                end_x, end_y = scene_to_tile(end)
-                dx, dy = end_x - start_x, end_y - start_y
-                before = copy.deepcopy(self.map_doc)
-                obj = self.map_doc["objects"][self.selected_object_index]
-                points = obj.get("positions", [])
-                if points and all(0 <= int(p["x"]) + dx < self.map_doc["width"] and
-                                 0 <= int(p["y"]) + dy < self.map_doc["height"] for p in points):
-                    obj["pixel_x"] = int(obj["pixel_x"]) + dx * MAP_CELL_W
-                    obj["pixel_y"] = int(obj["pixel_y"]) + dy * MAP_CELL_H
-                    obj["positions"] = [{**p, "x": int(p["x"]) + dx, "y": int(p["y"]) + dy} for p in points]
-                    self._push_change(before, self.map_doc, "Move map object")
+                index = self.selected_object_index
+                dx, dy = getattr(self, "_drag_applied", (0, 0))
+                if dx or dy:
+                    before = copy.deepcopy(self.map_doc["objects"][index])
+                    after = copy.deepcopy(before)
+                    after["pixel_x"] = int(after["pixel_x"]) + dx * MAP_CELL_W
+                    after["pixel_y"] = int(after["pixel_y"]) + dy * MAP_CELL_H
+                    after["positions"] = [{**p, "x": int(p["x"]) + dx, "y": int(p["y"]) + dy}
+                                           for p in after.get("positions", [])]
+                    self.map_doc["objects"][index] = after
+                    if self.undo_stack is not None:
+                        self.undo_stack.push(_ObjectMoveEdit(self, index, before, after, dx, dy))
+                    self.selection_changed.emit({"kind": "object", "index": index, **after,
+                                                 "occupied_cells": after.get("positions", [])})
             self._drag_moved = False
 
     def leaveEvent(self, event):
@@ -944,6 +1155,8 @@ class MainWindow(QMainWindow):
                                 ("client-install", install_value)) if value}
         self.client_root = self.resource_roots.get("client-install")
         self.projects_root = Path(options.projects_root or self.settings.get("projects_root", PROJECT_ROOT)).expanduser()
+        self.resource_workspace = Path(self.settings.get(
+            "resource_workspace", Path.home() / "DarkEdenStudioWorkspace")).expanduser()
         try:
             self.catalog = load_catalog(self.catalog_path)
         except Exception as exc:
@@ -970,7 +1183,8 @@ class MainWindow(QMainWindow):
         target.write_text(json.dumps({"catalog": str(self.catalog_path),
                                       "client_root": str(self.client_root) if self.client_root else "",
                                       "resource_roots": {key: str(path) for key, path in self.resource_roots.items()},
-                                      "projects_root": str(self.projects_root)}, indent=2) + "\n", encoding="utf-8")
+                                      "projects_root": str(self.projects_root),
+                                      "resource_workspace": str(self.resource_workspace)}, indent=2) + "\n", encoding="utf-8")
 
     def _build_ui(self):
         self._build_menus()
@@ -1019,6 +1233,15 @@ class MainWindow(QMainWindow):
             self.output.addTab(widget, title)
         dock.setWidget(self.output)
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, dock)
+        self.preparation_status = QLabel("Resource workspace not prepared")
+        self.preparation_bar = QProgressBar()
+        self.preparation_bar.setMaximumWidth(210)
+        self.preparation_bar.setRange(0, 1)
+        self.preparation_bar.setValue(0)
+        self.preparation_bar.setTextVisible(False)
+        self.preparation_bar.hide()
+        self.statusBar().addPermanentWidget(self.preparation_status, 1)
+        self.statusBar().addPermanentWidget(self.preparation_bar)
         self.maps.canvas.selection_changed.connect(self.show_map_selection)
         self.maps.map_selected.connect(self.show_map)
 
@@ -1050,8 +1273,16 @@ class MainWindow(QMainWindow):
         client_action = QAction("Set installed client root…", self); client_action.triggered.connect(self.choose_client_root)
         source_action = QAction("Set client source root…", self); source_action.triggered.connect(self.choose_client_source_root)
         server_action = QAction("Set server root…", self); server_action.triggered.connect(self.choose_server_root)
+        prepare_action = QAction("Prepare resource workspace…", self)
+        prepare_action.triggered.connect(self.prepare_resource_workspace)
+        self.prepare_action = prepare_action
+        extract_action = QAction("Extract RPK archive…", self)
+        extract_action.triggered.connect(self.extract_rpk_archive)
         tools_menu.addAction(catalog_action); tools_menu.addAction(client_action)
         tools_menu.addAction(source_action); tools_menu.addAction(server_action)
+        tools_menu.addSeparator()
+        tools_menu.addAction(prepare_action)
+        tools_menu.addAction(extract_action)
         tools_menu.addAction("Inspect dependencies for selected resource", self.inspect_current_dependencies)
         self.menuBar().addMenu("Help").addAction("About Dark Eden Studio", self.about)
 
@@ -1350,6 +1581,103 @@ class MainWindow(QMainWindow):
             self.resource_roots["server"] = Path(path); self._save_settings()
             QMessageBox.information(self, "Server root", "Server root saved for resolving file:server catalog resources.")
 
+    def prepare_resource_workspace(self):
+        path = QFileDialog.getExistingDirectory(self, "Choose resource workspace directory",
+                                                str(self.resource_workspace))
+        if not path:
+            return
+        self.resource_workspace = Path(path).expanduser()
+        self._save_settings()
+        export_maps = QMessageBox.question(
+            self, "Readable map sources",
+            "Also export supported MAP, SMP, and SSI files to a readable/ folder in this workspace?\n\n"
+            "Original resources remain untouched.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
+        server_root = self.resource_roots.get("server", ROOT)
+        client_roots = [self.resource_roots[key] for key in ("client-install", "client-source")
+                        if key in self.resource_roots]
+        self.prepare_action.setEnabled(False)
+        self.preparation_bar.setRange(0, 0)
+        self.preparation_bar.show()
+        self.preparation_status.setText("Starting resource preparation…")
+        worker = ResourcePreparationWorker(server_root, client_roots, self.resource_workspace, export_maps)
+        worker.progress.connect(self._resource_preparation_progress)
+        worker.completed.connect(self._resource_preparation_complete)
+        worker.failed.connect(self._resource_preparation_failed)
+        worker.finished.connect(lambda: self.prepare_action.setEnabled(True))
+        self.resource_preparation_worker = worker
+        worker.start()
+
+    def _resource_preparation_progress(self, event: dict[str, Any]):
+        message = str(event.get("message") or event.get("phase") or "Preparing resources")
+        if event.get("phase") == "inventory":
+            reused = int(event.get("reused_hashes", 0))
+            message += f" · reused {reused:,} file hashes"
+        if event.get("phase") == "readable_export" and int(event.get("total", 0)) > 0:
+            self.preparation_bar.setRange(0, int(event["total"]))
+            self.preparation_bar.setValue(int(event.get("files", 0)))
+        else:
+            self.preparation_bar.setRange(0, 0)
+        self.preparation_status.setText(message)
+        self.build_output.setPlainText(message)
+
+    def _resource_preparation_complete(self, result: dict[str, Any]):
+        self.preparation_bar.setRange(0, 1)
+        self.preparation_bar.setValue(1)
+        self.preparation_status.setText(
+            f"Prepared {int(result['entities']):,} resources · {int(result['dependencies']):,} links")
+        self.build_output.setPlainText(
+            "Resource workspace prepared.\n\n"
+            f"Persistent combined catalog: {result['catalog']}\n"
+            f"Client resources inventoried: {int(result['client_files']):,}\n"
+            f"File hashes reused from prior preparation: {int(result['reused_hashes']):,}\n"
+            f"Readable MAP/SMP/SSI sources exported: {int(result['readable_maps']):,}\n\n"
+            "The catalog and inventory are safe workspace outputs. Client/server roots were read only.")
+        QTimer.singleShot(6000, self.preparation_bar.hide)
+
+    def _resource_preparation_failed(self, message: str):
+        self.preparation_bar.setRange(0, 1)
+        self.preparation_bar.setValue(0)
+        self.preparation_status.setText("Resource preparation failed")
+        self.build_output.setPlainText(f"Resource workspace preparation failed:\n{message}")
+        QMessageBox.critical(self, "Resource preparation failed", message)
+
+    def extract_rpk_archive(self):
+        archive, _ = QFileDialog.getOpenFileName(self, "Choose RPK archive", str(self.client_root or Path.home()),
+                                                "RPK archives (*.rpk)")
+        if not archive:
+            return
+        unrar, _ = QFileDialog.getOpenFileName(self, "Choose compatible UnRAR executable",
+                                               "", "UnRAR executable (*.exe);;All files (*)")
+        if not unrar:
+            return
+        destination = QFileDialog.getExistingDirectory(self, "Choose extracted-resource destination",
+                                                       str(self.resource_workspace / "extracted"))
+        if not destination:
+            return
+        self.preparation_status.setText(f"Extracting {Path(archive).name}…")
+        self.preparation_bar.setRange(0, 0)
+        self.preparation_bar.show()
+        worker = RpkExtractionWorker(Path(archive), Path(unrar), Path(destination))
+        worker.completed.connect(self._rpk_extraction_complete)
+        worker.failed.connect(self._rpk_extraction_failed)
+        self.rpk_extraction_worker = worker
+        worker.start()
+
+    def _rpk_extraction_complete(self, message: str):
+        self.preparation_bar.setRange(0, 1)
+        self.preparation_bar.setValue(1)
+        self.preparation_status.setText("RPK extraction complete")
+        self.build_output.setPlainText(message)
+
+    def _rpk_extraction_failed(self, message: str):
+        self.preparation_bar.setRange(0, 1)
+        self.preparation_bar.setValue(0)
+        self.preparation_status.setText("RPK extraction failed")
+        self.build_output.setPlainText(message)
+        QMessageBox.critical(self, "RPK extraction failed", message)
+
     def about(self):
         QMessageBox.information(self, "Dark Eden Studio", "Initial development milestone\n\nLoads real map sources and the unified resource catalog through shared content_tools codecs. Map texture preview requires active client asset relationships in the selected catalog.")
 
@@ -1367,6 +1695,7 @@ def main():
     options, qt_args = parser.parse_known_args()
     app = QApplication([sys.argv[0], *qt_args])
     app.setStyle("Fusion")
+    QPixmapCache.setCacheLimit(128 * 1024)
     app.setStyleSheet("""
         QMainWindow, QWidget { background: #20252d; color: #e6e9ed; }
         QMenuBar, QMenu, QToolBar { background: #272e38; color: #e6e9ed; }

@@ -50,6 +50,33 @@ Server and client-source resources have separate logical roots too. Configure th
 
 On first launch Studio loads `content\catalogs\resource-catalog.json.gz` and discovers manifests under `content\projects`. Use **Tools → Set resource catalog** for an installed-client combined catalog. Use **Tools → Set installed client root** to record a local root containing `Data`; resource filenames stay relative to that configured root. User settings live in `%APPDATA%\DarkEdenStudio\settings.json`.
 
+## Stage 1: performance and resource workspace
+
+In **Tools → Prepare resource workspace**, choose a directory outside the original client/server folders. Studio remembers that workspace and builds a persistent `resource-catalog.json.gz` plus a flushed, batched `cache\client-inventory.jsonl`. The catalog is built by the shared `content_tools.resources` builder with visual-pack deep decoding deferred. It keeps catalog identities root-relative and uses the configured server, client source, and installed client roots. The worker runs off the UI thread and reports the current phase, scanned-file count, and reused hashes.
+
+When the inventory is prepared again, unchanged files reuse their previous SHA-256 when their path, size, and modification time match. Changed or new files are hashed again. The hash itself remains the stored content fingerprint; timestamps are only a local cache invalidation hint. If a client root moves, its local checkpoint is conservatively invalidated and rebuilt.
+
+The optional readable export writes supported `.map`, `.smp`, and `.ssi` files under the workspace's `readable\` directory using the shared map codecs. For one packed text resource, **Tools → Extract RPK archive** invokes the existing `content_tools extract-rpk` command and compatible UnRAR, writing to the destination you choose. Extraction needs `DARKEDEN_RPK_PASSWORD` in the environment used to launch Studio. It does not rebuild the RPK. Other visual packs are indexed and decoded on demand; Studio deliberately does not expand every creature frame into a huge readable dump.
+
+The renderer now paints diagnostic tile fills, collision tint, and the optional tile grid as viewport-aware graphics layers rather than thousands of per-cell scene objects. Sprite records are cached across maps by source/index fingerprint, rendered pixmaps use Qt's bounded 128 MiB pixmap cache, and object drags update only the selected object's visuals and undo record. Original resources remain read-only; source edits and preparation output stay in workspace/project locations.
+
+### Stage 1 performance sample
+
+Headless Qt measurements on the Linux development container, with the installed client Data directory unavailable in this checkout. Times are milliseconds for scene load and a full canvas rebuild; each row is a single run and is indicative rather than a Windows benchmark.
+
+| Workload | Before: scene items / load / rebuild | After: scene items / load / rebuild |
+| --- | ---: | ---: |
+| Mang Hollow, 64×64, 332 objects | 10,166 / 230.4 / 200.4 | 335 / 43.7 / 55.2 |
+| Limbo Lair SE, 256×256 SMP collision grid | 6,651 / 296.7 / 324.0 | 3 / 269.8 / 263.5 |
+| Drobeta NE, 256×256 SMP collision grid | 13,797 / 281.5 / 371.1 | 3 / 192.0 / 193.3 |
+| Eslania SW, 256×256 SMP collision grid | 10,437 / 229.7 / 283.7 | 3 / 173.3 / 180.1 |
+
+The Mang Hollow scene has about 97% fewer graphics items and loaded about 5.3× faster in this sample. A synthetic snapped drag of one Mang object took 14.1 ms and left the scene item count unchanged; undo/redo reuses the same scene objects. On the large stock grids, collision scene items fell by over 99.9%; total time remains dominated by copying and indexing 65,536 tile records. The stock rows use real repository SMP collision files projected into the canvas tile model, because the corresponding installed client MAP and sprite packs are not available in this restored checkout. They measure grid/collision scaling, not authentic-art decode or Windows GPU performance. Client-art cache behavior is regression-tested with cache-key invalidation fixtures, but still needs Thomas's installed-client comparison.
+
+The stock “before” values were captured after consolidating diagnostic base tiles and removing hidden grid items, but just before the collision layer was consolidated; the Mang “before” values are from the original pre-optimization scene. Treat the rows as a staged profile, not as one perfectly identical benchmark build.
+
+After preparing a workspace, select its `resource-catalog.json.gz` through **Tools → Set resource catalog**, then reopen the map (or restart Studio) to use that combined catalog for visual resolution. Preparation and RPK extraction are opt-in; no server restart or database changes are part of this stage.
+
 Project Mang is registered at `content\projects\project-mang\studio-project.json`. The manifest records project identity, base-game dependency, source groups, outputs, native identity claims, overrides, and provenance; it stores no decoded resource properties. Studio validates the manifest paths and discovers its client MAP sources automatically.
 
 ## Current scope and limitations

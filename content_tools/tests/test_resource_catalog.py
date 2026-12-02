@@ -9,12 +9,48 @@ from content_tools.maps import (decode_client_map, decode_smp, decode_ssi, encod
                                 encode_smp, encode_ssi, export_map_source, compile_map_sources,
                                 verify_client_map_roundtrips, verify_client_server_collision_pair,
                                 MapFormatError)
-from content_tools.resources import build_resource_catalog, validate_resource_catalog
+from content_tools.resources import (build_resource_catalog, validate_resource_catalog,
+                                     inventory_client_resources)
 from content_tools.client_zone import encode_client_zone_table
 from content_tools.client_dependencies import resolve_client_path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class ResourceInventoryCacheTests(unittest.TestCase):
+    def test_incremental_inventory_reuses_unchanged_hashes_and_refreshes_changed_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "client"
+            (root / "Data" / "Image").mkdir(parents=True)
+            one = root / "Data" / "Image" / "one.bin"
+            two = root / "Data" / "Image" / "two.bin"
+            one.write_bytes(b"one")
+            two.write_bytes(b"two")
+            checkpoint = Path(temp) / "cache" / "inventory.jsonl"
+            first_events = []
+            first, first_meta = inventory_client_resources([root], checkpoint, batch_size=1,
+                                                             progress_callback=first_events.append)
+            self.assertEqual(2, first_meta["entities"])
+            self.assertEqual(0, first_events[-1]["reused_hashes"])
+
+            second_events = []
+            second, _ = inventory_client_resources([root], checkpoint, batch_size=1,
+                                                    progress_callback=second_events.append)
+            self.assertEqual(2, second_events[-1]["reused_hashes"])
+            self.assertEqual({key: row["sha256"] for key, row in first.items()},
+                             {key: row["sha256"] for key, row in second.items()})
+
+            two.write_bytes(b"changed")
+            old_time = two.stat().st_mtime + 3
+            import os
+            os.utime(two, (old_time, old_time))
+            third_events = []
+            third, _ = inventory_client_resources([root], checkpoint, batch_size=1,
+                                                   progress_callback=third_events.append)
+            self.assertEqual(1, third_events[-1]["reused_hashes"])
+            self.assertNotEqual(second[(1, "data/image/two.bin")]["sha256"],
+                                third[(1, "data/image/two.bin")]["sha256"])
 
 
 class UnifiedResourceCatalogTests(unittest.TestCase):
