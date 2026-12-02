@@ -151,12 +151,17 @@ def catalog_entity_label(catalog: dict[str, Any], resource_id: str,
         for key in ("HName", "Name", "FullName", "ShortName", "name", "title"):
             if data.get(key):
                 return decode_legacy_text(str(data[key]))
+    # If the selected UI language has no translated field, keep the source
+    # identity intact but repair legacy text only for its visible label.
+    for key in ("HName", "Name", "FullName", "ShortName", "name", "title"):
+        if data.get(key):
+            return decode_legacy_text(str(data[key]))
     for model_key in ("quest_model", "dialogue_model", "zone_model"):
         model = entity.get(model_key, {})
         for key in ("title", "name"):
             if model.get(key):
                 return decode_legacy_text(str(model[key]))
-    return resource_id
+    return decode_legacy_text(resource_id)
 
 
 def load_map(path: Path) -> dict[str, Any]:

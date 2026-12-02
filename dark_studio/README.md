@@ -44,6 +44,10 @@ The catalog command scans and fingerprints the installed Data tree, follows exac
 
 In the installed Data set supplied for this proof of concept, Mang Hollow's eight animated MAP objects reference frame IDs 341–450 while the active `AnimationObject.afpk` contains five sets. Studio reports these compatibility warnings and omits those eight animation images; terrain and static object artwork render. This is specific to the supplied client resources and should be compared with the exact Windows client build before being treated as a general client limitation.
 
+For the supplied installed packs, MAP static object type 3 uses `ImageObject.spk` RGB565 records and type 4 uses `ImageObject.sspk` shadow masks. Both sample packs were checked record-by-record against `guild_army_1F.map` and `castle_octavus.map`. Studio now rasterizes SSPK rows with the shared shadow-mask codec instead of misclassifying them as RGB565; the shadow alpha is only a preview choice. The warning for the cited sprites was therefore a viewer interpretation defect, not malformed installed artwork. Catalog browsers keep resource IDs unchanged in their selected identity and tooltip while showing decoded/translated text as the primary label.
+
+On Windows, SQL source compilation accepts either the exact baseline hash or the same UTF-8 SQL after line-ending/BOM normalization. Any content change still fails baseline validation and requires a deliberate re-export/rebase; Studio does not overwrite authored SQL. This also allows project server overlays to load authored rows, including Mang's configured monster population, on Windows checkouts with CRLF endings.
+
 Server and client-source resources have separate logical roots too. Configure them when you want the dependency inspector to resolve those catalog paths:
 
 ```powershell

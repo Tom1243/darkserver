@@ -436,13 +436,32 @@ def _validate_column_value(table: str, column: dict[str, str], value: Any, row_i
         raise SqlContentError(f"{prefix}: binary columns are not supported by the JSON source codec")
 
 
+def _seed_content_fingerprints(seed_path: Path) -> set[str]:
+    """Return byte-exact and newline-canonical fingerprints for a seed dump.
+
+    Git may check this UTF-8 SQL file out with LF or CRLF endings on different
+    platforms. Source documents keep the fingerprint they were exported
+    against; accepting the canonical text hash avoids forcing a rebase for a
+    line-ending-only change while still detecting any SQL content change.
+    """
+    raw = seed_path.read_bytes()
+    hashes = {hashlib.sha256(raw).hexdigest()}
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return hashes
+    canonical = text.replace("\r\n", "\n").replace("\r", "\n").encode("utf-8")
+    hashes.add(hashlib.sha256(canonical).hexdigest())
+    return hashes
+
+
 def compile_sources(source: Path, registry_path: Path, output: Path,
                     baseline_seed: Path = DEFAULT_SEED,
                     allow_deletions: bool = False) -> tuple[int, int]:
     registry = load_registry(registry_path)
     schema_tables = registry["tables"]
-    seed_sql = baseline_seed.read_text(encoding="utf-8")
-    baseline_sha256 = hashlib.sha256(baseline_seed.read_bytes()).hexdigest()
+    seed_sql = baseline_seed.read_text(encoding="utf-8-sig")
+    baseline_fingerprints = _seed_content_fingerprints(baseline_seed)
     docs = sorted(source.glob("*.json"))
     if not docs:
         raise SqlContentError(f"no SQL table source JSON files in {source}")
@@ -463,7 +482,7 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
             raise SqlContentError(f"{table}: source primary key does not match the registered schema")
         if doc.get("upsert_key") != upsert_key:
             raise SqlContentError(f"{table}: source upsert identity does not match a registered unique key")
-        if doc.get("seed_sha256") != baseline_sha256:
+        if doc.get("seed_sha256") not in baseline_fingerprints:
             raise SqlContentError(f"{table}: source baseline hash differs from {baseline_seed}; re-export/rebase before compiling")
         can_deploy = table in DEPLOYABLE_TABLES and bool(doc.get("deployable")) and bool(meta.get("deployable"))
         if can_deploy and not upsert_key:

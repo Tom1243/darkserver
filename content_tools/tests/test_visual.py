@@ -21,6 +21,7 @@ from content_tools.visual import (
     decode_sprite_record,
     decode_visual_bytes,
     rasterize_rgb565_sprite,
+    rasterize_shadow_sprite,
     rasterize_indexed_sprite,
     creature_color_sets,
     encode_creature_frame_pack,
@@ -67,6 +68,14 @@ class VisualCodecTests(unittest.TestCase):
                          rasterize_rgb565_sprite(sprite))
         transparent = {"width": 1, "height": 1, "rows": [[1, 0, 1, 0]]}
         self.assertEqual(bytes((0, 0, 0, 0)), rasterize_rgb565_sprite(transparent))
+
+    def test_sspk_shadow_rows_rasterize_as_translucent_masks_not_rgb565(self) -> None:
+        sprite = {"width": 4, "height": 1, "rows": [[2, 1, 2, 0, 1]]}
+        self.assertEqual(bytes((0, 0, 0, 0, 0, 0, 0, 112,
+                                0, 0, 0, 112, 0, 0, 0, 112)),
+                         rasterize_shadow_sprite(sprite))
+        with self.assertRaisesRegex(VisualFormatError, "invalid SSPK RLE"):
+            rasterize_shadow_sprite({"width": 2, "height": 1, "rows": [[1, 0]]})
 
     def test_indexed_sprite_raster_uses_client_colorset_slots_and_direct_pixels(self) -> None:
         sprite = {"width": 2, "height": 1, "rows": [[1, 0, 1, 1, 1, 0xF800]]}

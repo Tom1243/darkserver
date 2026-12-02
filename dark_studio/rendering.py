@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from content_tools.visual import (decode_animation_object_frame_pack,
-                                  decode_sprite_record, rasterize_rgb565_sprite)
+                                  decode_sprite_record, rasterize_rgb565_sprite,
+                                  rasterize_shadow_sprite)
 
 
 class IndexedSpriteSource:
@@ -52,3 +53,10 @@ def _decode_animation_cached(path: str, size: int, mtime_ns: int) -> dict[str, A
 
 def sprite_rgba(sprite: dict[str, Any]) -> bytes:
     return rasterize_rgb565_sprite(sprite, transparent_color=0)
+
+
+def provider_sprite_rgba(provider: IndexedSpriteSource, sprite: dict[str, Any]) -> bytes:
+    """Rasterize according to the active pack's declared pixel format."""
+    if provider.pack_path.suffix.casefold() == ".sspk":
+        return rasterize_shadow_sprite(sprite)
+    return sprite_rgba(sprite)

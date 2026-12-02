@@ -12,7 +12,7 @@ runtime does not load their JSON models or pay any catalog parsing cost.
 | `.spk` | Ordered sprite slots, width/height, raw RGB565 row words, trailing bytes | RGB565 run layout is checked; unusual row payloads remain preserved and are reported unresolved |
 | `.ispk` | Ordered indexed sprite slots and raw indexed/direct-color row words | Same lossless raw representation; palette interpretation remains separate |
 | `.aspk` | Alpha/color row words | Raw alpha representation preserved |
-| `.sspk` | Shadow row words | Raw shadow representation preserved |
+| `.sspk` | Shadow row words | Raw shadow representation preserved; rows are transparent-run/shadow-run masks, not RGB565 pixels |
 | `.spki`, `.ispki` | Sprite record offsets and trailing bytes | Compared against decoded record boundaries when paired |
 | `.cfpk` | Creature/action/direction/frame nesting, sprite slots and signed X/Y offsets | Frame references are checked against a same-stem indexed sprite pack when available |
 | `.cfpki` | Creature record offsets | Compared against decoded creature boundaries |
@@ -31,7 +31,10 @@ a reconstruction source.
 Palette packs (`.ppk`) have a shared lossless codec that preserves RGB565 palette
 words; resource packs (`.rpk`) and legacy palette/color sidecars are inventoried
 but not fully decoded. `rasterize_rgb565_sprite` creates a preview from verified
-SPK rows using the legacy viewer color-key behavior. Indexed sprite families can
+SPK rows using the legacy viewer color-key behavior. `rasterize_shadow_sprite`
+separately expands SSPK's transparent/shadow runs into a translucent black
+editor overlay; its alpha is a preview setting, not a claim about the client's
+exact blending equation. Indexed sprite families can
 require palette/color-set metadata that is not yet universally joined to every
 frame or map; those associations remain conditional or unresolved unless an
 explicit runtime declaration is available. Raster previews are derived views,

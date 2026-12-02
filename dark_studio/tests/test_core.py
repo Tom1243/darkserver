@@ -153,6 +153,14 @@ class StudioCoreTests(unittest.TestCase):
         self.assertEqual(decode_legacy_text("legacy-name"),
                          catalog_entity_label(catalog, npc_id, entity, "Source"))
 
+    def test_english_catalog_label_falls_back_to_decoded_native_name_without_changing_identity(self):
+        raw_name = "Â¸Ã§ÃÂ³Â²Â®"
+        resource_id = f"db:NPC:108:2021:{raw_name}"
+        entity = {"kind": "npc", "data": {"NPCID": "108", "Name": raw_name}}
+        label = catalog_entity_label({"entities": {}, "dependencies": []}, resource_id, entity, "English")
+        self.assertEqual(decode_legacy_text(raw_name), label)
+        self.assertEqual(f"db:NPC:108:2021:{raw_name}", resource_id)
+
     def test_dialogue_browser_includes_script_and_translation_candidates(self):
         script_id = "db:Script:200"
         translation_id = "localized:English:NPCDialogue:200:0"

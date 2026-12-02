@@ -86,6 +86,5 @@ class RenderingCacheTests(unittest.TestCase):
                 cached = second_canvas._sprite_pixmap(IndexedSpriteSource(pack, index), 7)
             self.assertFalse(cached.isNull())
 
-
 if __name__ == "__main__":
     unittest.main()

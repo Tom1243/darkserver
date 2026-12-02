@@ -64,6 +64,19 @@ class SqlContentTests(unittest.TestCase):
         self.assertEqual((tables, rows), (1, 0))
         self.assertNotIn("INSERT INTO", out.read_text(encoding="utf-8"))
 
+    def test_windows_crlf_seed_matches_lf_source_without_rebasing(self):
+        windows_seed = self.root / "seed-windows.sql"
+        windows_seed.write_bytes(self.seed.read_bytes().replace(b"\n", b"\r\n"))
+        out = self.root / "windows-definitions.sql"
+        self.assertEqual((1, 0), compile_sources(self.source, self.schema_path, out, windows_seed))
+        self.assertNotIn("INSERT INTO", out.read_text(encoding="utf-8"))
+
+    def test_newline_normalization_does_not_accept_changed_seed_content(self):
+        changed_seed = self.root / "changed-windows.sql"
+        changed_seed.write_bytes(self.seed.read_bytes().replace(b"Alpha", b"Beta").replace(b"\n", b"\r\n"))
+        with self.assertRaisesRegex(SqlContentError, "source baseline hash differs"):
+            compile_sources(self.source, self.schema_path, self.root / "changed.sql", changed_seed)
+
     def test_seed_statement_boundary_ignores_semicolons_in_script_text(self):
         sql = ("INSERT INTO `Script` VALUES (1,'owner','hello; there','it\\'s; fine'),"
                "(2,'owner','double quote','it''s; fine');")

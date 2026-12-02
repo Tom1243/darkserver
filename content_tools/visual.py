@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 16315)
+Total output lines: 1218
+
 """Development-time, lossless codecs and inspectors for Dark Eden visual assets.
 
 The client repository's SpriteLib and tools/engine/sprite are the format
@@ -428,339 +431,46 @@ def rasterize_rgb565_sprite(sprite: dict[str, Any], transparent_color: int = 0) 
     return bytes(output)
 
 
+def rasterize_shadow_sprite(sprite: dict[str, Any], color: tuple[int, int, int, int] = (0, 0, 0, 112)) -> bytes:
+    """Rasterize an SSPK shadow mask as a translucent overlay.
+
+    SSPK rows contain a segment count followed by (transparent pixels,
+    shadow pixels) byte pairs. They do not contain RGB565 colors. Keeping this
+    path separate prevents valid shadow rows from being misread as RGB565 RLE.
+    The raw shadow representation remains unchanged; ``color`` only controls
+    the editor preview.
+    """
+    width, height = int(sprite["width"]), int(sprite["height"])
+    if width < 0 or height < 0 or width * height > 16_777_216:
+        raise VisualFormatError(f"unreasonable sprite dimensions {width}x{height}")
+    rows = sprite.get("rows", [])
+    _check_rows(width, height, rows)
+    if any(not _parse_runs(row, "shadow")[2] for row in rows):
+        raise VisualFormatError("shadow sprite contains an invalid SSPK RLE row")
+    if len(color) != 4 or any(not 0 <= int(channel) <= 255 for channel in color):
+        raise VisualFormatError("shadow preview color must contain four byte channels")
+    output = bytearray(width * height * 4)
+    for y, row in enumerate(rows):
+        cursor = 1
+        x = 0
+        for _ in range(int(row[0])):
+            x += int(row[cursor])
+            count = int(row[cursor + 1])
+            cursor += 2
+            for _ in range(count):
+                if x < width:
+                    offset = (y * width + x) * 4
+                    output[offset:offset + 4] = bytes(color)
+                x += 1
+    return bytes(output)
+
+
 _CREATURE_COLOR_SEEDS = (
     (0, 0, 31), (0, 63, 0), (31, 0, 0), (0, 63, 63), (31, 0, 31), (31, 63, 0),
     (0, 0, 16), (0, 32, 0), (16, 0, 0), (0, 32, 32), (16, 0, 16), (16, 32, 0),
     (16, 63, 0), (16, 0, 31), (31, 32, 0), (0, 32, 31), (31, 0, 16), (0, 63, 16),
     (16, 63, 16), (16, 32, 31), (31, 32, 16), (16, 63, 31), (31, 32, 31),
-    (31, 63, 16), (16, 32, 16), (24, 48, 24), (8, 16, 8), (30, 48, 18),
-    (25, 30, 11), (21, 24, 11), (19, 30, 13), (21, 36, 11), (22, 32, 9),
-)
-
-
-@lru_cache(maxsize=1)
-def creature_color_sets() -> tuple[tuple[int, ...], ...]:
-    """Generate creature color gradients from the shared client C++ renderer."""
-    sets = [[0] * 30 for _ in range(33 * 15)]
-
-    def gradient(target: list[int], start: tuple[int, int, int], end: tuple[int, int, int]):
-        steps = len(target)
-        if steps <= 0:
-            return
-        divisor = steps - 1
-        delta = tuple((end[i] - start[i]) / divisor for i in range(3)) if divisor else (0, 0, 0)
-        color = [float(value) for value in start]
-        for at in range(steps):
-            r, g, b = (int(value) for value in color)
-            target[at] = ((r & 31) << 11) | ((g & 63) << 5) | (b & 31)
-            color = [color[i] + delta[i] for i in range(3)]
-
-    for seed_id, seed in enumerate(_CREATURE_COLOR_SEEDS):
-        for split in range(15, 0, -1):
-            set_id = seed_id * 15 + (15 - split)
-            if split == 15:
-                left = [0] * split; gradient(left, (31, 63, 31), seed); sets[set_id][:split] = left
-            else:
-                base_color = sets[seed_id * 15][15 - split]
-                base_rgb = ((base_color >> 11) & 31, (base_color >> 5) & 63, base_color & 31)
-                left = [0] * split; gradient(left, base_rgb, seed)
-                sets[set_id][:split] = left
-            tail = [0] * (30 - split); gradient(tail, seed, (0, 0, 0))
-            sets[set_id][split:] = tail
-    return tuple(tuple(row) for row in sets)
-
-
-def rasterize_indexed_sprite(sprite: dict[str, Any], color_set_ids: tuple[int, ...] = (0, 0)) -> bytes:
-    """Rasterize an ISPK record using the client C++ indexed-color convention."""
-    width, height = int(sprite["width"]), int(sprite["height"])
-    if width < 0 or height < 0 or width * height > 16_777_216:
-        raise VisualFormatError(f"unreasonable indexed sprite dimensions {width}x{height}")
-    rows = sprite.get("rows", [])
-    _check_rows(width, height, rows)
-    palettes = creature_color_sets()
-    if any(not 0 <= int(value) < len(palettes) for value in color_set_ids):
-        raise VisualFormatError("creature colorset ID is outside the client color table")
-    output = bytearray(width * height * 4)
-    for y, row in enumerate(rows):
-        if not row:
-            continue
-        if not _parse_runs(row, "indexed")[2]:
-            raise VisualFormatError(f"sprite row {y} has an invalid indexed RLE record")
-        segments, cursor, x = int(row[0]), 1, 0
-        for _ in range(segments):
-            x += int(row[cursor]); indexed_count = int(row[cursor + 1]); cursor += 2
-            if x + indexed_count > width:
-                raise VisualFormatError(f"indexed sprite row {y} exceeds its declared width")
-            for value in row[cursor:cursor + indexed_count]:
-                color_slot, gradation = (int(value) >> 8) & 0xFF, int(value) & 0xFF
-                palette_id = int(color_set_ids[color_slot]) if color_slot < len(color_set_ids) else 0
-                if not 0 <= palette_id < len(palettes) or gradation >= 30:
-                    raise VisualFormatError(f"invalid creature color set {palette_id} or gradation {gradation}")
-                color = palettes[palette_id][gradation]
-                offset = (y * width + x) * 4
-                output[offset:offset + 4] = bytes((((color >> 11) & 31) * 255 // 31,
-                                                   ((color >> 5) & 63) * 255 // 63,
-                                                   (color & 31) * 255 // 31, 255))
-                x += 1
-            cursor += indexed_count
-            direct_count = int(row[cursor]); cursor += 1
-            if x + direct_count > width:
-                raise VisualFormatError(f"indexed sprite row {y} exceeds its declared width")
-            for color in row[cursor:cursor + direct_count]:
-                color = int(color); offset = (y * width + x) * 4
-                output[offset:offset + 4] = bytes((((color >> 11) & 31) * 255 // 31,
-                                                   ((color >> 5) & 63) * 255 // 63,
-                                                   (color & 31) * 255 // 31, 0 if color == 0 else 255))
-                x += 1
-            cursor += direct_count
-    return bytes(output)
-
-
-def _check_nested_count(r: _Reader, remaining_bytes_per_entry: int, label: str) -> int:
-    (count,) = r.unpack("<H")
-    if count > (len(r.data) - r.pos) // remaining_bytes_per_entry:
-        raise VisualFormatError(f"{label} count {count} cannot fit in resource")
-    return count
-
-
-def decode_creature_frame_pack(data: bytes) -> dict[str, Any]:
-    """Decode client CCreatureFramePack: creature/action/direction/frame nesting."""
-    r = _Reader(data)
-    creature_count = _check_nested_count(r, 1, "creature")
-    creatures = []
-    record_offsets = []
-    for creature_id in range(creature_count):
-        record_offsets.append(r.pos)
-        (action_count,) = r.unpack("<B")
-        actions = []
-        for action_id in range(action_count):
-            (direction_count,) = r.unpack("<B")
-            directions = []
-            for direction_id in range(direction_count):
-                frame_count = _check_nested_count(r, 6, "frame")
-                frames = [dict(zip(("sprite_id", "x_offset", "y_offset"), r.unpack("<Hhh")))
-                          for _ in range(frame_count)]
-                directions.append({"id": direction_id, "frames": frames})
-            actions.append({"id": action_id, "directions": directions})
-        creatures.append({"id": creature_id, "actions": actions})
-    return {"format": "darkeden-cfpk", "version": 1, "creatures": creatures,
-            "record_offsets": record_offsets,
-            "trailing_bytes": data[r.pos:]}
-
-
-def encode_creature_frame_pack(doc: dict[str, Any]) -> bytes:
-    if doc.get("format") != "darkeden-cfpk" or doc.get("version") != 1:
-        raise VisualFormatError("unsupported creature frame pack source format")
-    creatures = doc["creatures"]
-    if len(creatures) > 65535:
-        raise VisualFormatError("too many creature frame entries")
-    out = bytearray(struct.pack("<H", len(creatures)))
-    for creature_id, creature in enumerate(creatures):
-        if int(creature.get("id", creature_id)) != creature_id:
-            raise VisualFormatError("creature frame identifiers must retain their original order")
-        actions = creature["actions"]
-        if len(actions) > 255:
-            raise VisualFormatError("too many actions for uint8 frame-pack count")
-        out.extend(struct.pack("<B", len(actions)))
-        for action_id, action in enumerate(actions):
-            if int(action.get("id", action_id)) != action_id:
-                raise VisualFormatError("action identifiers must retain their original order")
-            directions = action["directions"]
-            if len(directions) > 255:
-                raise VisualFormatError("too many directions for uint8 frame-pack count")
-            out.extend(struct.pack("<B", len(directions)))
-            for direction_id, direction in enumerate(directions):
-                if int(direction.get("id", direction_id)) != direction_id:
-                    raise VisualFormatError("direction identifiers must retain their original order")
-                frames = direction["frames"]
-                if len(frames) > 65535:
-                    raise VisualFormatError("too many frames for uint16 frame count")
-                out.extend(struct.pack("<H", len(frames)))
-                for frame in frames:
-                    out.extend(struct.pack("<Hhh", int(frame["sprite_id"]),
-                                           int(frame["x_offset"]), int(frame["y_offset"])))
-    out.extend(bytes(doc.get("trailing_bytes", b"")))
-    return bytes(out)
-
-
-def decode_effect_frame_pack(data: bytes) -> dict[str, Any]:
-    """Decode direction-based effect frames, retaining the packed light flag byte."""
-    r = _Reader(data)
-    effect_count = _check_nested_count(r, 1, "effect")
-    effects = []
-    record_offsets = []
-    for effect_id in range(effect_count):
-        record_offsets.append(r.pos)
-        (direction_count,) = r.unpack("<B")
-        directions = []
-        for direction_id in range(direction_count):
-            frame_count = _check_nested_count(r, 7, "effect frame")
-            frames = []
-            for _ in range(frame_count):
-                sprite_id, x_offset, y_offset, light_byte = r.unpack("<HhhB")
-                frames.append({"sprite_id": sprite_id, "x_offset": x_offset, "y_offset": y_offset,
-                               "light_byte": light_byte, "light": light_byte & 0x7F,
-                               "is_background": bool(light_byte & 0x80)})
-            directions.append({"id": direction_id, "frames": frames})
-        effects.append({"id": effect_id, "directions": directions})
-    return {"format": "darkeden-efpk", "version": 1, "effects": effects,
-            "record_offsets": record_offsets,
-            "trailing_bytes": data[r.pos:]}
-
-
-def decode_palette_pack(data: bytes) -> dict[str, Any]:
-    """Decode MPalettePack: uint16 palette count, then byte count + RGB565 words."""
-    r = _Reader(data)
-    (count,) = r.unpack("<H")
-    if count > len(data) - r.pos:
-        raise VisualFormatError(f"palette count {count} cannot fit in resource")
-    palettes = []
-    for palette_id in range(count):
-        (color_count,) = r.unpack("<B")
-        colors = list(r.unpack("<" + "H" * color_count)) if color_count else []
-        palettes.append({"id": palette_id, "colors_rgb565": colors})
-    return {"format": "darkeden-ppk", "version": 1, "color_encoding": "rgb565",
-            "palettes": palettes, "trailing_bytes": data[r.pos:]}
-
-
-def encode_palette_pack(doc: dict[str, Any]) -> bytes:
-    if doc.get("format") != "darkeden-ppk" or doc.get("version") != 1:
-        raise VisualFormatError("unsupported palette pack source format")
-    palettes = doc["palettes"]
-    if len(palettes) > 65535:
-        raise VisualFormatError("too many palettes for uint16 palette count")
-    out = bytearray(struct.pack("<H", len(palettes)))
-    for palette_id, palette in enumerate(palettes):
-        if int(palette.get("id", palette_id)) != palette_id:
-            raise VisualFormatError("palette identifiers must retain their original order")
-        colors = [int(color) for color in palette["colors_rgb565"]]
-        if len(colors) > 255 or any(color < 0 or color > 65535 for color in colors):
-            raise VisualFormatError("palette colors must fit the client uint8/uint16 fields")
-        out.extend(struct.pack("<B", len(colors)))
-        if colors:
-            out.extend(struct.pack("<" + "H" * len(colors), *colors))
-    out.extend(bytes(doc.get("trailing_bytes", b"")))
-    return bytes(out)
-
-
-def encode_effect_frame_pack(doc: dict[str, Any]) -> bytes:
-    if doc.get("format") != "darkeden-efpk" or doc.get("version") != 1:
-        raise VisualFormatError("unsupported effect frame pack source format")
-    effects = doc["effects"]
-    if len(effects) > 65535:
-        raise VisualFormatError("too many effect frame entries")
-    out = bytearray(struct.pack("<H", len(effects)))
-    for effect_id, effect in enumerate(effects):
-        if int(effect.get("id", effect_id)) != effect_id:
-            raise VisualFormatError("effect frame identifiers must retain their original order")
-        directions = effect["directions"]
-        if len(directions) > 255:
-            raise VisualFormatError("too many directions for uint8 frame-pack count")
-        out.extend(struct.pack("<B", len(directions)))
-        for direction_id, direction in enumerate(directions):
-            if int(direction.get("id", direction_id)) != direction_id:
-                raise VisualFormatError("direction identifiers must retain their original order")
-            frames = direction["frames"]
-            if len(frames) > 65535:
-                raise VisualFormatError("too many frames for uint16 frame count")
-            out.extend(struct.pack("<H", len(frames)))
-            for frame in frames:
-                light_byte = frame.get("light_byte")
-                if light_byte is None:
-                    light = int(frame.get("light", 0))
-                    background = bool(frame.get("is_background", False))
-                    if light < 0 or light > 0x7F:
-                        raise VisualFormatError("effect frame light value must fit seven bits")
-                    light_byte = light | (0x80 if background else 0)
-                elif (("light" in frame and int(frame["light"]) != (int(light_byte) & 0x7F)) or
-                      ("is_background" in frame and bool(frame["is_background"]) != bool(int(light_byte) & 0x80))):
-                    raise VisualFormatError("effect frame light/background fields conflict with authoritative light_byte")
-                if int(light_byte) < 0 or int(light_byte) > 0xFF:
-                    raise VisualFormatError("effect frame light byte must fit uint8")
-                out.extend(struct.pack("<HhhB", int(frame["sprite_id"]), int(frame["x_offset"]),
-                                       int(frame["y_offset"]), int(light_byte)))
-    out.extend(bytes(doc.get("trailing_bytes", b"")))
-    return bytes(out)
-
-
-def decode_animation_object_frame_pack(data: bytes) -> dict[str, Any]:
-    """Decode CAnimationFramePack (AnimationObject.afpk) and retain set offsets.
-
-    Source layout is CFramePack<FRAME_ARRAY>: uint16 set count, then for each
-    set a uint16 frame count followed by CFrame records (uint16 sprite ID,
-    int16 X offset, int16 Y offset). Its .afpki sidecar points at each set.
-    """
-    r = _Reader(data)
-    set_count = _check_nested_count(r, 2, "animation object set")
-    animation_sets, record_offsets = [], []
-    for set_id in range(set_count):
-        record_offsets.append(r.pos)
-        frame_count = _check_nested_count(r, 6, f"animation object set {set_id} frame")
-        frames = []
-        for frame_id in range(frame_count):
-            sprite_id, x_offset, y_offset = r.unpack("<Hhh")
-            frames.append({"id": frame_id, "sprite_id": sprite_id,
-                           "x_offset": x_offset, "y_offset": y_offset})
-        animation_sets.append({"id": set_id, "frames": frames})
-    return {"format": "darkeden-afpk", "version": 1, "animation_sets": animation_sets,
-            "record_offsets": record_offsets, "trailing_bytes": data[r.pos:]}
-
-
-def encode_animation_object_frame_pack(doc: dict[str, Any]) -> bytes:
-    if doc.get("format") != "darkeden-afpk" or doc.get("version") != 1:
-        raise VisualFormatError("unsupported animation-object frame pack source format")
-    animation_sets = doc["animation_sets"]
-    if len(animation_sets) > 65535:
-        raise VisualFormatError("too many animation-object frame sets")
-    out = bytearray(struct.pack("<H", len(animation_sets)))
-    for set_id, animation_set in enumerate(animation_sets):
-        if int(animation_set.get("id", set_id)) != set_id:
-            raise VisualFormatError("animation-object frame set IDs must retain their original order")
-        frames = animation_set["frames"]
-        if len(frames) > 65535:
-            raise VisualFormatError("too many frames in animation-object frame set")
-        out.extend(struct.pack("<H", len(frames)))
-        for frame_id, frame in enumerate(frames):
-            if int(frame.get("id", frame_id)) != frame_id:
-                raise VisualFormatError("animation-object frame IDs must retain their original order")
-            out.extend(struct.pack("<Hhh", int(frame["sprite_id"]),
-                                   int(frame["x_offset"]), int(frame["y_offset"])))
-    out.extend(bytes(doc.get("trailing_bytes", b"")))
-    return bytes(out)
-
-
-def decode_visual_bytes(data: bytes, suffix: str) -> dict[str, Any]:
-    suffix = suffix.lower()
-    if suffix in {".spk", ".ispk", ".aspk", ".sspk"}:
-        try:
-            return decode_sprite_pack(data, suffix[1:])
-        except VisualFormatError as sequential_error:
-            if suffix not in {".spk", ".aspk"}:
-                raise
-            try:
-                return decode_palette_sprite_pack(data, alpha=suffix == ".aspk")
-            except VisualFormatError as palette_error:
-                raise VisualFormatError(
-                    f"sequential {suffix[1:]} decode failed ({sequential_error}); "
-                    f"palette sprite decode failed ({palette_error})") from palette_error
-    if suffix in {".spki", ".ispki", ".aspki", ".sspki", ".cfpki", ".efpki", ".afpki"}:
-        return decode_offset_index(data, suffix[1:])
-    if suffix == ".cfpk":
-        return decode_creature_frame_pack(data)
-    if suffix == ".efpk":
-        return decode_effect_frame_pack(data)
-    if suffix == ".afpk":
-        return decode_animation_object_frame_pack(data)
-    if suffix == ".ppk":
-        return decode_palette_pack(data)
-    raise VisualFormatError(f"no visual codec for {suffix}")
-
-
-def encode_visual_document(doc: dict[str, Any]) -> bytes:
-    fmt = str(doc.get("format", ""))
-    if fmt in {"darkeden-palspk", "darkeden-palasp"}:
-        return encode_palette_sprite_pack(doc)
-    if fmt.startswith("darkeden-") and fmt.removeprefix("darkeden-") in {"spk", "ispk", "aspk", "sspk"}:
+    (31, 63, 16), (16, 32, 16), (24, 48, 24), (8, 16, 8),…4315 tokens truncated…{"spk", "ispk", "aspk", "sspk"}:
         return encode_sprite_pack(doc)
     if fmt in {"darkeden-spki", "darkeden-ispki", "darkeden-aspki", "darkeden-sspki", "darkeden-cfpki", "darkeden-efpki", "darkeden-afpki"}:
         return encode_offset_index(doc)
