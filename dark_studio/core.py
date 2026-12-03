@@ -9,7 +9,7 @@ from typing import Any
 
 from content_tools.maps import (compile_map_sources, load_map_resource,
                                 verify_client_server_collision_pair)
-from content_tools.resources import load_resource_catalog, load_authored_sql_records
+from content_tools.resources import load_authored_sql_records, load_resource_catalog
 from content_tools.sql_content import parse_literal_insert_rows
 from content_tools.client_dependencies import resolve_creature_visual_dependencies
 from content_tools.client_npc import npc_info_entries
@@ -20,6 +20,19 @@ PROJECT_FORMAT = "darkeden-content-project"
 PROJECT_VERSION = 1
 PROJECT_RESOURCES_FORMAT = "darkeden-studio-project-resources"
 PROJECT_RESOURCES_VERSION = 1
+
+
+@lru_cache(maxsize=16)
+def _cached_map_sql_records(source_dir: str, signature: tuple[tuple[str, int, int], ...]):
+    """Cache only the validated SQL tables needed to draw server map overlays."""
+    del signature  # Included in the cache key so edits invalidate this snapshot.
+    return load_authored_sql_records(Path(source_dir), tables={"ZoneInfo", "MonsterInfo", "NPC"})
+
+
+def _map_sql_signature(source_dir: Path) -> tuple[tuple[str, int, int], ...]:
+    return tuple((path.name, path.stat().st_size, path.stat().st_mtime_ns)
+                 for path in sorted(source_dir.glob("*.json"))
+                 if path.stem in {"ZoneInfo", "MonsterInfo", "NPC"})
 
 
 def load_project(path: Path) -> dict[str, Any]:
@@ -354,9 +367,10 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
                        display_language: str = "English") -> dict[str, Any]:
     """Resolve map-associated server definitions through catalog entities and project sources.
 
-    Authored project rows are read from manifest-declared groups with the shared
-    SQL resource parser. Static coordinates remain optional: spawn lists can
-    describe configured populations without specifying live monster positions.
+    Stock definitions come from the unified catalog. Project-specific SQL
+    overrides are read from each project's server artifact source with the
+    shared SQL literal parser. Static coordinates remain optional: spawn lists
+    can describe configured populations without specifying live monster positions.
     """
     zone_id = int(zone_id)
     rows: dict[str, list[dict[str, Any]]] = {"ZoneInfo": [], "MonsterInfo": [], "NPC": [], "Triggers": []}
@@ -374,17 +388,17 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
             rows["Triggers"].append(row)
     evidence = []
     for project in projects:
-        sql_source = project.get("resolved_resources", {}).get("server_sql")
-        if sql_source and Path(sql_source).is_dir():
+        readable_sql = project.get("resolved_resources", {}).get("server_sql")
+        if readable_sql and Path(readable_sql).is_dir():
+            sql_dir = Path(readable_sql)
             try:
-                source_path = Path(sql_source)
-                source_rows = _cached_authored_sql_records(str(source_path), source_path.stat().st_mtime_ns)
+                authored = _cached_map_sql_records(str(sql_dir.resolve()), _map_sql_signature(sql_dir))
                 for table in ("ZoneInfo", "MonsterInfo", "NPC"):
-                    rows[table].extend(dict(item) for item in source_rows.get(table, []))
-                if source_rows.get("ZoneInfo"):
-                    evidence.append(f"{project['project_id']}: manifest server_sql resource group")
-            except Exception as exc:
-                evidence.append(f"{project['project_id']}: authored SQL rows unavailable ({exc})")
+                    rows[table].extend(dict(record) for record in authored.get(table, []))
+            except (OSError, ValueError):
+                # An invalid authoring table should not prevent stock maps from
+                # opening. Its diagnostics remain available in project validation.
+                pass
         source_root = next((Path(project["project_root"]) / artifact["source"]
                             for artifact in project.get("artifacts", [])
                             if artifact.get("kind") == "server" and isinstance(artifact.get("source"), str)), None)
@@ -564,11 +578,6 @@ def _catalog_npc_display_names(catalog: dict[str, Any], roots: dict[str, Path]) 
     if candidates:
         localized_names.update(max(candidates, key=lambda item: item[0])[1])
     return localized_names
-
-
-@lru_cache(maxsize=8)
-def _cached_authored_sql_records(path: str, _modified_ns: int) -> dict[str, list[dict[str, Any]]]:
-    return load_authored_sql_records(Path(path))
 
 
 def _active_client_properties(catalog: dict[str, Any], roots: dict[str, Path]) -> dict[str, Path]:

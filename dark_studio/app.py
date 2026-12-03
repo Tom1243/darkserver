@@ -211,6 +211,8 @@ class ResourcePreparationWorker(QThread):
             self.workspace.mkdir(parents=True, exist_ok=True)
             self.progress.emit({"phase": "catalog", "message": "Building resource catalog"})
             catalog_path = self.workspace / "resource-catalog.json.gz"
+            previous_catalog_hash = (_file_sha256(catalog_path)
+                                     if catalog_path.is_file() and not self.force_rebuild else None)
             inventory = self.workspace / "cache" / "client-inventory.jsonl"
             map_models = self.workspace / "cache" / "decoded-map-models.jsonl"
             if self.force_rebuild:
@@ -239,6 +241,7 @@ class ResourcePreparationWorker(QThread):
                 progress_callback=report_progress,
                 map_model_checkpoint=map_models,
                 localization_root=self.localization_root)
+            catalog_hash = _file_sha256(catalog_path)
             exported, export_failures = (prepare_readable_maps(
                 self.server_root, self.client_roots, self.workspace,
                 force_rebuild=self.force_rebuild, progress_callback=self.progress.emit)
@@ -262,7 +265,8 @@ class ResourcePreparationWorker(QThread):
                                  "readable_maps": exported,
                                  "map_export_failures": len(export_failures),
                                  "resource_failures": len(errors), "errors": str(error_path),
-                                 "force_rebuild": self.force_rebuild})
+                                 "force_rebuild": self.force_rebuild,
+                                 "catalog_changed": previous_catalog_hash != catalog_hash})
         except Exception as exc:
             self.failed.emit(str(exc))
 
@@ -442,6 +446,7 @@ class MapCanvas(QGraphicsView):
         self.collision_brush = 1
         self.selected: tuple[str, int, int] | None = None
         self.selected_object_index: int | None = None
+        self._npc_drag_state: dict[str, Any] | None = None
         self.cell_items: dict[tuple[int, int], QGraphicsRectItem] = {}
         self.base_layer_item: _MapBaseLayerItem | None = None
         self.object_items: list[QGraphicsRectItem] = []
@@ -616,6 +621,41 @@ class MapCanvas(QGraphicsView):
                 except Exception as exc:
                     self.render_warnings.append(f"MAP object #{index} sprite {sprite_id} could not be decoded: {exc}")
                     pass
+        self._add_server_overlay_items()
+        scene.setSceneRect(0, 0, width * MAP_CELL_W, height * MAP_CELL_H)
+        self.hover_item = QGraphicsRectItem(0, 0, MAP_CELL_W, MAP_CELL_H)
+        self.hover_item.setBrush(QBrush(QColor(255, 231, 128, 45)))
+        self.hover_item.setPen(QPen(QColor("#ffe780"), 1.5))
+        self.hover_item.setZValue(20)
+        self.hover_item.setVisible(False)
+        scene.addItem(self.hover_item)
+        self._apply_layers()
+        if preserve_view and old_transform is not None and old_center is not None:
+            self.setTransform(old_transform)
+            self.centerOn(old_center)
+        else:
+            self.fitInView(scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
+            QTimer.singleShot(0, lambda: self.fitInView(scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio))
+
+    def update_server_overlay(self, server_overlay: dict[str, Any]):
+        """Refresh NPC/population overlays without rebuilding map art and tile layers."""
+        scene = self.scene()
+        for item in self.npc_items + self.monster_items:
+            if item.scene() is scene:
+                scene.removeItem(item)
+        self.npc_items.clear()
+        self.monster_items.clear()
+        self.server_overlay = copy.deepcopy(server_overlay or {})
+        if self.map_doc is not None:
+            self._add_server_overlay_items()
+            self._apply_layers()
+
+    def _add_server_overlay_items(self):
+        document = self.map_doc
+        if document is None:
+            return
+        scene = self.scene()
+        width, height = int(document["width"]), int(document["height"])
         for npc in self.server_overlay.get("npcs", []):
             position = npc.get("position")
             if not position:
@@ -671,20 +711,6 @@ class MapCanvas(QGraphicsView):
             label.setData(0, {"kind": "monster_spawn_region", "configured": self.server_overlay["monsters"],
                               "note": "Configured spawn population; not live monster positions."})
             scene.addItem(label); self.monster_items.append(label)
-        scene.setSceneRect(0, 0, width * MAP_CELL_W, height * MAP_CELL_H)
-        self.hover_item = QGraphicsRectItem(0, 0, MAP_CELL_W, MAP_CELL_H)
-        self.hover_item.setBrush(QBrush(QColor(255, 231, 128, 45)))
-        self.hover_item.setPen(QPen(QColor("#ffe780"), 1.5))
-        self.hover_item.setZValue(20)
-        self.hover_item.setVisible(False)
-        scene.addItem(self.hover_item)
-        self._apply_layers()
-        if preserve_view and old_transform is not None and old_center is not None:
-            self.setTransform(old_transform)
-            self.centerOn(old_center)
-        else:
-            self.fitInView(scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
-            QTimer.singleShot(0, lambda: self.fitInView(scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio))
 
     @staticmethod
     def _qimage(sprite: dict[str, Any]) -> QImage:
@@ -821,14 +847,26 @@ class MapCanvas(QGraphicsView):
         if self.mode == "place_object" and getattr(self, "place_template", None):
             self.place_object_at(x, y)
             return
-        server_hit = next((item for item in self.items(event.position().toPoint())
+        scene_hits = self.scene().items(point)
+        server_hit = next((item for item in scene_hits
                            if item.data(0) and (item.data(0).get("kind") == "npc" or
                               (item.data(0).get("kind") == "monster_spawn_region" and
                                isinstance(item, QGraphicsSimpleTextItem)))), None)
         if server_hit is not None:
+            self.selected_object_index = None
+            hit_data = server_hit.data(0)
+            if (self.mode in {"select", "move"} and hit_data.get("kind") == "npc" and
+                    str(hit_data.get("resource_id", "")).startswith("project-resource:") and
+                    hit_data.get("position")):
+                self._npc_drag_state = {"resource_id": str(hit_data["resource_id"]),
+                                         "start": point,
+                                         "start_position": copy.deepcopy(hit_data["position"]),
+                                         "applied": (0, 0), "moved": False}
+            else:
+                self._npc_drag_state = None
             self.selection_changed.emit(server_hit.data(0))
             return
-        hits = self.items(event.position().toPoint())
+        hits = scene_hits
         # Occupied cells are not the visible artwork. Prefer sprite alpha masks;
         # use the footprint only where the corresponding sprite is unavailable.
         visible_indices = {int(item.data(0)["index"]) for item in self.object_sprite_items if item.isVisible()}
@@ -916,6 +954,23 @@ class MapCanvas(QGraphicsView):
                 if self.mode in {"terrain", "collision", "collision_erase"} and event.buttons() & Qt.MouseButton.LeftButton:
                     self._paint_tile(x, y)
                     self._stroke_changed = True
+                elif event.buttons() & Qt.MouseButton.LeftButton and self._npc_drag_state is not None:
+                    drag = self._npc_drag_state
+                    if (point - drag["start"]).manhattanLength() > 5:
+                        drag["moved"] = True
+                    if drag["moved"]:
+                        start_x, start_y = scene_to_tile(drag["start"])
+                        target = (x - start_x, y - start_y)
+                        position = drag["start_position"]
+                        target_x, target_y = int(position["x"]) + target[0], int(position["y"]) + target[1]
+                        if 0 <= target_x < self.map_doc["width"] and 0 <= target_y < self.map_doc["height"]:
+                            prior_x, prior_y = drag["applied"]
+                            dx, dy = target[0] - prior_x, target[1] - prior_y
+                            for item in self.npc_items:
+                                item_data = item.data(0) or {}
+                                if str(item_data.get("resource_id", "")) == drag["resource_id"]:
+                                    item.moveBy(dx * MAP_CELL_W, dy * MAP_CELL_H)
+                            drag["applied"] = target
                 elif event.buttons() & Qt.MouseButton.LeftButton and self.selected_object_index is not None:
                     if (point - self._drag_start).manhattanLength() > 5:
                         self._drag_moved = True
@@ -944,6 +999,28 @@ class MapCanvas(QGraphicsView):
             self.setDragMode(QGraphicsView.DragMode.NoDrag)
             return
         if event.button() == Qt.MouseButton.LeftButton and self.map_doc:
+            if self._npc_drag_state is not None:
+                drag = self._npc_drag_state
+                if drag["moved"]:
+                    npc = next((row for row in self.server_overlay.get("npcs", [])
+                                if str(row.get("resource_id")) == drag["resource_id"]), None)
+                    if npc is not None:
+                        updated = copy.deepcopy(npc)
+                        dx, dy = drag["applied"]
+                        updated_position = dict(updated.get("position") or drag["start_position"])
+                        updated_position["x"] = int(drag["start_position"]["x"]) + dx
+                        updated_position["y"] = int(drag["start_position"]["y"]) + dy
+                        updated["position"] = updated_position
+                        self.server_overlay["npcs"] = [updated if row is npc else row
+                                                        for row in self.server_overlay.get("npcs", [])]
+                        for item in self.npc_items:
+                            item_data = dict(item.data(0) or {})
+                            if str(item_data.get("resource_id", "")) == drag["resource_id"]:
+                                item_data.update(updated)
+                                item.setData(0, item_data)
+                        self.selection_changed.emit({"kind": "npc", **updated})
+                self._npc_drag_state = None
+                return
             if getattr(self, "_stroke_changed", False):
                 self.viewport().releaseMouse()
                 before = self._stroke_before
@@ -1048,13 +1125,15 @@ class CatalogPage(QWidget):
     duplicate_requested = Signal(str, str, dict)
 
     def __init__(self, title: str, catalog: dict[str, Any],
-                 project_entities: list[tuple[str, dict[str, Any]]] | None = None, parent=None):
+                 project_entities: list[tuple[str, dict[str, Any]]] | None = None,
+                 parent=None, defer_load: bool = False):
         super().__init__(parent)
         self.title, self.catalog = title, catalog
         self.project_entities = list(project_entities or [])
         self.display_language = "English"
-        self.all_entities = categorized_entities(catalog, title, self.project_entities)
+        self.all_entities = []
         self._search_rows: list[tuple[str, dict[str, Any], str, str]] = []
+        self._initialized = not defer_load
         layout = QVBoxLayout(self)
         self.search = QLineEdit()
         self.search.setPlaceholderText(f"Search {title.lower()}…")
@@ -1075,8 +1154,18 @@ class CatalogPage(QWidget):
         self.listing.currentItemChanged.connect(self._selected)
         self.create_button.clicked.connect(lambda: self.create_requested.emit(self.title))
         self.duplicate_button.clicked.connect(self._duplicate_selected)
+        if self._initialized:
+            self._load_index()
+
+    def _load_index(self):
+        self.all_entities = categorized_entities(self.catalog, self.title, self.project_entities)
         self._reindex()
         self.populate()
+
+    def ensure_loaded(self):
+        if not self._initialized:
+            self._initialized = True
+            self._load_index()
 
     def _reindex(self):
         """Build the searchable display index once per catalog/language update."""
@@ -1087,6 +1176,8 @@ class CatalogPage(QWidget):
             self._search_rows.append((rid, entity, label, search_text))
 
     def populate(self):
+        if not self._initialized:
+            return
         query = self.search.text().casefold().strip()
         rows = [row for row in self._search_rows if not query or query in row[3]]
         self.listing.clear()
@@ -1108,8 +1199,9 @@ class CatalogPage(QWidget):
 
     def set_display_language(self, language: str):
         self.display_language = language
-        self._reindex()
-        self.populate()
+        if self._initialized:
+            self._reindex()
+            self.populate()
 
     def _selected(self, current, _previous):
         self.duplicate_button.setEnabled(self._supports_authoring and
@@ -1134,8 +1226,8 @@ class CatalogPage(QWidget):
 
     def set_project_entities(self, project_entities: list[tuple[str, dict[str, Any]]]):
         self.project_entities = list(project_entities)
-        self.all_entities = categorized_entities(self.catalog, self.title, self.project_entities)
-        self._reindex(); self.populate()
+        if self._initialized:
+            self._load_index()
 
 
 class MapsPage(QWidget):
@@ -1499,6 +1591,7 @@ class MainWindow(QMainWindow):
         top.setDocumentMode(True)
         top.setMovable(False)
         self.tabs = top
+        top.currentChanged.connect(self._activate_catalog_tab)
         self.maps = self._make_maps_page()
         self.undo_stack.cleanChanged.connect(self._update_window_title)
         top.addTab(self.maps, "Maps")
@@ -1516,7 +1609,7 @@ class MainWindow(QMainWindow):
         self.details_panel.create_requested.connect(self.create_current_resource)
         self.details_panel.inline_save_requested.connect(self.save_inline_resource)
         for title in ("NPCs", "Monsters", "Items", "Quests", "Dialogue", "Assets"):
-            page = CatalogPage(title, self.catalog, self.project_authored_resources)
+            page = CatalogPage(title, self.catalog, self.project_authored_resources, defer_load=True)
             page.resource_selected.connect(self.show_resource)
             page.create_requested.connect(self.create_resource_for_category)
             page.duplicate_requested.connect(self.duplicate_resource)
@@ -1537,7 +1630,6 @@ class MainWindow(QMainWindow):
         editor_split.addWidget(self.inspector_tabs)
         editor_split.setSizes([1120, 340])
         self.setCentralWidget(editor_split)
-
         dock = QDockWidget("Validation  |  Build output  |  Dependencies  |  Changes", self)
         dock.setObjectName("StudioOutputDock")
         self.output = QTabWidget()
@@ -1560,6 +1652,13 @@ class MainWindow(QMainWindow):
         self.preparation_bar.hide()
         self.statusBar().addPermanentWidget(self.preparation_status, 1)
         self.statusBar().addPermanentWidget(self.preparation_bar)
+
+    def _activate_catalog_tab(self, index: int):
+        if not hasattr(self, "tabs") or index < 0:
+            return
+        page = self.tabs.widget(index)
+        if isinstance(page, CatalogPage):
+            page.ensure_loaded()
 
     def _make_maps_page(self):
         page = MapsPage(self.projects, self.catalog, self.client_root,
@@ -2019,6 +2118,8 @@ class MainWindow(QMainWindow):
     def _default_resource(self, kind: str, category: str) -> dict[str, Any]:
         page = next((self.tabs.widget(i) for i in range(self.tabs.count())
                      if isinstance(self.tabs.widget(i), CatalogPage) and self.tabs.widget(i).title == category), None)
+        if page:
+            page.ensure_loaded()
         template = next((copy.deepcopy(entity) for rid, entity in (page.all_entities if page else [])
                          if entity.get("data") or entity.get("quest_model") or entity.get("dialogue_model")), {})
         template.pop("_studio_resource", None)
@@ -2198,9 +2299,9 @@ class MainWindow(QMainWindow):
         zone_id = int(document["header"].get("zone_id", 0))
         overlay = map_server_overlay(self.catalog, self.projects, zone_id,
                                      self.resource_roots, self.maps.display_language)
-        self.maps.canvas.server_overlay = copy.deepcopy(overlay)
-        self.maps.canvas.render_document(preserve_view=True)
-        self.maps._populate_asset_list()
+        self.maps.canvas.update_server_overlay(overlay)
+        if self.maps.asset_list.isVisible():
+            self.maps._populate_asset_list()
 
     def show_resource(self, rid: str, entity: dict[str, Any], context: dict[str, Any] | None = None):
         if not getattr(self, "_saving_inline_selection", False) and not self._confirm_inline_changes():
@@ -2424,6 +2525,7 @@ class MainWindow(QMainWindow):
             page = self.tabs.widget(index)
             if not isinstance(page, CatalogPage):
                 continue
+            page.ensure_loaded()
             for row in range(page.listing.count()):
                 if page.listing.item(row).data(Qt.ItemDataRole.UserRole) == resource_id:
                     self.tabs.setCurrentIndex(index)
@@ -2550,7 +2652,9 @@ class MainWindow(QMainWindow):
         worker.failed.connect(lambda message: self._resource_preparation_failed(message, automatic))
         worker.finished.connect(lambda: self.prepare_action.setEnabled(True))
         self.resource_preparation_worker = worker
-        worker.start()
+        # Automatic cache reconciliation is optional background work. Give the
+        # interactive UI the CPU when a large installed client is configured.
+        worker.start(QThread.Priority.LowPriority if automatic else QThread.Priority.InheritPriority)
 
     def _resource_preparation_progress(self, event: dict[str, Any]):
         message = str(event.get("message") or event.get("phase") or "Preparing resources")
@@ -2566,18 +2670,24 @@ class MainWindow(QMainWindow):
         self.build_output.setPlainText(message)
 
     def _resource_preparation_complete(self, result: dict[str, Any], automatic: bool = False):
-        try:
-            self._activate_prepared_catalog(Path(result["catalog"]))
-        except Exception as exc:
-            self._resource_preparation_failed(f"Preparation completed, but its catalog could not be activated: {exc}", automatic)
-            return
+        catalog_path = Path(result["catalog"])
+        already_active = (automatic and not result.get("catalog_changed", True) and
+                          catalog_path.resolve() == self.catalog_path.resolve())
+        if not already_active:
+            try:
+                self._activate_prepared_catalog(catalog_path)
+            except Exception as exc:
+                self._resource_preparation_failed(f"Preparation completed, but its catalog could not be activated: {exc}", automatic)
+                return
         self.preparation_bar.setRange(0, 1)
         self.preparation_bar.setValue(1)
         self.preparation_status.setText(
             f"Prepared {int(result['entities']):,} resources · {int(result['dependencies']):,} links · "
             f"{int(result.get('resource_failures', 0))} resource issue(s)")
         self.build_output.setPlainText(
-            ("Prepared workspace incrementally refreshed.\n\n" if automatic else "Resource workspace prepared.\n\n") +
+            ("Prepared workspace incrementally refreshed; the active catalog was already current.\n\n"
+             if already_active else "Prepared workspace incrementally refreshed.\n\n" if automatic
+             else "Resource workspace prepared.\n\n") +
             f"Persistent combined catalog: {result['catalog']}\n"
             f"Client resources inventoried: {int(result['client_files']):,}\n"
             f"File hashes reused from prior preparation: {int(result['reused_hashes']):,}\n"

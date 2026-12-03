@@ -172,7 +172,9 @@ class ResourceDetailsPanel(QWidget):
         import copy
         self._inline_entity = copy.deepcopy(entity)
         self._inline_original = copy.deepcopy(entity)
-        self._inline_original_placement = copy.deepcopy(placement or meta.get("placement"))
+        # Overlay positions also carry display evidence (for example, where the
+        # placement came from). That metadata is not an authored edit.
+        self._inline_original_placement = self._normalize_placement(meta.get("placement"))
         kind = str(entity.get("kind", "resource"))
         self.inline_group.setTitle(f"Edit {kind.replace('_', ' ').title()} directly")
         preferred = [key for key in ("Name", "NPCID", "SpriteType", "Race", "MainColor", "SubColor",
@@ -247,6 +249,18 @@ class ResourceDetailsPanel(QWidget):
     def _clear_form(form: QFormLayout):
         while form.rowCount():
             form.removeRow(0)
+
+    @staticmethod
+    def _normalize_placement(placement: dict[str, Any] | None) -> dict[str, int] | None:
+        if not isinstance(placement, dict):
+            return None
+        result = {}
+        for key in ("zone_id", "x", "y", "direction"):
+            try:
+                result[key] = int(placement[key])
+            except (KeyError, TypeError, ValueError):
+                continue
+        return result or None
 
     def _make_inline_field(self, key: str, value: Any, kind: str) -> QWidget:
         if key == "Race" and kind == "npc":
@@ -338,7 +352,7 @@ class ResourceDetailsPanel(QWidget):
         original_meta = self._inline_original.get("_studio_resource", {})
         return (current.get("data") != self._inline_original.get("data") or
                 current.get("appearance_source_id") != original_meta.get("appearance_source_id") or
-                current.get("placement") != self._inline_original_placement)
+                self._normalize_placement(current.get("placement")) != self._inline_original_placement)
 
     def _refresh_inline_dirty(self, *_args):
         if not hasattr(self, "inline_save_button"):

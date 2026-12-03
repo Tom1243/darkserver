@@ -11,7 +11,7 @@ from content_tools.sql_verify import (DatabaseIdentityError, TableCountMismatch,
                                       compare_table_counts, parse_database_identity)
 from content_tools.sql_content import (DEPLOYABLE_TABLES, SqlContentError, compile_sources,
                                       parse_schema, parse_seed_rows, verify_database_seed,
-                                      verify_seed_roundtrip, parse_literal_insert_rows)
+                                      verify_seed_roundtrip, parse_literal_insert_rows, validate_sources)
 
 
 class SqlContentTests(unittest.TestCase):
@@ -63,6 +63,13 @@ class SqlContentTests(unittest.TestCase):
         tables, rows = compile_sources(self.source, self.schema_path, out, self.seed)
         self.assertEqual((tables, rows), (1, 0))
         self.assertNotIn("INSERT INTO", out.read_text(encoding="utf-8"))
+
+    def test_selected_table_validation_skips_unrelated_source_documents(self):
+        # Map overlays need only a few definitions; malformed unrelated source
+        # tables must not block opening a map or force a full project compile.
+        self.write_doc("Player", {"not": "a supported SQL source"})
+        self.assertEqual((1, 0), validate_sources(self.source, self.schema_path,
+                                                  self.seed, tables={"MonsterInfo"}))
 
     def test_windows_crlf_seed_matches_lf_source_without_rebasing(self):
         windows_seed = self.root / "seed-windows.sql"

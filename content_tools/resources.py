@@ -2005,10 +2005,12 @@ def _add_visual_dependencies(entities: dict[str, dict[str, Any]], edges: list[di
             "unresolved_visual_assets": sum(value["visual_model"].get("decode_status") != "verified" for value in visual.values())}
 
 
-def _load_authored_sql_rows(source_dir: Path) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
+def _load_authored_sql_rows(source_dir: Path, tables: set[str] | None = None) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
     try:
-        validate_sources(source_dir, SQL_CONTENT_SCHEMA)
-        docs = [(path, json.loads(path.read_text(encoding="utf-8"))) for path in sorted(source_dir.glob("*.json"))]
+        validate_sources(source_dir, SQL_CONTENT_SCHEMA, tables=tables)
+        docs = [(path, json.loads(path.read_text(encoding="utf-8")))
+                for path in sorted(source_dir.glob("*.json"))
+                if tables is None or path.stem in tables]
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         raise ContentError(f"cannot validate authored SQL sources in {source_dir}: {exc}") from exc
     records: dict[str, list[dict[str, Any]]] = {}
@@ -2032,9 +2034,9 @@ def _load_authored_sql_rows(source_dir: Path) -> tuple[dict[str, list[dict[str, 
     return records, {"path": source_dir.as_posix(), "sha256": digest.hexdigest(), "tables": len(records)}
 
 
-def load_authored_sql_records(source_dir: Path) -> dict[str, list[dict[str, Any]]]:
-    """Load validated readable SQL rows using the shared content schema."""
-    records, _metadata = _load_authored_sql_rows(Path(source_dir))
+def load_authored_sql_records(source_dir: Path, tables: set[str] | None = None) -> dict[str, list[dict[str, Any]]]:
+    """Load validated readable SQL rows, optionally for selected tables only."""
+    records, _metadata = _load_authored_sql_rows(Path(source_dir), tables=tables)
     return records
 
 

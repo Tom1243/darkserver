@@ -212,6 +212,53 @@ class MapEditorCoordinateTests(unittest.TestCase):
         self.assertEqual((96, 48), (visual.rect().x() + visual.pos().x(),
                                     visual.rect().y() + visual.pos().y()))
 
+    def test_project_npc_drag_updates_overlay_position_for_project_save(self):
+        doc = {"format": "darkeden-client-map", "version": 1, "header": {"zone_id": 8002},
+               "tile_file_position": 0, "object_file_position": 0, "width": 4, "height": 4,
+               "tiles": [{"x": x, "y": y, "sprite_id": 0xFFFF, "properties": 0, "light": 0}
+                         for y in range(4) for x in range(4)], "objects": [], "trailing_bytes": b""}
+        npc = {"kind": "npc", "resource_id": "project-resource:project-mang:npc:mangkeeper",
+               "npc_id": 8002, "name": "MangKeeper", "display_name": "MangKeeper",
+               "position": {"zone_id": 8002, "x": 1, "y": 1, "direction": 1}}
+        canvas = MapCanvas(); canvas.resize(500, 400); canvas.mode = "select"
+        canvas.load_document(doc, server_overlay={"npcs": [npc]})
+        canvas.show(); self.app.processEvents()
+        start = canvas.mapFromScene(QPointF(72, 27))  # placeholder body at tile (1, 1)
+        end = canvas.mapFromScene(QPointF(120, 51))    # tile delta (+1, +1)
+        selected = []
+        canvas.selection_changed.connect(selected.append)
+        canvas.mousePressEvent(QMouseEvent(QMouseEvent.Type.MouseButtonPress, QPointF(start),
+                                           Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton,
+                                           Qt.KeyboardModifier.NoModifier))
+        canvas.mouseMoveEvent(QMouseEvent(QMouseEvent.Type.MouseMove, QPointF(end),
+                                          Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton,
+                                          Qt.KeyboardModifier.NoModifier))
+        canvas.mouseReleaseEvent(QMouseEvent(QMouseEvent.Type.MouseButtonRelease, QPointF(end),
+                                             Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton,
+                                             Qt.KeyboardModifier.NoModifier))
+        self.assertTrue(selected)
+        self.assertEqual((2, 2), (selected[-1]["position"]["x"], selected[-1]["position"]["y"]))
+        self.assertEqual((2, 2), (canvas.server_overlay["npcs"][0]["position"]["x"],
+                                  canvas.server_overlay["npcs"][0]["position"]["y"]))
+
+    def test_server_overlay_refresh_keeps_existing_map_art_items(self):
+        doc = {"format": "darkeden-client-map", "version": 1, "header": {"zone_id": 1},
+               "tile_file_position": 0, "object_file_position": 0, "width": 2, "height": 2,
+               "tiles": [{"x": x, "y": y, "sprite_id": 0xFFFF, "properties": 0, "light": 0}
+                         for y in range(2) for x in range(2)], "objects": [], "trailing_bytes": b""}
+        canvas = MapCanvas(); canvas.load_document(doc, server_overlay={"npcs": [
+            {"kind": "npc", "resource_id": "project-resource:p:npc:one", "name": "Guide",
+             "position": {"x": 0, "y": 0, "direction": 1}}]})
+        base_layer = canvas.base_layer_item
+        map_item_count = len(canvas.scene().items()) - len(canvas.npc_items) - len(canvas.monster_items)
+        canvas.update_server_overlay({"npcs": [
+            {"kind": "npc", "resource_id": "project-resource:p:npc:one", "name": "Renamed",
+             "position": {"x": 1, "y": 1, "direction": 2}}]})
+        self.assertIs(base_layer, canvas.base_layer_item)
+        self.assertEqual(map_item_count,
+                         len(canvas.scene().items()) - len(canvas.npc_items) - len(canvas.monster_items))
+        self.assertEqual("Renamed", canvas.server_overlay["npcs"][0]["name"])
+
 
 if __name__ == "__main__":
     unittest.main()

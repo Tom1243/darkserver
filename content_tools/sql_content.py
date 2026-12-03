@@ -457,12 +457,14 @@ def _seed_content_fingerprints(seed_path: Path) -> set[str]:
 
 def compile_sources(source: Path, registry_path: Path, output: Path,
                     baseline_seed: Path = DEFAULT_SEED,
-                    allow_deletions: bool = False) -> tuple[int, int]:
+                    allow_deletions: bool = False,
+                    tables: set[str] | None = None) -> tuple[int, int]:
     registry = load_registry(registry_path)
     schema_tables = registry["tables"]
     seed_sql = baseline_seed.read_text(encoding="utf-8-sig")
     baseline_fingerprints = _seed_content_fingerprints(baseline_seed)
-    docs = sorted(source.glob("*.json"))
+    docs = sorted(path for path in source.glob("*.json")
+                  if tables is None or path.stem in tables)
     if not docs:
         raise SqlContentError(f"no SQL table source JSON files in {source}")
     compiled: list[str] = []
@@ -570,10 +572,11 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
 
 
 def validate_sources(source: Path, registry_path: Path, baseline_seed: Path = DEFAULT_SEED,
-                     allow_deletions: bool = False) -> tuple[int, int]:
+                     allow_deletions: bool = False,
+                     tables: set[str] | None = None) -> tuple[int, int]:
     with __import__("tempfile").TemporaryDirectory(prefix="darkeden-sql-validate-") as temp:
         return compile_sources(source, registry_path, Path(temp) / "content.sql", baseline_seed,
-                               allow_deletions=allow_deletions)
+                               allow_deletions=allow_deletions, tables=tables)
 
 
 def verify_seed_roundtrip(sql_path: Path, source: Path, registry_path: Path) -> tuple[int, int]:

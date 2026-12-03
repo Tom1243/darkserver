@@ -60,6 +60,16 @@ class ResourceInspectorTests(unittest.TestCase):
         self.assertIn("1 resources", page.result_count.text())
         self.assertEqual("db:NPC:8002", page.listing.item(0).data(Qt.ItemDataRole.UserRole))
 
+    def test_catalog_browser_defers_indexing_until_its_tab_is_opened(self):
+        catalog = {"entities": {"db:NPC:8002": {"kind": "npc", "data": {"NPCID": 8002,
+                    "Name": "MangKeeper"}}}, "dependencies": []}
+        page = CatalogPage("NPCs", catalog, defer_load=True)
+        self.assertEqual(0, page.listing.count())
+        self.assertEqual([], page._search_rows)
+        page.ensure_loaded()
+        self.assertEqual(1, page.listing.count())
+        self.assertEqual("db:NPC:8002", page.listing.item(0).data(Qt.ItemDataRole.UserRole))
+
     def test_project_owned_resources_appear_with_provenance_and_can_be_selected(self):
         rid = "project-resource:project-mang:npc:mangkeeper"
         entity = {"kind": "npc", "table": "NPC", "data": {"NPCID": 8002, "Name": "MangKeeper"},
@@ -206,6 +216,22 @@ class ResourceInspectorTests(unittest.TestCase):
             self.assertEqual(1, persisted["data"]["Race"])
             self.assertEqual(6, persisted["placement"]["direction"])
             self.assertIn("stock resources", window.validation.toPlainText())
+
+    def test_overlay_evidence_does_not_mark_project_npc_dirty_but_dragged_position_does(self):
+        panel = ResourceDetailsPanel()
+        entity = {"kind": "npc", "table": "NPC", "data": {"NPCID": 8002, "Name": "MangKeeper",
+                    "Race": 4, "ZoneID": 8002},
+            "_studio_resource": {"project_id": "project-mang", "resource_id": "project-resource:project-mang:npc:mangkeeper",
+                "placement": {"zone_id": 8002, "x": 34, "y": 30, "direction": 1}}}
+        display_position = {"zone_id": 8002, "x": 34, "y": 30, "direction": 1,
+                            "evidence": "project-authored map placement"}
+        panel.set_inline_resource(entity, placement=display_position)
+        self.assertFalse(panel.has_inline_changes())
+        moved = {"zone_id": 8002, "x": 35, "y": 30, "direction": 1,
+                 "evidence": "dragged in Studio"}
+        panel.set_inline_resource(entity, placement=moved)
+        self.assertTrue(panel.has_inline_changes())
+        self.assertEqual(35, panel.inline_resource()["placement"]["x"])
 
     def test_quest_and_dialogue_models_use_labeled_fields_and_segment_lines(self):
         entity = {"kind": "dialogue", "table": "Script", "data": {"ScriptID": "16001"},
