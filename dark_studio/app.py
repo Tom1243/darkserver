@@ -1529,6 +1529,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("Dark Eden Studio")
         self.resize(1500, 920)
+        self.current_map_path: Path | None = None
         self.settings = self._read_settings()
         options = options or argparse.Namespace(catalog=None, client_root=None, client_source_root=None,
                                                server_root=None, projects_root=None)
@@ -1799,8 +1800,7 @@ class MainWindow(QMainWindow):
             self.maps.browser.setCurrentRow(0)
 
     def show_map(self, path: Path, doc: dict[str, Any]):
-        if (self.current_map_path is not None and
-                Path(path).resolve() != Path(self.current_map_path).resolve() and
+        if (self._requires_map_change_confirmation(path) and
                 not self._confirm_pending_project_changes()):
             return
         self.current_map_path = Path(path)
@@ -2302,6 +2302,10 @@ class MainWindow(QMainWindow):
             page = self.tabs.widget(index)
             if isinstance(page, CatalogPage):
                 page.set_project_entities(self.project_authored_resources)
+
+    def _requires_map_change_confirmation(self, path: Path) -> bool:
+        current = getattr(self, "current_map_path", None)
+        return current is not None and Path(path).resolve() != Path(current).resolve()
 
     def _refresh_current_map_overlay(self):
         document = self.maps.canvas.map_doc

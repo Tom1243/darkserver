@@ -145,6 +145,14 @@ class ResourceInspectorTests(unittest.TestCase):
             self.assertFalse(window._confirm_pending_project_changes())
         self.assertIn("project-resource:p:npc:one", window.pending_project_edits)
 
+    def test_first_map_load_does_not_require_an_existing_map_path(self):
+        window = MainWindow.__new__(MainWindow)
+        QMainWindow.__init__(window)
+        self.assertFalse(window._requires_map_change_confirmation(Path("MangHollow.map.json")))
+        window.current_map_path = Path("MangHollow.map.json")
+        self.assertFalse(window._requires_map_change_confirmation(Path("MangHollow.map.json")))
+        self.assertTrue(window._requires_map_change_confirmation(Path("SlayerPK.map.json")))
+
     def test_project_npc_form_edits_typed_fields_and_keeps_original_untouched(self):
         original = {"kind": "npc", "table": "NPC", "data": {"NPCID": 9001, "Name": "New NPC",
                     "SpriteType": 44, "Race": 4, "MainColor": 1, "SubColor": 2, "ClanType": 0,
