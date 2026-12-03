@@ -11,6 +11,7 @@ from core import compile_map_project_to_staging
 from core import (discover_projects, match_map_catalog_entity,
                   resolve_catalog_asset_path, resolve_catalog_resource_path, resolve_map_visual_resources,
                   resource_root_for_id, project_resource_roots, map_server_overlay,
+                  inspect_creature_animation_directions,
                   catalog_entity_label, categorized_entities)
 from content_tools.text_encoding import decode_legacy_text
 
@@ -115,6 +116,24 @@ class StudioCoreTests(unittest.TestCase):
         self.assertEqual("안녕", decode_legacy_text("안녕".encode("cp949")))
         recovered = decode_legacy_text("Â¸Ã§ÃÂ³Â²Â®")
         self.assertTrue(any("\uac00" <= char <= "\ud7a3" for char in recovered))
+
+    def test_creature_direction_inspection_keeps_missing_and_partial_directions_visible(self):
+        directions_a = [{"frames": [{"sprite_id": d, "x_offset": -2, "y_offset": 3}]}
+                        for d in range(8)]
+        directions_b = [{"frames": [{"sprite_id": d + 8, "x_offset": 1, "y_offset": -1}]}
+                        for d in range(8)]
+        directions_b[3] = {"frames": []}
+        model = inspect_creature_animation_directions(
+            {"creature_id": 4, "sprite_types": [8, 9], "frames": [
+                {"frame_id": 0, "sprite_type": 8}, {"frame_id": 1, "sprite_type": 9}]},
+            {"creatures": [{"actions": [{"directions": directions_a}]},
+                           {"actions": [{"directions": directions_b}]}]},
+            16)
+        self.assertEqual(8, len(model["actions"][0]["directions"]))
+        self.assertEqual("available", model["actions"][0]["directions"][2]["availability"])
+        self.assertEqual("partial", model["actions"][0]["directions"][3]["availability"])
+        self.assertEqual(1, model["actions"][0]["directions"][3]["available_components"])
+        self.assertEqual(2, len(model["actions"][0]["directions"][3]["components"]))
 
     def test_english_npc_name_uses_catalog_link_and_configured_root(self):
         with tempfile.TemporaryDirectory() as temp:

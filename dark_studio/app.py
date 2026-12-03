@@ -22,19 +22,23 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDockWidget, QFileDialog
     QGraphicsPixmapItem, QGraphicsScene, QGraphicsView, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QSplitter, QTabWidget, QTextEdit, QToolBar, QTreeWidget, QTreeWidgetItem,
-    QVBoxLayout, QWidget, QComboBox, QInputDialog, QPushButton, QProgressBar)
+    QVBoxLayout, QWidget, QComboBox, QInputDialog, QPushButton, QProgressBar,
+    QScrollArea, QFormLayout, QGroupBox, QSpinBox)
 
 from core import (categorized_entities, discover_projects, load_catalog, load_map,
                   resolve_catalog_asset_path,
                   resolve_catalog_resource_path,
                   resource_neighbors, match_map_catalog_entity, resolve_map_visual_resources,
-                  project_resource_roots, map_server_overlay, catalog_entity_label)
+                  project_resource_roots, map_server_overlay, catalog_entity_label,
+                  resolve_creature_animation_directions)
 from rendering import AnimationFrameSource, IndexedSpriteSource, sprite_rgba, provider_sprite_rgba
+from resource_inspector import ResourceDetailsPanel
 from content_tools.visual import rasterize_indexed_sprite
 from content_tools.maps import save_map_document_source
 from content_tools.visual import decode_offset_index
 from content_tools.resources import write_resource_catalog
 from content_tools.maps import export_map_source
+from content_tools.text_encoding import decode_legacy_text
 
 DEFAULT_CATALOG = ROOT / "content/catalogs/resource-catalog.json.gz"
 PROJECT_ROOT = ROOT / "content/projects"
@@ -651,8 +655,14 @@ class MapCanvas(QGraphicsView):
             region.setData(0, {"kind": "monster_spawn_region", "configured": self.server_overlay["monsters"],
                                "note": "Configured spawn population; not live monster positions."})
             scene.addItem(region); self.monster_items.append(region)
+            grouped: dict[int, dict[str, Any]] = {}
+            for entry in self.server_overlay["monsters"]:
+                mtype = int(entry["mtype"])
+                group = grouped.setdefault(mtype, {"name": entry["name"], "count": 0, "records": 0})
+                group["count"] += int(entry.get("count", 0)); group["records"] += 1
             text = "Configured zone spawn population (not live positions) · " + ", ".join(
-                f"{entry['count']} × {entry['name']}" for entry in self.server_overlay["monsters"])
+                f"{entry['count']} × {entry['name']} (MType {mtype})"
+                for mtype, entry in sorted(grouped.items()))
             label = QGraphicsSimpleTextItem(text)
             label.setBrush(QBrush(QColor("#b7f0c4"))); label.setPos(8, 6); label.setZValue(15)
             label.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
@@ -1038,24 +1048,33 @@ class CatalogPage(QWidget):
         self.title, self.catalog = title, catalog
         self.display_language = "English"
         self.all_entities = categorized_entities(catalog, title)
+        self._search_rows: list[tuple[str, dict[str, Any], str, str]] = []
         layout = QVBoxLayout(self)
         self.search = QLineEdit()
         self.search.setPlaceholderText(f"Search {title.lower()}…")
+        self.result_count = QLabel()
         self.listing = QListWidget()
         layout.addWidget(self.search)
+        layout.addWidget(self.result_count)
         layout.addWidget(self.listing, 1)
         self.search.textChanged.connect(self.populate)
         self.listing.currentItemChanged.connect(self._selected)
+        self._reindex()
         self.populate()
+
+    def _reindex(self):
+        """Build the searchable display index once per catalog/language update."""
+        self._search_rows = []
+        for rid, entity in self.all_entities:
+            label = catalog_entity_label(self.catalog, rid, entity, self.display_language)
+            search_text = f"{rid} {label} {json.dumps(entity, ensure_ascii=False, default=str)}".casefold()
+            self._search_rows.append((rid, entity, label, search_text))
 
     def populate(self):
         query = self.search.text().casefold().strip()
-        rows = [(rid, ent, catalog_entity_label(self.catalog, rid, ent, self.display_language))
-                for rid, ent in self.all_entities]
-        rows = [(rid, ent, label) for rid, ent, label in rows
-                if not query or query in (rid + " " + label + " " + json.dumps(ent, ensure_ascii=False)).casefold()]
+        rows = [row for row in self._search_rows if not query or query in row[3]]
         self.listing.clear()
-        for rid, ent, label in rows[:1500]:
+        for rid, ent, label, _search_text in rows[:1500]:
             # The stable identity remains in UserRole and the advanced details
             # view. Avoid exposing legacy-encoded identity suffixes as the
             # primary label; they can be unreadable even when a locale name is
@@ -1064,11 +1083,14 @@ class CatalogPage(QWidget):
             item.setToolTip(f"Resource identity: {rid}")
             item.setData(Qt.ItemDataRole.UserRole, rid)
             self.listing.addItem(item)
+        self.result_count.setText(f"{len(rows):,} resources" +
+                                  (f" · showing first 1,500" if len(rows) > 1500 else ""))
         if len(rows) > 1500:
             self.listing.addItem(QListWidgetItem(f"Showing first 1,500 of {len(rows)} matches; refine search."))
 
     def set_display_language(self, language: str):
         self.display_language = language
+        self._reindex()
         self.populate()
 
     def _selected(self, current, _previous):
@@ -1290,9 +1312,15 @@ class MapsPage(QWidget):
         overlay = getattr(self.canvas, "server_overlay", {})
         rows.extend(("npc", npc, f"NPC · {npc.get('display_name') or npc.get('name')} · identity {npc.get('npc_id')}")
                     for npc in overlay.get("npcs", []))
+        monster_groups: dict[int, dict[str, Any]] = {}
+        for monster in overlay.get("monsters", []):
+            mtype = int(monster["mtype"])
+            item = monster_groups.setdefault(mtype, {**monster, "count": 0, "source_groups": []})
+            item["count"] += int(monster.get("count", 0)); item["source_groups"].append(monster)
         rows.extend(("monster", monster,
-                     f"Monster · {monster.get('name')} × {monster.get('count')} · MType {monster.get('mtype')}")
-                    for monster in overlay.get("monsters", []))
+                     f"{monster.get('name')} · configured {monster.get('count')} · MType {mtype} · "
+                     f"{len(monster.get('source_groups', []))} spawn record(s)")
+                    for mtype, monster in sorted(monster_groups.items()))
         matches = [row for row in rows
                    if (selected_category == "all" or row[0] == selected_category)
                    and (not query or query in row[2].casefold())]
@@ -1432,6 +1460,10 @@ class MainWindow(QMainWindow):
         self.inspector.setReadOnly(True)
         self.inspector.setPlaceholderText("Select a resource or map cell to inspect its decoded properties.")
         self.inspector.setMinimumWidth(300)
+        self.details_panel = ResourceDetailsPanel()
+        self.inspector_tabs = QTabWidget()
+        self.inspector_tabs.addTab(self.details_panel, "Properties")
+        self.inspector_tabs.addTab(self.inspector, "Advanced JSON")
         for title in ("NPCs", "Monsters", "Items", "Quests", "Dialogue", "Assets"):
             page = CatalogPage(title, self.catalog)
             page.resource_selected.connect(self.show_resource)
@@ -1449,7 +1481,7 @@ class MainWindow(QMainWindow):
         top.addTab(projects, "Projects")
         editor_split = QSplitter(Qt.Orientation.Horizontal)
         editor_split.addWidget(top)
-        editor_split.addWidget(self.inspector)
+        editor_split.addWidget(self.inspector_tabs)
         editor_split.setSizes([1120, 340])
         self.setCentralWidget(editor_split)
 
@@ -1459,6 +1491,7 @@ class MainWindow(QMainWindow):
         self.validation = QTextEdit(); self.validation.setReadOnly(True)
         self.build_output = QTextEdit(); self.build_output.setReadOnly(True)
         self.dependencies = QTreeWidget(); self.dependencies.setHeaderLabels(["Relationship", "Resource"])
+        self.dependencies.itemDoubleClicked.connect(self._navigate_dependency)
         self.changes = QTextEdit("No edits are made by this inspection milestone."); self.changes.setReadOnly(True)
         for title, widget in (("Validation", self.validation), ("Build output", self.build_output),
                               ("Dependencies", self.dependencies), ("Changes", self.changes)):
@@ -1541,6 +1574,7 @@ class MainWindow(QMainWindow):
             if isinstance(page, CatalogPage):
                 page.catalog = catalog
                 page.all_entities = categorized_entities(catalog, page.title)
+                page._reindex()
                 page.populate()
         self._save_settings()
         self.statusBar().showMessage(
@@ -1648,10 +1682,39 @@ class MainWindow(QMainWindow):
                 for item in self.catalog.get("unresolved_references", [])
                 if item.get("source") == map_resource_id
             ]
-        self.validation.setPlainText("MAP decoded with content_tools.maps.load_map_resource.\n\n" +
-                                     json.dumps(facts, indent=2))
+        warning_lines = []
+        for warning in facts["render_warnings"]:
+            warning_lines.append(f"Rendering · {warning}")
+        for warning in facts.get("catalog_compatibility_warnings", []):
+            warning_lines.append(f"Resource link · {warning.get('field')}: {warning.get('reason')}")
+        validation_text = [f"Map validation · Zone {doc['header']['zone_id']}",
+                           f"{len(facts['render_warnings'])} rendering warning(s) · "
+                           f"{len(facts.get('catalog_compatibility_warnings', []))} catalog warning(s)"]
+        if warning_lines:
+            validation_text.extend(["", *warning_lines])
+        else:
+            validation_text.extend(["", "No rendering or catalog compatibility warnings."])
+        self.validation.setPlainText("\n".join(validation_text))
         self.build_output.setPlainText(f"Loaded {path.name} through the shared MAP codec. Edits remain in memory until saved as readable source.")
         self.inspector.setPlainText(json.dumps(facts, indent=2))
+        population_groups: dict[int, dict[str, Any]] = {}
+        for group in overlay.get("monsters", []):
+            mtype = int(group["mtype"])
+            entry = population_groups.setdefault(mtype, {"name": group["name"], "count": 0, "records": 0})
+            entry["count"] += int(group.get("count", 0)); entry["records"] += 1
+        population = ", ".join(f"{group['count']} × {group['name']} (MType {mtype})"
+                                for mtype, group in sorted(population_groups.items())) or "No configured monster population found"
+        self.details_panel.set_content(
+            path.stem,
+            f"Zone {doc['header']['zone_id']} · {doc['width']} × {doc['height']} tiles · {facts['render_mode']}",
+            [("Client map", path.name), ("Terrain tiles", f"{len(doc['tiles']):,}"),
+             ("Placed objects", f"{len(doc['objects']):,}"),
+             ("Configured NPCs", facts["configured_npc_count"]),
+             ("Configured monster population", population),
+             ("Collision pairing", str(facts.get("paired_server_collision_source") or "No paired server collision source")),
+             ("Warnings", f"{len(facts['render_warnings'])} rendering · "
+                           f"{len(facts.get('catalog_compatibility_warnings', []))} catalog")])
+        self.inspector_tabs.setCurrentIndex(0)
         self.current_resource_id = None
 
     def _show_map_catalog_relationships(self, zone_id: int, path: Path):
@@ -1677,6 +1740,15 @@ class MainWindow(QMainWindow):
     def show_map_selection(self, data: dict[str, Any]):
         if data.get("kind") == "npc":
             position = data.get("position") or {}
+            title = str(data.get("display_name") or decode_legacy_text(data.get("name", "NPC")))
+            fields = [("NPC identity", data.get("npc_id")),
+                      ("Appearance sprite type", data.get("sprite_type")),
+                      ("Race restriction", data.get("race")),
+                      ("Position", f"{position.get('x', 'unresolved')}, {position.get('y', 'unresolved')}"),
+                      ("Facing direction", position.get("direction", "unresolved")),
+                      ("Position source", position.get("evidence", data.get("position_status"))),
+                      ("Appearance status", data.get("visual_status", "No resolved preview"))]
+            self.details_panel.set_content(title, "Server NPC placement and client appearance", fields)
             self.inspector.setPlainText(
                 f"Server NPC · {data.get('display_name') or data.get('name')}\nIdentity: {data.get('npc_id')}\n"
                 f"Appearance sprite type: {data.get('sprite_type')}\nRace: {data.get('race')}\n"
@@ -1684,6 +1756,16 @@ class MainWindow(QMainWindow):
                 f"Direction: {position.get('direction', 'unresolved')}\nPosition source: {position.get('evidence', data.get('position_status'))}\n\n"
                 "The map overlay uses configured server data; it does not simulate NPC animation.")
         elif data.get("kind") == "monster_spawn_region":
+            grouped: dict[int, dict[str, Any]] = {}
+            for monster in data.get("configured", []):
+                entry = grouped.setdefault(int(monster["mtype"]), {**monster, "total": 0, "records": 0})
+                entry["total"] += int(monster.get("count", 0)); entry["records"] += 1
+            fields = [(f"{monster['name']} · MType {mtype}",
+                       f"Configured total {monster['total']} across {monster['records']} zone record(s) · "
+                       f"definition {'found' if monster.get('definition_found') else 'unresolved'}")
+                      for mtype, monster in sorted(grouped.items())]
+            self.details_panel.set_content("Configured monster population",
+                "These are server-configured spawn counts, not simulated live positions.", fields)
             self.inspector.setPlainText("Configured monster spawn populations\n\n" +
                 "\n".join(f"MType {m['mtype']} · {m['name']} · configured count: {m['count']} · definition: "
                            f"{'found' if m['definition_found'] else 'unresolved'}" for m in data.get("configured", [])) +
@@ -1698,6 +1780,11 @@ class MainWindow(QMainWindow):
             if data.get("extra"):
                 info.append("Animation data: " + json.dumps(data["extra"], ensure_ascii=False))
             info.append("Raw decoded properties:\n" + json.dumps(data, ensure_ascii=False, indent=2))
+            self.details_panel.set_content("Map object", f"Static map object · sprite {data.get('sprite_id')}",
+                [("Sprite resource ID", data.get("sprite_id")), ("Image object ID", data.get("image_object_id")),
+                 ("Placement anchor", f"{anchor[0]}, {anchor[1]} px · tile {scene_to_tile(QPointF(*anchor))}"),
+                 ("Occupied map cells", len(occupied)), ("Collision", "Stored independently on map cells"),
+                 ("Animation values", ", ".join(f"{k}={v}" for k, v in data.get("extra", {}).items()) or "Static")])
             self.inspector.setPlainText("\n".join(info))
         elif data.get("kind") == "tile":
             paired = getattr(self.maps.canvas, "paired_collision_doc", None)
@@ -1711,8 +1798,15 @@ class MainWindow(QMainWindow):
                 f"Server collision flags: {server_flags}\nLight: {data.get('light')}\n\n"
                 "Collision footprint is stored on the tile and is independent of nearby object artwork.\n\n"
                 + json.dumps(data, ensure_ascii=False, indent=2))
+            self.details_panel.set_content(f"Map tile ({data.get('x')}, {data.get('y')})",
+                "Terrain and collision are separate tile properties.",
+                [("Terrain sprite", data.get("sprite_id")), ("Client collision flags", f"0x{int(data.get('properties', 0)):02X}"),
+                 ("Server collision flags", server_flags), ("Light", data.get("light"))])
         else:
+            self.details_panel.set_content(str(data.get("kind", "Map detail")).replace("_", " ").title(),
+                                           "Selected map content", [("Details", data.get("name", ""))])
             self.inspector.setPlainText(json.dumps(data, ensure_ascii=False, indent=2))
+        self.inspector_tabs.setCurrentIndex(0)
 
     def _update_window_title(self, _clean=False):
         dirty = "*" if not self.undo_stack.isClean() else ""
@@ -1803,15 +1897,116 @@ class MainWindow(QMainWindow):
     def show_resource(self, rid: str, entity: dict[str, Any]):
         self.current_resource_id = rid
         self.inspector.setPlainText(json.dumps({"resource_id": rid, **entity}, ensure_ascii=False, indent=2))
+        data = entity.get("data", {}) if isinstance(entity.get("data"), dict) else {}
+        kind = str(entity.get("kind", "resource"))
+        table = str(entity.get("table", ""))
+        title = catalog_entity_label(self.catalog, rid, entity, "English")
+        summary = f"{kind.replace('_', ' ').title()}"
+        if table:
+            summary += f" · {table}"
+        fields: list[tuple[str, Any]] = []
+        direction_model = None
+        colors = (0, 0)
+        if kind == "npc" or table == "NPC":
+            fields = [("NPC identity", data.get("NPCID", rid.rsplit(":", 1)[-1])),
+                      ("Name in source", decode_legacy_text(data.get("Name", ""))),
+                      ("Appearance sprite type", data.get("SpriteType", "Unknown")),
+                      ("Race rule", data.get("Race", "Unspecified")),
+                      ("Zone", data.get("ZoneID", "Unspecified")),
+                      ("Main / sub color", f"{data.get('MainColor', '?')} / {data.get('SubColor', '?')}"),
+                      ("Description", decode_legacy_text(data.get("Description", "")))]
+            creature_id = data.get("NPCID")
+            colors = (int(data.get("MainColor", 0) or 0), int(data.get("SubColor", 0) or 0))
+        elif kind == "monster" or table == "MonsterInfo":
+            fields = [(label, decode_legacy_text(data.get(key, "")) if isinstance(data.get(key), str) else data.get(key))
+                      for label, key in (("Monster identity · MType", "MType"), ("Appearance · SType", "SType"),
+                                         ("English name", "EName"), ("Source name", "HName"),
+                                         ("Level", "Level"), ("Behavior", "MMode"), ("AI type", "AIType"),
+                                         ("Monster class", "MonsterClass"), ("Main / sub color", "MColor"),
+                                         ("Treasure enabled", "HasTreasure")) if data.get(key) not in (None, "")]
+            colors = (int(data.get("MColor", 0) or 0), int(data.get("SColor", 0) or 0))
+            creature_id = data.get("MType")
+        elif entity.get("quest_model"):
+            model = entity["quest_model"]
+            summary = f"Quest record · {model.get('format', 'legacy definition')} · {model.get('source_status', 'status unknown')}"
+            fields = [("Quest name", decode_legacy_text(model.get("name", ""))),
+                      ("Description", decode_legacy_text(model.get("description", ""))),
+                      ("Starting NPC", model.get("starting_npc", "Unresolved")),
+                      ("Eligibility", model.get("eligibility", {})),
+                      ("Prerequisites", model.get("prerequisites", [])),
+                      ("Objectives", model.get("objectives", [])),
+                      ("Completion", model.get("completion", {})),
+                      ("Rewards", model.get("rewards", {}))]
+            fields = [(name, json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else value)
+                      for name, value in fields if value not in (None, "", [], {})]
+        elif entity.get("dialogue_model"):
+            model = entity["dialogue_model"]
+            summary = f"Dialogue script · Script {model.get('script_id')} · {model.get('source_status', 'source status unknown')}"
+            fields = [("Owner", decode_legacy_text(model.get("owner", ""))),
+                      ("Subject", "\n".join(decode_legacy_text(text) for text in model.get("subject_segments", []))),
+                      ("Dialogue", "\n\n".join(decode_legacy_text(text) for text in model.get("content_segments", []))),
+                      ("English translation", "Available as a linked candidate" if any(
+                          edge.get("relation") == "has_script_translation_candidate" and
+                          self.catalog.get("entities", {}).get(str(edge.get("to", "")), {}).get("data", {}).get("english")
+                          for edge in self.catalog.get("dependencies", []) if edge.get("from") == rid)
+                          else "No linked English candidate")]
+        elif kind == "item" or table.endswith("Info") and "Item" in table:
+            fields = [(label, decode_legacy_text(data.get(key, "")) if isinstance(data.get(key), str) else data.get(key))
+                      for label, key in (("Item name", "EName"), ("Source name", "Name"),
+                                         ("Item class", "IClass"), ("Item type", "IType"),
+                                         ("Price", "Price"), ("Item level", "ItemLevel"),
+                                         ("Race", "Race"), ("Volume", "Volume"),
+                                         ("Weight", "Weight"), ("Requirements", "ReqAbility"))
+                      if data.get(key) not in (None, "")]
+        else:
+            fields = [("Resource identity", rid), ("Source", entity.get("source", "Catalog record"))]
+            for key in ("name", "title", "format", "zone_id", "source_status"):
+                value = entity.get("map_model", {}).get(key) if key in {"format", "zone_id"} else entity.get(key)
+                if value not in (None, ""):
+                    fields.append((key.replace("_", " ").title(), value))
+        if not fields:
+            fields = [("Source table", table or "Not specified"), ("Record identity", entity.get("key", rid))]
+        if creature_id is not None:
+            try:
+                direction_model = resolve_creature_animation_directions(
+                    self.catalog, self.resource_roots, int(creature_id))
+                fields.append(("Creature animation", f"{len(direction_model['actions'])} action(s) · eight directions checked"))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                fields.append(("Creature animation resources", f"Not resolved · {exc}"))
+        self.details_panel.set_content(title, summary, fields, direction_model, colors)
+        self.inspector_tabs.setCurrentIndex(0)
         self.dependencies.clear()
         neighbors = resource_neighbors(self.catalog, rid)
         for group, key in (("Dependencies", "dependencies"), ("Dependents", "dependents")):
             parent = QTreeWidgetItem([group, ""]); self.dependencies.addTopLevelItem(parent)
             for edge in neighbors[key]:
-                child = QTreeWidgetItem([f"{edge.get('relation')} · {edge.get('status')}", edge["resource"]])
+                resource_id = str(edge["resource"])
+                label = catalog_entity_label(self.catalog, resource_id, edge.get("entity", {}), "English")
+                child = QTreeWidgetItem([f"{edge.get('relation')} · {edge.get('status')}", label])
+                child.setData(1, Qt.ItemDataRole.UserRole, resource_id)
                 child.setToolTip(0, self._dependency_tooltip(edge)); parent.addChild(child)
             parent.setExpanded(True)
-        self.validation.setPlainText(f"Selected {rid}\nKind: {entity.get('kind')}\nApplicable dependencies are listed in the Dependencies panel.")
+        self.validation.setPlainText(f"Selected {title}\nKind: {kind}\n"
+                                     f"{len(neighbors['dependencies'])} dependencies · "
+                                     f"{len(neighbors['dependents'])} dependent resources.\n"
+                                     "Double-click a relationship to navigate to its resource.")
+
+    def _navigate_dependency(self, item: QTreeWidgetItem, _column: int = 0):
+        resource_id = item.data(1, Qt.ItemDataRole.UserRole)
+        if not resource_id:
+            return
+        for index in range(self.tabs.count()):
+            page = self.tabs.widget(index)
+            if not isinstance(page, CatalogPage):
+                continue
+            for row in range(page.listing.count()):
+                if page.listing.item(row).data(Qt.ItemDataRole.UserRole) == resource_id:
+                    self.tabs.setCurrentIndex(index)
+                    page.listing.setCurrentRow(row)
+                    return
+        entity = self.catalog.get("entities", {}).get(str(resource_id))
+        if entity:
+            self.show_resource(str(resource_id), entity)
 
     def show_project(self, row: int):
         if 0 <= row < len(self.projects):

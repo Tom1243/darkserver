@@ -529,3 +529,89 @@ def resolve_creature_preview_frames(catalog: dict[str, Any], roots: dict[str, Pa
                        "sprite_type": int(association_frame["sprite_type"]),
                        "pack": pack_path, "index": index_path, "color_set_ids": color_set_ids})
     return result
+
+
+def inspect_creature_animation_directions(association: dict[str, Any],
+                                          frame_doc: dict[str, Any],
+                                          sprite_count: int) -> dict[str, Any]:
+    """Describe native animation availability for every action and direction.
+
+    This works from the shared CreatureSprite and Creature.cfpk decoded
+    models. Missing or partly available directions are retained as inspectable
+    results rather than raised as one all-or-nothing validation error.
+    """
+    body = association.get("frames", [])
+    action_counts = []
+    for item in body:
+        frame_id = int(item.get("frame_id", -1))
+        creatures = frame_doc.get("creatures", [])
+        if 0 <= frame_id < len(creatures):
+            action_counts.append(len(creatures[frame_id].get("actions", [])))
+    action_count = max(action_counts, default=0)
+    actions = []
+    for action_id in range(action_count):
+        directions = []
+        for direction in range(8):
+            components, errors, available_components = [], [], 0
+            for item in body:
+                frame_id = int(item.get("frame_id", -1))
+                component = {"sprite_type": int(item.get("sprite_type", -1)),
+                             "frame_id": frame_id, "frames": []}
+                creatures = frame_doc.get("creatures", [])
+                if frame_id < 0 or frame_id >= len(creatures):
+                    errors.append(f"body frame {frame_id} is outside Creature.cfpk")
+                else:
+                    creature_actions = creatures[frame_id].get("actions", [])
+                    if action_id >= len(creature_actions):
+                        errors.append(f"sprite type {component['sprite_type']} has no action {action_id}")
+                    else:
+                        action_directions = creature_actions[action_id].get("directions", [])
+                        if direction >= len(action_directions):
+                            errors.append(f"sprite type {component['sprite_type']} has no direction {direction}")
+                        else:
+                            frames = action_directions[direction].get("frames", [])
+                            valid = [frame for frame in frames
+                                     if 0 <= int(frame.get("sprite_id", -1)) < int(sprite_count)]
+                            component["frames"] = [dict(frame) for frame in valid]
+                            component["invalid_sprite_ids"] = [int(frame.get("sprite_id", -1))
+                                for frame in frames if not 0 <= int(frame.get("sprite_id", -1)) < int(sprite_count)]
+                            if frames and not valid:
+                                errors.append(f"sprite type {component['sprite_type']} frames reference out-of-range sprites")
+                            elif valid:
+                                available_components += 1
+                            else:
+                                errors.append(f"sprite type {component['sprite_type']} has no frames for direction {direction}")
+                components.append(component)
+            total = len(body)
+            availability = ("available" if total and available_components == total else
+                            "partial" if available_components else "missing")
+            directions.append({"direction": direction, "availability": availability,
+                               "available_components": available_components,
+                               "component_count": total, "components": components,
+                               "issues": list(dict.fromkeys(errors))})
+        actions.append({"action": action_id, "directions": directions})
+    return {"creature_id": association.get("creature_id"),
+            "sprite_types": list(association.get("sprite_types", [])),
+            "actions": actions, "sprite_count": int(sprite_count)}
+
+
+def resolve_creature_animation_directions(catalog: dict[str, Any], roots: dict[str, Path],
+                                          creature_id: int) -> dict[str, Any]:
+    """Load native creature relationships through active FileDef catalog edges."""
+    properties = _active_client_properties(catalog, roots)
+    required = ("FILE_INFO_CREATURE", "FILE_INFO_CREATURESPRITE", "FILE_CFRAME_CREATURE",
+                "FILE_ISPRITE_CREATURE", "FILE_ISPRITEINDEX_CREATURE")
+    missing = [name for name in required if name not in properties]
+    if missing:
+        raise ValueError("active client resource relationship is missing: " + ", ".join(missing))
+    creature_path, sprite_info_path, frame_path, _sprite_pack, index_path = (
+        properties[name] for name in required)
+    association = resolve_creature_visual_dependencies(creature_path.read_bytes(),
+                                                        sprite_info_path.read_bytes(), int(creature_id))
+    frame_doc = _cached_creature_frames(str(frame_path), frame_path.stat().st_mtime_ns)
+    index = decode_offset_index(index_path.read_bytes(), index_path.suffix[1:])
+    result = inspect_creature_animation_directions(association, frame_doc, len(index["offsets"]))
+    result["sprite_pack"] = _sprite_pack
+    result["frame_pack"] = frame_path
+    result["index"] = index_path
+    return result
