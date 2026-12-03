@@ -9,9 +9,12 @@ from PySide6.QtGui import QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                                QFormLayout, QGroupBox, QHBoxLayout, QLabel,
                                QLineEdit, QPlainTextEdit, QPushButton, QScrollArea,
-                               QSpinBox, QVBoxLayout, QWidget)
+                               QSpinBox, QVBoxLayout, QWidget, QTableWidget,
+                               QTableWidgetItem, QHeaderView, QTreeWidget,
+                               QTreeWidgetItem)
 
 from content_tools.visual import rasterize_indexed_sprite
+from content_tools.dialogue_text import compile_legacy_dialogue
 from rendering import IndexedSpriteSource
 
 
@@ -788,3 +791,417 @@ class ProjectResourceDialog(QDialog):
         if self.placement_widgets:
             resource["placement"] = {key: widget.value() for key, widget in self.placement_widgets.items()}
         return resource
+
+
+class MissionQuestEditorDialog(QDialog):
+    """Editor for the native SQL-backed simple mission quest records.
+
+    Presentation fields live in project metadata; only fields the server
+    actually consumes are written to the native row.
+    """
+    RACES = ((0, "Slayer"), (1, "Vampire"), (2, "Ousters"))
+
+    def __init__(self, title: str, entity: dict[str, Any], *, npc_choices,
+                 monster_choices, item_choices, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.resize(760, 760)
+        self.original = json.loads(json.dumps(entity, ensure_ascii=False, default=str))
+        self.npc_choices = list(npc_choices)
+        self.monster_choices = list(monster_choices)
+        self.item_choices = list(item_choices)
+        data = self.original.setdefault("data", {})
+        presentation = self.original.setdefault("presentation", {})
+        model = self.original.get("quest_model", {})
+        objective = (model.get("objectives") or [{}])[0]
+        root = QVBoxLayout(self)
+        scroll = QScrollArea(); scroll.setWidgetResizable(True)
+        body = QWidget(); layout = QVBoxLayout(body)
+        intro = QLabel("Native simple mission quest · edits are saved to this project. Supporting rewards remain linked records.")
+        intro.setWordWrap(True); layout.addWidget(intro)
+        form = QFormLayout()
+        self.title_edit = QLineEdit(str(presentation.get("title") or self._suggest_title(data, objective)))
+        self.description_edit = QPlainTextEdit(str(presentation.get("description") or data.get("Description", "")))
+        self.description_edit.setMaximumHeight(90)
+        self.quest_id = QSpinBox(); self.quest_id.setRange(0, 2_147_483_647)
+        self.quest_id.setValue(int(data.get("QuestID", model.get("identity", {}).get("id", 0)) or 0))
+        self.npc = self._search_combo(self.npc_choices)
+        current_npc = str(data.get("NPC", model.get("starting_npc", {}).get("name", "")) or "")
+        self._set_combo_text(self.npc, current_npc)
+        form.addRow("Editor title", self.title_edit)
+        form.addRow("Description for developers", self.description_edit)
+        form.addRow("Native QuestID", self.quest_id)
+        form.addRow("Quest giver", self.npc)
+        layout.addLayout(form)
+
+        objective_box = QGroupBox("Objective")
+        objective_form = QFormLayout(objective_box)
+        table = str(self.original.get("table", "MonsterKillQuestInfo"))
+        self.target = self._search_combo(self.monster_choices if table == "MonsterKillQuestInfo" else self.item_choices)
+        target_value = (data.get("TargetSType", objective.get("target_sprite_type")) if table == "MonsterKillQuestInfo"
+                        else f"{data.get('TargetIClass', objective.get('item_class', ''))}:{data.get('TargetIType', objective.get('item_type', ''))}")
+        self._set_combo_text(self.target, str(target_value or ""))
+        if not presentation.get("title"):
+            family = "Hunt" if table == "MonsterKillQuestInfo" else "Gather" if table == "GatherItemQuestInfo" else "Mission"
+            target_label = self.target.currentText().strip()
+            if target_label:
+                self.title_edit.setText(f"{family}: {target_label[:72]}")
+        self.goal = self._spin(data.get("Goal", objective.get("count", 1)), 1, 1_000_000)
+        objective_form.addRow("Target", self.target)
+        objective_form.addRow("Required count", self.goal)
+        if table == "MonsterKillQuestInfo":
+            self.chief = QCheckBox("Chief monsters only")
+            self.chief.setChecked(str(data.get("IsChief", objective.get("chief_only", 0))).casefold() not in {"0", "false", ""})
+            objective_form.addRow("Target rule", self.chief)
+        else:
+            self.chief = None
+        layout.addWidget(objective_box)
+
+        condition_box = QGroupBox("Eligibility and completion")
+        condition_form = QFormLayout(condition_box)
+        self.race = QComboBox()
+        for value, label in self.RACES: self.race.addItem(label, value)
+        race_value = int(data.get("Race", model.get("eligibility", {}).get("Race", 0)) or 0)
+        index = self.race.findData(race_value)
+        if index >= 0: self.race.setCurrentIndex(index)
+        self.min_grade = self._spin(data.get("MinGrade", 0), 0, 255)
+        self.max_grade = self._spin(data.get("MaxGrade", 255), 0, 255)
+        self.time_limit = self._spin(data.get("TimeLimitSec", model.get("completion", {}).get("time_limit_seconds", 0)), 0, 2_147_483_647)
+        self.event = QCheckBox("Event quest")
+        self.event.setChecked(str(data.get("EventQuest", 0)).casefold() not in {"0", "false", ""})
+        self.quest_level = self._spin(data.get("QuestLevel", 0), 0, 255)
+        condition_form.addRow("Eligible race", self.race)
+        condition_form.addRow("Minimum grade", self.min_grade)
+        condition_form.addRow("Maximum grade", self.max_grade)
+        condition_form.addRow("Time limit (seconds)", self.time_limit)
+        condition_form.addRow("Event", self.event)
+        condition_form.addRow("Quest level", self.quest_level)
+        layout.addWidget(condition_box)
+
+        reward_box = QGroupBox("Reward relationship")
+        reward_form = QFormLayout(reward_box)
+        self.reward_class = self._spin(data.get("RewardClass", model.get("rewards", {}).get("reward_class", 0)), 0, 2_147_483_647)
+        self.reward_item = self._search_combo(self.item_choices)
+        related = self.original.get("related_records", {}).get("item_reward", {})
+        self.reward_id = self._spin(related.get("RewardID", 0), 0, 2_147_483_647)
+        item_key = f"{related.get('IClass', '')}:{related.get('IType', '')}" if related else ""
+        self._set_combo_text(self.reward_item, item_key)
+        self.reward_option = QLineEdit(str(related.get("OptionType", "")))
+        self.reward_time = self._spin(related.get("TimeLimitSec", 0), 0, 2_147_483_647)
+        reward_form.addRow("RewardClass", self.reward_class)
+        reward_form.addRow("ItemRewardInfo RewardID", self.reward_id)
+        reward_form.addRow("Related item (IClass:IType)", self.reward_item)
+        reward_form.addRow("Item option", self.reward_option)
+        reward_form.addRow("Item time limit (seconds)", self.reward_time)
+        layout.addWidget(reward_box)
+        limitation = QLabel("The native mission tables do not store prerequisites, a zone, or display description. The quest giver's placement determines its location; description/title above are project presentation metadata. RewardClass links to ItemRewardInfo.")
+        limitation.setWordWrap(True); limitation.setStyleSheet("color:#c5b68a")
+        layout.addWidget(limitation)
+        scroll.setWidget(body); root.addWidget(scroll, 1)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept); buttons.rejected.connect(self.reject); root.addWidget(buttons)
+
+    @staticmethod
+    def _spin(value, low, high):
+        box = QSpinBox(); box.setRange(low, high)
+        try: box.setValue(int(value or 0))
+        except (ValueError, TypeError): pass
+        return box
+
+    @staticmethod
+    def _search_combo(choices):
+        combo = QComboBox(); combo.setEditable(True); combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        if combo.completer() is not None:
+            combo.completer().setFilterMode(Qt.MatchFlag.MatchContains)
+            combo.completer().setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        for value, label in choices: combo.addItem(str(label), str(value))
+        combo.setMinimumContentsLength(28)
+        return combo
+
+    @staticmethod
+    def _set_combo_text(combo, value):
+        index = combo.findData(str(value))
+        if index >= 0: combo.setCurrentIndex(index)
+        else: combo.setEditText(str(value))
+
+    @staticmethod
+    def _suggest_title(data, objective):
+        qid = data.get("QuestID", "")
+        return f"Mission {qid}" if qid else "New mission quest"
+
+    def result_resource(self):
+        result = json.loads(json.dumps(self.original, ensure_ascii=False, default=str))
+        data = result.setdefault("data", {})
+        def preserve_type(field, value):
+            old = data.get(field)
+            return int(value) if isinstance(old, int) or old is None else str(value)
+        data["QuestID"] = preserve_type("QuestID", self.quest_id.value())
+        data["NPC"] = self.npc.currentData() if self.npc.currentData() is not None else self.npc.currentText()
+        data["Race"] = preserve_type("Race", self.race.currentData())
+        data["MinGrade"] = preserve_type("MinGrade", self.min_grade.value())
+        data["MaxGrade"] = preserve_type("MaxGrade", self.max_grade.value())
+        data["Goal"] = preserve_type("Goal", self.goal.value())
+        data["TimeLimitSec"] = preserve_type("TimeLimitSec", self.time_limit.value())
+        data["RewardClass"] = preserve_type("RewardClass", self.reward_class.value())
+        data["EventQuest"] = preserve_type("EventQuest", int(self.event.isChecked()))
+        data["QuestLevel"] = preserve_type("QuestLevel", self.quest_level.value())
+        table = result.get("table")
+        target = str(self.target.currentData() if self.target.currentData() is not None else self.target.currentText()).strip()
+        if table == "MonsterKillQuestInfo":
+            data["TargetSType"] = preserve_type("TargetSType", int(target.split(" · ", 1)[0]) if target.split(" · ", 1)[0].isdigit() else 0)
+            data["IsChief"] = preserve_type("IsChief", int(self.chief.isChecked()))
+        elif table == "GatherItemQuestInfo":
+            parts = target.split(":", 1)
+            data["TargetIClass"] = preserve_type("TargetIClass", int(parts[0]) if parts and parts[0].isdigit() else 0)
+            data["TargetIType"] = preserve_type("TargetIType", int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0)
+        result["presentation"] = {**result.get("presentation", {}), "title": self.title_edit.text().strip(),
+                                  "description": self.description_edit.toPlainText()}
+        model = result.setdefault("quest_model", {})
+        model.update({"format": "database_mission_quest",
+            "identity": {"id": data["QuestID"], "source_table": table},
+            "name": result["presentation"]["title"], "description": result["presentation"]["description"],
+            "eligibility": {"Race": data["Race"], "MinGrade": data["MinGrade"], "MaxGrade": data["MaxGrade"]},
+            "starting_npc": {"name": data["NPC"], "status": "project_authored"},
+            "completion": {"time_limit_seconds": data["TimeLimitSec"]},
+            "rewards": {"reward_class": data["RewardClass"]},
+            "event": {"is_event_quest": data["EventQuest"], "quest_level": data["QuestLevel"]}})
+        if table == "MonsterKillQuestInfo":
+            model["objectives"] = [{"type": "kill_monster", "target_sprite_type": data["TargetSType"],
+                                    "chief_only": data["IsChief"], "count": data["Goal"]}]
+        elif table == "GatherItemQuestInfo":
+            model["objectives"] = [{"type": "gather_item", "item_class": data["TargetIClass"],
+                                    "item_type": data["TargetIType"], "count": data["Goal"]}]
+        model.setdefault("prerequisites", [])
+        reward_key = str(self.reward_item.currentData() if self.reward_item.currentData() is not None
+                         else self.reward_item.currentText()).strip()
+        if reward_key:
+            parts = reward_key.split(":", 1)
+            try:
+                result.setdefault("related_records", {})["item_reward"] = {
+                    "RewardID": self.reward_id.value(), "RewardClass": self.reward_class.value(), "NPC": data["NPC"],
+                    "IClass": int(parts[0]), "IType": int(parts[1]) if len(parts) > 1 else 0,
+                    "OptionType": self.reward_option.text(), "TimeLimitSec": self.reward_time.value()}
+            except ValueError as exc:
+                raise ValueError("Reward item must be selected as an IClass:IType resource") from exc
+        return result
+
+
+class DynamicDialogueEditorDialog(QDialog):
+    """Author the game's Script prompt/choice array and trigger branches."""
+    ACTIONS = ("No follow-up", "AskDynamic", "SelectQuest", "QuestReward")
+
+    def __init__(self, title: str, entity: dict[str, Any], *, npc_choices,
+                 quest_choices, script_choices=None, english_candidates=None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title); self.resize(900, 800)
+        self.original = json.loads(json.dumps(entity, ensure_ascii=False, default=str))
+        self.quest_choices = list(quest_choices)
+        self.script_choices = list(script_choices or [])
+        data = self.original.setdefault("data", {})
+        model = self.original.get("dialogue_model", {})
+        studio_dialogue = self.original.get("studio_dialogue", {})
+        root = QVBoxLayout(self)
+        form = QFormLayout()
+        self.script_id = QSpinBox(); self.script_id.setRange(0, 2_147_483_647)
+        self.script_id.setValue(int(data.get("ScriptID", model.get("script_id", 0)) or 0))
+        self.owner = MissionQuestEditorDialog._search_combo(npc_choices)
+        owner_value = str(data.get("OwnerID", model.get("owner", "")) or "")
+        MissionQuestEditorDialog._set_combo_text(self.owner, owner_value)
+        self.title_edit = QLineEdit(str(self.original.get("presentation", {}).get("title", "")))
+        form.addRow("Native ScriptID", self.script_id); form.addRow("NPC owner", self.owner)
+        form.addRow("Editor title", self.title_edit); root.addLayout(form)
+        self.associated_quests = QLabel()
+        self.associated_quests.setWordWrap(True); self.associated_quests.setMaximumHeight(90)
+        root.addWidget(self.associated_quests)
+        self.owner.currentTextChanged.connect(self._update_associated_quests)
+        self.prompt = QPlainTextEdit(str(data.get("Subject", "")))
+        self.prompt.setPlaceholderText("NPC prompt; use normal paragraphs and line breaks")
+        self.prompt.setMaximumHeight(110)
+        root.addWidget(QLabel("NPC prompt (native Script.Subject)")); root.addWidget(self.prompt)
+        root.addWidget(QLabel("Player choices and their AnsweredBy trigger destinations (maximum 15)"))
+        self.choices = QTableWidget(0, 4)
+        self.choices.setHorizontalHeaderLabels(["Answer ID", "Player choice", "Native action", "Target"])
+        self.choices.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.choices.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.choices.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.choices.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        root.addWidget(self.choices, 1)
+        buttons_row = QHBoxLayout()
+        self.add_choice = QPushButton("Add choice"); self.remove_choice = QPushButton("Remove choice")
+        buttons_row.addWidget(self.add_choice); buttons_row.addWidget(self.remove_choice); buttons_row.addStretch(1)
+        root.addLayout(buttons_row)
+        self.branch_tree = QTreeWidget(); self.branch_tree.setHeaderLabels(["Conversation branches"])
+        self.branch_tree.setMaximumHeight(150); root.addWidget(self.branch_tree)
+        preview_box = QGroupBox("In-game style preview · original authored language")
+        preview_layout = QVBoxLayout(preview_box)
+        self.preview_prompt = QLabel(); self.preview_prompt.setWordWrap(True)
+        self.preview_choices = QLabel(); self.preview_choices.setWordWrap(True)
+        self.preview_format = QLabel(); self.preview_format.setWordWrap(True)
+        preview_layout.addWidget(self.preview_prompt); preview_layout.addWidget(self.preview_choices)
+        preview_layout.addWidget(self.preview_format); root.addWidget(preview_box)
+        self.translation = QLabel()
+        candidates = english_candidates or []
+        self.translation.setText("English translation candidates (unverified mapping):\n" +
+            ("\n".join(str(value) for value in candidates) if candidates else "No English candidate linked; original source text remains editable."))
+        self.translation.setWordWrap(True); root.addWidget(self.translation)
+        self.add_choice.clicked.connect(self._add_row)
+        self.remove_choice.clicked.connect(self._remove_row)
+        self.choices.itemChanged.connect(self._update_preview)
+        self.choices.cellChanged.connect(self._update_preview)
+        self.prompt.textChanged.connect(self._update_preview)
+        raw_content = str(data.get("Content", ""))
+        choices = [item.strip() for item in raw_content.split("**") if item.strip()]
+        if not choices: choices = model.get("content_segments", [])
+        branches = studio_dialogue.get("branches", [])
+        for index, choice in enumerate(choices):
+            branch = branches[index] if index < len(branches) else {}
+            action = str(branch.get("action", "No follow-up"))
+            if action == "EndConversation": action = "No follow-up"
+            self._add_row(str(choice), action, str(branch.get("target", "")))
+        self._update_associated_quests()
+        self._update_preview()
+        footer = QLabel("Native mechanics: Script.Subject is the prompt; Script.Content is up to 15 `**`-separated choices. Trigger rows use AnsweredBy + ScriptID + AnswerID. SelectQuest opens eligible quests configured for this NPC; QuestReward uses this NPC's completed reward manager; neither accepts a quest ID. Only AskDynamic takes a ScriptID. The client-generated quest introduction has no per-script text field.")
+        footer.setWordWrap(True); root.addWidget(footer)
+        dialog_buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        dialog_buttons.accepted.connect(self.accept); dialog_buttons.rejected.connect(self.reject); root.addWidget(dialog_buttons)
+
+    def _update_associated_quests(self, *_args):
+        owner = self.owner.currentData() if self.owner.currentData() is not None else self.owner.currentText()
+        owner = str(owner or "").strip()
+        if not owner:
+            self.associated_quests.setText("Choose an NPC to inspect its linked mission definitions.")
+            return
+        from content_tools.text_encoding import decode_legacy_text
+        readable_owner = decode_legacy_text(owner).casefold()
+        matches = [(identity, label) for identity, label in self.quest_choices
+                   if readable_owner and readable_owner in str(label).casefold()]
+        if matches:
+            rendered = "\n".join(f"Quest {identity}: {label}" for identity, label in matches[:4])
+            if len(matches) > 4: rendered += f"\n…and {len(matches) - 4} more"
+            self.associated_quests.setText("NPC-linked mission resources (server eligibility also filters by race/grade):\n" + rendered)
+        else:
+            self.associated_quests.setText("No exact NPC-to-mission link is available in the current catalog. SelectQuest uses this NPC's native eligible quest set.")
+
+    def _add_row(self, text="", action="EndConversation", target=""):
+        if self.choices.rowCount() >= 15: return
+        self.choices.blockSignals(True)
+        row = self.choices.rowCount(); self.choices.insertRow(row)
+        number = QTableWidgetItem(str(row + 1)); number.setFlags(number.flags() & ~Qt.ItemFlag.ItemIsEditable)
+        self.choices.setItem(row, 0, number); self.choices.setItem(row, 1, QTableWidgetItem(text))
+        action_box = QComboBox(); action_box.addItems(self.ACTIONS)
+        index = action_box.findText(action)
+        if index >= 0: action_box.setCurrentIndex(index)
+        target_box = QComboBox(); target_box.setEditable(False)
+        action_box.currentIndexChanged.connect(lambda _index, r=row: self._branch_action_changed(r))
+        target_box.currentTextChanged.connect(self._update_preview)
+        self.choices.setCellWidget(row, 2, action_box); self.choices.setCellWidget(row, 3, target_box)
+        self._set_branch_target(row, target)
+        self.choices.blockSignals(False)
+        self._update_preview()
+
+    def _branch_action_changed(self, row):
+        if row < 0 or row >= self.choices.rowCount(): return
+        self._set_branch_target(row, "")
+        self._update_preview()
+
+    def _set_branch_target(self, row, old_target=""):
+        combo = self.choices.cellWidget(row, 3)
+        action = self.choices.cellWidget(row, 2).currentText()
+        combo.blockSignals(True); combo.clear()
+        if action == "AskDynamic":
+            combo.setEditable(True)
+            combo.addItem("Select a script…", "")
+            for value, label in self.script_choices: combo.addItem(str(label), str(value))
+            if old_target:
+                index = combo.findData(str(old_target))
+                if index >= 0: combo.setCurrentIndex(index)
+                else: combo.setEditText(old_target)
+            else: combo.setCurrentIndex(0)
+        else:
+            combo.setEditable(False)
+            if action == "SelectQuest":
+                combo.addItem("Eligible quests for this NPC", "npc_eligible_quests")
+            elif action == "QuestReward":
+                combo.addItem("Completed rewards for this NPC", "npc_reward_manager")
+            else:
+                combo.addItem("No native follow-up action", "")
+            if old_target:
+                index = combo.findData(str(old_target))
+                if index >= 0: combo.setCurrentIndex(index)
+        combo.blockSignals(False)
+
+    def _remove_row(self):
+        row = self.choices.currentRow()
+        if row >= 0: self.choices.removeRow(row)
+        for index in range(self.choices.rowCount()): self.choices.item(index, 0).setText(str(index + 1))
+        self._update_preview()
+
+    def _update_preview(self, *_args):
+        prompt = self.prompt.toPlainText()
+        responses = [self.choices.item(row, 1).text() if self.choices.item(row, 1) else ""
+                     for row in range(self.choices.rowCount())]
+        self.preview_prompt.setText(prompt or "(empty NPC prompt)")
+        self.preview_choices.setText("\n".join(f"◉ {value}" for value in responses) or "(no response choices)")
+        self.branch_tree.clear()
+        parent = QTreeWidgetItem(self.branch_tree, [prompt.splitlines()[0] if prompt.strip() else "NPC prompt"])
+        for row, response in enumerate(responses):
+            action_widget = self.choices.cellWidget(row, 2)
+            target_widget = self.choices.cellWidget(row, 3)
+            if action_widget is None or target_widget is None:
+                continue
+            action = action_widget.currentText()
+            target = target_widget.currentText()
+            QTreeWidgetItem(parent, [f"{row + 1}. {response} → {action}" + (f" ({target})" if target else "")])
+        try:
+            compiled_prompt = compile_legacy_dialogue(prompt)
+            compiled_choices = compile_legacy_dialogue("**".join(responses))
+            self.preview_format.setText(f"Compiler preview: prompt {len(compiled_prompt.encode('latin-1', errors='replace'))} bytes; choices {len(compiled_choices.encode('latin-1', errors='replace'))} bytes. Newlines compile to legacy 137-byte row alignment; SQL source remains human-readable until shared compilation.")
+        except (ValueError, UnicodeError) as exc:
+            self.preview_format.setText(f"Dialogue formatting validation: {exc}")
+
+    def result_resource(self):
+        result = json.loads(json.dumps(self.original, ensure_ascii=False, default=str))
+        data = result.setdefault("data", {})
+        original = data.get("ScriptID")
+        data["ScriptID"] = self.script_id.value() if isinstance(original, int) or original is None else str(self.script_id.value())
+        data["OwnerID"] = self.owner.currentData() if self.owner.currentData() is not None else self.owner.currentText()
+        choices, branches = [], []
+        for row in range(self.choices.rowCount()):
+            text_item = self.choices.item(row, 1)
+            text = text_item.text().strip() if text_item else ""
+            if not text: continue
+            choices.append(text)
+            target_box = self.choices.cellWidget(row, 3)
+            target = target_box.currentData() if target_box.currentData() is not None else target_box.currentText().strip()
+            answer_id = len(choices)
+            action = self.choices.cellWidget(row, 2).currentText()
+            if action == "AskDynamic":
+                target_text = str(target).strip()
+                if not target_text.isdigit():
+                    raise ValueError(f"Answer {answer_id} uses AskDynamic and must select a valid ScriptID")
+                target = int(target_text)
+            branch = {"answer_id": answer_id, "action": action, "target": target,
+                      "native_condition": {"ConditionType": "AnsweredBy", "ScriptID": self.script_id.value(),
+                                           "AnswerID": answer_id}}
+            if action == "AskDynamic":
+                branch["native_action"] = {"ActionType": "AskDynamic", "ScriptID": target}
+            elif action in {"SelectQuest", "QuestReward"}:
+                branch["native_action"] = {"ActionType": action}
+            else:
+                branch["native_action"] = None
+            branches.append(branch)
+        if len(choices) > 15: raise ValueError("The native client/server Script limit is 15 response choices")
+        data["Subject"] = self.prompt.toPlainText()
+        data["Content"] = "**".join(choices)
+        result["presentation"] = {**result.get("presentation", {}), "title": self.title_edit.text().strip()}
+        result["studio_dialogue"] = {"branches": branches,
+             "mechanics": "project trigger authoring metadata; compile to Trigger.ConditionType=AnsweredBy and Actions"}
+        result["dialogue_model"] = {**result.get("dialogue_model", {}),
+            "script_id": data["ScriptID"], "owner": data["OwnerID"],
+            "subject_segments": [data["Subject"]] if data["Subject"].strip() else [],
+            "content_segments": choices, "separator": "**", "source_status": "project_authored"}
+        # The shared SQL compiler applies 137-byte alignment; retain normal
+        # multiline authoring here and prove the value can be compiled.
+        compile_legacy_dialogue(data["Subject"])
+        compile_legacy_dialogue(data["Content"])
+        return result

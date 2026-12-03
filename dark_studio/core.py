@@ -16,6 +16,12 @@ from content_tools.client_npc import npc_info_entries
 from content_tools.visual import decode_creature_frame_pack, decode_offset_index
 from content_tools.text_encoding import decode_legacy_text
 
+
+def _display_text_is_mojibake(value: str) -> bool:
+    """Conservatively avoid presenting obvious UTF-8/CP949 mojibake as a name."""
+    return (any(0x80 <= ord(char) <= 0x9F for char in value) or
+            any(marker in value for marker in ("Ã", "Â", "�")))
+
 PROJECT_FORMAT = "darkeden-content-project"
 PROJECT_VERSION = 1
 PROJECT_RESOURCES_FORMAT = "darkeden-studio-project-resources"
@@ -196,14 +202,35 @@ def categorized_entities(catalog: dict[str, Any], kind: str,
                "Assets": {"client_file", "client_resource", "visual_resource", "zone"}}
     allowed = mapping.get(kind, set())
     def include(entity: dict[str, Any]) -> bool:
+        # Quest-support tables (loot rows, triggers, reward records, etc.) are
+        # linked from a quest, but are not quests themselves. Keep the browser
+        # focused on definitions the game actually offers as quest entries.
+        if kind == "Quests":
+            model = entity.get("quest_model", {})
+            return (model.get("format") in {"database_mission_quest", "xml_quest"} or
+                    entity.get("kind") == "quest_definition")
         if entity.get("kind") in allowed:
             return True
         if kind == "Dialogue" and entity.get("table") == "Script":
-            return True
-        return (kind == "Dialogue" and entity.get("kind") == "localized_resource_record" and
-                entity.get("record_kind") in {"NPCDialogue", "NPCChoice"})
+            data = entity.get("data", {})
+            return isinstance(data, dict) and data.get("ScriptID") is not None
+        return False
     rows = [(rid, ent) for rid, ent in catalog.get("entities", {}).items() if include(ent)]
     rows.extend((rid, ent) for rid, ent in (project_entities or []) if include(ent))
+    if kind == "Dialogue":
+        owners = {}
+        for edge in catalog.get("dependencies", []):
+            if edge.get("relation") == "dialogue_for_npc" and edge.get("status", "verified") == "verified":
+                owner_id = str(edge.get("to", ""))
+                owner_entity = catalog.get("entities", {}).get(owner_id, {})
+                label = catalog_entity_label(catalog, owner_id, owner_entity, "English")
+                owner_data = owner_entity.get("data", {}) if isinstance(owner_entity.get("data"), dict) else {}
+                if _display_text_is_mojibake(label):
+                    label = f"NPC {owner_data.get('NPCID', '')}".strip() or "NPC owner"
+                owners[str(edge.get("from", ""))] = label
+        return sorted(rows, key=lambda item: (
+            (owners.get(item[0]) or decode_legacy_text(str(item[1].get("data", {}).get("OwnerID", "")))).casefold(),
+            str(item[1].get("data", {}).get("ScriptID", item[0])).casefold()))
     return sorted(rows, key=lambda item: item[0])
 
 
@@ -213,6 +240,23 @@ def catalog_entity_label(catalog: dict[str, Any], resource_id: str,
     data = entity.get("data", {})
     if not isinstance(data, dict):
         data = {}
+    presentation = entity.get("presentation", {})
+    if isinstance(presentation, dict) and presentation.get("title"):
+        return str(presentation["title"])
+    quest_model = entity.get("quest_model", {})
+    if quest_model.get("format") == "database_mission_quest":
+        identity = quest_model.get("identity", {}).get("id", resource_id.rsplit(":", 1)[-1])
+        objective = (quest_model.get("objectives") or [{}])[0]
+        npc = quest_model.get("starting_npc", {}).get("name")
+        if objective.get("type") == "kill_monster":
+            task = f"Hunt SType {objective.get('target_sprite_type', '?')} ×{objective.get('count', '?')}"
+        elif objective.get("type") == "gather_item":
+            task = f"Gather IClass {objective.get('item_class', '?')} ×{objective.get('count', '?')}"
+        elif objective.get("type") == "meet_npc":
+            task = f"Meet NPC {objective.get('target_npc_id', '?')}"
+        else:
+            task = str(objective.get("type", "Mission")).replace("_", " ").title()
+        return f"{task} · Quest {identity}" + (f" · {decode_legacy_text(str(npc))}" if npc else "")
     if display_language.casefold() == "english":
         if entity.get("kind") == "localized_resource_record" and entity.get("record_kind") in {"NPCDialogue", "NPCChoice"}:
             data_text = entity.get("data", {}).get("english")
@@ -229,11 +273,27 @@ def catalog_entity_label(catalog: dict[str, Any], resource_id: str,
                     return str(name)
         if entity.get("table") == "Script":
             script_id = str(data.get("ScriptID", resource_id.rsplit(":", 1)[-1]))
+            related = [edge for edge in catalog.get("dependencies", []) if edge.get("from") == resource_id]
             candidate = next((catalog.get("entities", {}).get(str(edge.get("to", "")), {}).get("data", {}).get("english")
-                              for edge in catalog.get("dependencies", [])
-                              if edge.get("from") == resource_id and edge.get("relation") == "has_script_translation_candidate"
+                              for edge in related if edge.get("relation") == "has_script_translation_candidate"
                               and catalog.get("entities", {}).get(str(edge.get("to", "")), {}).get("data", {}).get("english")), None)
-            return f"Script {script_id} · English candidate available" if candidate else f"Script {script_id}"
+            owner_edge = next((edge for edge in related if edge.get("relation") == "dialogue_for_npc"
+                               and edge.get("status", "verified") == "verified"), None)
+            owner_entity = catalog.get("entities", {}).get(str(owner_edge.get("to", "")), {}) if owner_edge else {}
+            owner = (catalog_entity_label(catalog, str(owner_edge["to"]), owner_entity, "English")
+                     if owner_edge else decode_legacy_text(str(data.get("OwnerID", ""))))
+            if _display_text_is_mojibake(owner):
+                owner_data = owner_entity.get("data", {}) if isinstance(owner_entity.get("data"), dict) else {}
+                owner = f"NPC {owner_data.get('NPCID', '')}".strip() or "NPC owner"
+            model = entity.get("dialogue_model", {})
+            prompt = next(iter(model.get("subject_segments", [])), "")
+            prompt = decode_legacy_text(str(prompt)).replace("\n", " ").strip()
+            label = (f"{owner} · " if owner else "") + f"Script {script_id}"
+            if candidate:
+                label += f" · English candidate: {str(candidate).replace(chr(10), ' ')[:48]}"
+            elif prompt:
+                label += f" · {prompt[:48]}"
+            return label
         for key in ("EName", "EnglishName", "english_name", "Title", "title"):
             if data.get(key):
                 return decode_legacy_text(str(data[key]))

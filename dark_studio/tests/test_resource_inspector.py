@@ -16,7 +16,8 @@ from PySide6.QtCore import Qt
 
 from app import CatalogPage, MainWindow
 from content_tools.visual import encode_offset_index, encode_sprite_pack
-from resource_inspector import ProjectResourceDialog, ResourceDetailsPanel
+from resource_inspector import (ProjectResourceDialog, ResourceDetailsPanel,
+                                MissionQuestEditorDialog, DynamicDialogueEditorDialog)
 
 
 class ResourceInspectorTests(unittest.TestCase):
@@ -281,6 +282,69 @@ class ResourceInspectorTests(unittest.TestCase):
         self.assertEqual(["First line", "Second line", "Third line"],
                          result["dialogue_model"]["content_segments"])
         self.assertEqual("seed", result["dialogue_model"]["source_status"])
+
+    def test_native_quest_editor_preserves_runtime_fields_and_separates_presentation(self):
+        source = {"kind": "quest", "table": "MonsterKillQuestInfo", "data": {
+            "QuestID": 109, "NPC": "MangKeeper", "TargetSType": 249, "IsChief": 0,
+            "Goal": 5, "TimeLimitSec": 3600, "Race": 1, "MinGrade": 1,
+            "MaxGrade": 255, "RewardClass": 109, "EventQuest": 0, "QuestLevel": 0,
+            "CustomSourceField": "keep"}, "quest_model": {"format": "database_mission_quest",
+            "identity": {"id": 109}, "objectives": [{"type": "kill_monster", "target_sprite_type": 249, "count": 5}]}}
+        dialog = MissionQuestEditorDialog("Edit mission", source,
+            npc_choices=[("MangKeeper", "MangKeeper (NPC 8002)")],
+            monster_choices=[("249", "SType 249 · Mang (MType 13361)")], item_choices=[])
+        dialog.title_edit.setText("Mang Hunt")
+        dialog.description_edit.setPlainText("Defeat five Mangs.")
+        dialog.goal.setValue(5)
+        result = dialog.result_resource()
+        self.assertEqual(109, result["data"]["QuestID"])
+        self.assertEqual(249, result["data"]["TargetSType"])
+        self.assertEqual(1, result["data"]["Race"])
+        self.assertEqual("keep", result["data"]["CustomSourceField"])
+        self.assertEqual("Mang Hunt", result["presentation"]["title"])
+        self.assertEqual("MangKeeper", result["data"]["NPC"])
+        self.assertEqual("Mang Hunt", result["quest_model"]["name"])
+
+    def test_dynamic_dialogue_editor_writes_native_script_and_answeredby_branch_metadata(self):
+        source = {"kind": "dialogue", "table": "Script", "data": {
+            "ScriptID": 16001, "OwnerID": "MangKeeper", "Subject": "Welcome.\nChoose a path.",
+            "Content": "Show me the Mang quests.**Claim my completed quest reward."}}
+        dialog = DynamicDialogueEditorDialog("Edit MangKeeper dialogue", source,
+            npc_choices=[("MangKeeper", "MangKeeper (NPC 8002)")],
+            quest_choices=[("109", "Mang Hunt")], script_choices=[("16001", "Script 16001")],
+            english_candidates=["Welcome to Mang Hollow."])
+        self.assertEqual(2, dialog.choices.rowCount())
+        self.assertIn("137-byte row alignment", dialog.preview_format.text())
+        self.assertIn("Welcome to Mang Hollow", dialog.translation.text())
+        action = dialog.choices.cellWidget(0, 2)
+        action.setCurrentText("SelectQuest")
+        result = dialog.result_resource()
+        self.assertEqual("MangKeeper", result["data"]["OwnerID"])
+        self.assertEqual("Show me the Mang quests.**Claim my completed quest reward.", result["data"]["Content"])
+        self.assertEqual("npc_eligible_quests", result["studio_dialogue"]["branches"][0]["target"])
+        self.assertEqual(1, result["studio_dialogue"]["branches"][0]["answer_id"])
+        self.assertEqual({"ConditionType": "AnsweredBy", "ScriptID": 16001, "AnswerID": 1},
+                         result["studio_dialogue"]["branches"][0]["native_condition"])
+        self.assertEqual({"ActionType": "SelectQuest"},
+                         result["studio_dialogue"]["branches"][0]["native_action"])
+
+    def test_dynamic_dialogue_editor_enforces_native_fifteen_choice_limit(self):
+        dialog = DynamicDialogueEditorDialog("Create dialogue", {"kind": "dialogue", "table": "Script",
+            "data": {"ScriptID": 1, "OwnerID": "", "Subject": "", "Content": ""}},
+            npc_choices=[], quest_choices=[])
+        for _ in range(16): dialog._add_row("Choice")
+        self.assertEqual(15, dialog.choices.rowCount())
+
+    def test_ask_dynamic_requires_an_explicit_valid_script_target(self):
+        dialog = DynamicDialogueEditorDialog("Create dialogue", {"kind": "dialogue", "table": "Script",
+            "data": {"ScriptID": 10, "OwnerID": "NPC", "Subject": "Prompt", "Content": "Continue"}},
+            npc_choices=[], quest_choices=[], script_choices=[("16001", "MangKeeper greeting")])
+        dialog.choices.cellWidget(0, 2).setCurrentText("AskDynamic")
+        with self.assertRaisesRegex(ValueError, "select a valid ScriptID"):
+            dialog.result_resource()
+        dialog.choices.cellWidget(0, 3).setCurrentIndex(1)
+        result = dialog.result_resource()
+        self.assertEqual(16001, result["studio_dialogue"]["branches"][0]["native_action"]["ScriptID"])
 
     def test_mirrored_direction_preview_uses_reflected_anchor_and_keeps_frame_identity(self):
         with tempfile.TemporaryDirectory() as temp:

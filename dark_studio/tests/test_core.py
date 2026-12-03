@@ -248,11 +248,40 @@ class StudioCoreTests(unittest.TestCase):
                    "dependencies": [{"from": script_id, "to": translation_id,
                                      "relation": "has_script_translation_candidate", "status": "inferred"}]}
         rows = categorized_entities(catalog, "Dialogue")
-        self.assertEqual({script_id, translation_id}, {rid for rid, _ in rows})
+        self.assertEqual({script_id}, {rid for rid, _ in rows})
         self.assertIn("candidate", catalog_entity_label(catalog, script_id,
                         catalog["entities"][script_id], "English"))
         self.assertIn("Welcome.", catalog_entity_label(catalog, translation_id,
                         catalog["entities"][translation_id], "English"))
+        catalog["entities"]["db-table:Script"] = {"kind": "database_table", "table": "Script"}
+        self.assertNotIn("db-table:Script", {rid for rid, _ in categorized_entities(catalog, "Dialogue")})
+
+    def test_script_dialogue_label_uses_verified_npc_relationship_and_english_candidate(self):
+        script = "db:Script:7"; npc = "db:NPC:2:1:encoded"; english = "localized:English:Script:7"
+        catalog = {"entities": {
+            script: {"kind": "database_resource", "table": "Script", "data": {"ScriptID": 7, "OwnerID": "bad-mojibake"},
+                     "dialogue_model": {"subject_segments": ["bad-mojibake prompt"]}},
+            npc: {"kind": "npc", "data": {"NPCID": 2, "Name": "encoded"}},
+            english: {"kind": "localized_resource_record", "data": {"english": "Welcome to the village."}}},
+            "dependencies": [
+                {"from": script, "to": npc, "relation": "dialogue_for_npc", "status": "verified"},
+                {"from": script, "to": english, "relation": "has_script_translation_candidate", "status": "inferred"}]}
+        label = catalog_entity_label(catalog, script, catalog["entities"][script], "English")
+        self.assertIn("Welcome to the village", label)
+        self.assertNotIn("bad-mojibake", label)
+
+    def test_quest_browser_shows_definitions_and_hides_support_records(self):
+        mission = ("db:MonsterKillQuestInfo:109", {"kind": "quest", "table": "MonsterKillQuestInfo",
+            "data": {"QuestID": 109}, "quest_model": {"format": "database_mission_quest",
+            "identity": {"id": 109}, "starting_npc": {"name": "MangKeeper"},
+            "objectives": [{"type": "kill_monster", "target_sprite_type": 249, "count": 5}]}})
+        support = ("db:EventQuestLootingInfo:100", {"kind": "quest", "table": "EventQuestLootingInfo",
+            "data": {"ID": 100}})
+        xml = ("quest:source:12", {"kind": "quest_definition", "quest_model": {"format": "xml_quest"}})
+        rows = categorized_entities({"entities": dict([mission, support, xml]), "dependencies": []}, "Quests")
+        self.assertEqual({mission[0], xml[0]}, {rid for rid, _ in rows})
+        self.assertIn("Hunt SType 249 ×5 · Quest 109", catalog_entity_label(
+            {"entities": {}, "dependencies": []}, mission[0], mission[1]))
 
     def test_staging_compile_checks_client_server_collision_pair(self):
         source_root = ROOT / "content/projects/project-mang/maps/source"

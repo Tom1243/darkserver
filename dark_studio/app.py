@@ -32,9 +32,10 @@ from core import (categorized_entities, discover_projects, load_catalog, load_ma
                   resource_neighbors, match_map_catalog_entity, resolve_map_visual_resources,
                   project_resource_roots, map_server_overlay, catalog_entity_label,
                   resolve_creature_animation_directions, load_project_authored_resources,
-                  save_project_authored_resource)
+                  save_project_authored_resource, _display_text_is_mojibake)
 from rendering import AnimationFrameSource, IndexedSpriteSource, sprite_rgba, provider_sprite_rgba
-from resource_inspector import ProjectResourceDialog, ResourceDetailsPanel
+from resource_inspector import (ProjectResourceDialog, ResourceDetailsPanel,
+                                MissionQuestEditorDialog, DynamicDialogueEditorDialog)
 from content_tools.visual import rasterize_indexed_sprite
 from content_tools.maps import save_map_document_source
 from content_tools.visual import decode_offset_index
@@ -2131,6 +2132,25 @@ class MainWindow(QMainWindow):
                      if isinstance(self.tabs.widget(i), CatalogPage) and self.tabs.widget(i).title == category), None)
         if page:
             page.ensure_loaded()
+        if kind == "quest":
+            seed = next((copy.deepcopy(entity) for _rid, entity in (page.all_entities if page else [])
+                         if entity.get("quest_model", {}).get("format") == "database_mission_quest"
+                         and entity.get("table") == "MonsterKillQuestInfo"), None)
+            template = seed or {"kind": "quest", "table": "MonsterKillQuestInfo", "data": {
+                "QuestID": 0, "NPC": "", "TargetSType": 0, "IsChief": 0, "Goal": 1,
+                "TimeLimitSec": 3600, "Race": 0, "MinGrade": 1, "MaxGrade": 255,
+                "RewardClass": 0, "EventQuest": 0, "QuestLevel": 0}}
+            template.pop("_studio_resource", None)
+            template["kind"] = "quest"
+            template["table"] = "MonsterKillQuestInfo"
+            template["presentation"] = {"title": "New monster hunt", "description": ""}
+            return template
+        if kind == "dialogue":
+            template = {"kind": "dialogue", "table": "Script", "data": {
+                "ScriptID": 0, "OwnerID": "", "Subject": "", "Content": ""},
+                "presentation": {"title": "New conversation"},
+                "studio_dialogue": {"branches": []}}
+            return template
         template = next((copy.deepcopy(entity) for rid, entity in (page.all_entities if page else [])
                          if entity.get("data") or entity.get("quest_model") or entity.get("dialogue_model")), {})
         template.pop("_studio_resource", None)
@@ -2210,6 +2230,58 @@ class MainWindow(QMainWindow):
             candidates.append((npc_id, label))
         return sorted(set(candidates), key=lambda item: (item[1].casefold(), item[0]))
 
+    def _quest_editor_choices(self):
+        records = list(self.catalog.get("entities", {}).items()) + getattr(self, "project_authored_resources", [])
+        npcs, monsters, items = {}, {}, {}
+        for rid, entity in records:
+            data = entity.get("data", {}) if isinstance(entity.get("data"), dict) else {}
+            table = str(entity.get("table", ""))
+            project = entity.get("_studio_resource", {}).get("project_name")
+            suffix = f" · {project}" if project else ""
+            if entity.get("kind") == "npc" or table == "NPC":
+                name = str(data.get("Name", ""))
+                if name:
+                    npcs.setdefault(name, []).append(f"NPC {data.get('NPCID', '?')} · zone {data.get('ZoneID', '?')}{suffix}")
+            if entity.get("kind") == "monster" or table == "MonsterInfo":
+                try: stype = str(int(data.get("SType")))
+                except (TypeError, ValueError): continue
+                name = decode_legacy_text(str(data.get('EName') or data.get('HName') or data.get('Name') or 'Monster'))
+                monsters.setdefault(stype, []).append(f"{name} (MType {data.get('MType', '?')}){suffix}")
+            if entity.get("kind") in {"item", "item_class"} or "Item" in table:
+                if data.get("IClass") is not None and data.get("IType") is not None:
+                    key = f"{data['IClass']}:{data['IType']}"
+                    items[key] = f"{decode_legacy_text(str(data.get('EName') or data.get('Name') or key))} · {key}{suffix}"
+        return ([(name, f"{decode_legacy_text(name)} ({'; '.join(sorted(set(ids), key=str.casefold))})")
+                 for name, ids in sorted(npcs.items(), key=lambda item: decode_legacy_text(item[0]).casefold())],
+                [(value, f"SType {value} · {', '.join(sorted(set(names), key=str.casefold))}"
+                  + (" · shared target; native quest checks SType, not MType" if len(set(names)) > 1 else ""))
+                 for value, names in sorted(monsters.items(), key=lambda item: int(item[0]))],
+                [(value, label) for value, label in sorted(items.items(), key=lambda item: item[0])])
+
+    def _dialogue_editor_choices(self, source_id: str | None = None):
+        npc_choices, _monsters, _items = self._quest_editor_choices()
+        quests, scripts = [], []
+        for rid, entity in list(self.catalog.get("entities", {}).items()) + self.project_authored_resources:
+            model = entity.get("quest_model", {})
+            identity = model.get("identity", {}).get("id", entity.get("data", {}).get("QuestID"))
+            if identity is not None and model.get("format") == "database_mission_quest":
+                quests.append((str(identity), catalog_entity_label(self.catalog, rid, entity, "English")))
+            if entity.get("table") == "Script":
+                script_id = entity.get("data", {}).get("ScriptID")
+                if script_id is not None:
+                    scripts.append((str(script_id), catalog_entity_label(self.catalog, rid, entity, "English")))
+        translations = []
+        if source_id:
+            for edge in self.catalog.get("dependencies", []):
+                if edge.get("from") == source_id and edge.get("relation") == "has_script_translation_candidate":
+                    candidate = self.catalog.get("entities", {}).get(edge.get("to"), {})
+                    english = candidate.get("data", {}).get("english")
+                    if english:
+                        translations.append(str(english))
+        return (npc_choices, sorted(set(quests), key=lambda item: (item[1].casefold(), item[0])),
+                sorted(set(scripts), key=lambda item: (not item[0].isdigit(),
+                      int(item[0]) if item[0].isdigit() else item[0])), translations)
+
     def _launch_resource_editor(self, kind: str, entity: dict[str, Any], source_id: str | None,
                                 *, duplicate: bool, create: bool = False,
                                 project: dict[str, Any] | None = None):
@@ -2222,10 +2294,27 @@ class MainWindow(QMainWindow):
         resource.setdefault("kind", kind)
         resource.setdefault("data", {})
         table = str(resource.get("table", ""))
+        if kind == "quest" and not table:
+            table = "MonsterKillQuestInfo"
+            resource["table"] = table
+        if kind == "dialogue" and not table:
+            table = "Script"
+            resource["table"] = table
         identity_field = self._identity_field(resource, kind)
         source_resource_id = meta.get("source_resource_id") or (source_id if source_id and not source_id.startswith("project-resource:") else None)
         existing_resource_id = (source_id if not duplicate and meta.get("project_id") == project["project_id"] else
                                 resource.get("resource_id") if not duplicate and source_id and source_id.startswith("project-resource:") else None)
+        if (kind == "quest" and source_resource_id and
+                resource.get("table") in {"MonsterKillQuestInfo", "GatherItemQuestInfo", "MeetNPCQuestInfo", "MiniGameQuestInfo"} and
+                not resource.get("related_records", {}).get("item_reward")):
+            # Use the shared catalog's verified RewardClass edge; do not guess
+            # reward rows by matching names or IDs.
+            reward_edge = next((edge for edge in self.catalog.get("dependencies", [])
+                                if edge.get("from") == source_resource_id and
+                                edge.get("relation") == "reward_class_includes"), None)
+            target_entity = self.catalog.get("entities", {}).get(reward_edge.get("to"), {}) if reward_edge else {}
+            if isinstance(target_entity.get("data"), dict):
+                resource.setdefault("related_records", {})["item_reward"] = copy.deepcopy(target_entity["data"])
         if duplicate or create or not existing_resource_id:
             if identity_field:
                 data = resource["data"]
@@ -2235,6 +2324,18 @@ class MainWindow(QMainWindow):
             if "Name" in resource["data"]:
                 original_name = str(resource["data"].get("Name") or kind.title())
                 resource["data"]["Name"] = "New " + kind.title() if create else original_name + " Copy"
+            if kind == "quest" and table in {"MonsterKillQuestInfo", "GatherItemQuestInfo", "MeetNPCQuestInfo", "MiniGameQuestInfo"}:
+                reward_rows = [row.get("data", {}) for row in
+                    list(self.catalog.get("entities", {}).values()) + [item for _, item in self.project_authored_resources]
+                    if row.get("table") == "ItemRewardInfo"]
+                reward_class = max((int(row.get("RewardClass", 0) or 0) for row in reward_rows), default=0) + 1
+                reward_id = max((int(row.get("RewardID", 0) or 0) for row in reward_rows), default=0) + 1
+                old_reward_class = resource["data"].get("RewardClass")
+                resource["data"]["RewardClass"] = str(reward_class) if isinstance(old_reward_class, str) else reward_class
+                related = resource.setdefault("related_records", {}).setdefault("item_reward", {})
+                related["RewardID"] = reward_id
+                related["RewardClass"] = reward_class
+                related["NPC"] = resource["data"].get("NPC", "")
         resource["kind"] = kind
         resource["table"] = table or resource.get("table") or {
             "npc": "NPC", "monster": "MonsterInfo", "quest": "Quest", "dialogue": "Script"}.get(kind, "")
@@ -2247,10 +2348,22 @@ class MainWindow(QMainWindow):
         appearance_source = meta.get("appearance_source_id", resource.get("appearance_source_id"))
         if appearance_source is None and kind == "npc":
             appearance_source = resource["data"].get("NPCID")
-        dialog = ProjectResourceDialog(
-            ("Create" if create else "Duplicate" if duplicate else "Edit") + f" {kind.title()} in {project['name']}",
-            resource, kind=kind, npc_choices=self._npc_appearance_choices(), placement=placement,
-            appearance_source_id=appearance_source, parent=self)
+        title_prefix = ("Create" if create else "Duplicate" if duplicate else "Edit")
+        if kind == "quest" and table in {"MonsterKillQuestInfo", "GatherItemQuestInfo", "MeetNPCQuestInfo", "MiniGameQuestInfo"}:
+            npc_choices, monster_choices, item_choices = self._quest_editor_choices()
+            dialog = MissionQuestEditorDialog(f"{title_prefix} mission quest in {project['name']}",
+                resource, npc_choices=npc_choices, monster_choices=monster_choices,
+                item_choices=item_choices, parent=self)
+        elif kind == "dialogue" and table == "Script":
+            npc_choices, quest_choices, script_choices, english_candidates = self._dialogue_editor_choices(source_resource_id)
+            dialog = DynamicDialogueEditorDialog(f"{title_prefix} conversation in {project['name']}",
+                resource, npc_choices=npc_choices, quest_choices=quest_choices,
+                script_choices=script_choices, english_candidates=english_candidates, parent=self)
+        else:
+            dialog = ProjectResourceDialog(
+                title_prefix + f" {kind.title()} in {project['name']}",
+                resource, kind=kind, npc_choices=self._npc_appearance_choices(), placement=placement,
+                appearance_source_id=appearance_source, parent=self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
@@ -2386,7 +2499,17 @@ class MainWindow(QMainWindow):
         elif entity.get("dialogue_model"):
             model = entity["dialogue_model"]
             summary = f"Dialogue script · Script {model.get('script_id')} · {model.get('source_status', 'source status unknown')}"
-            fields = [("Owner", decode_legacy_text(model.get("owner", ""))),
+            owner_edge = next((edge for edge in self.catalog.get("dependencies", [])
+                               if edge.get("from") == rid and edge.get("relation") == "dialogue_for_npc"
+                               and edge.get("status", "verified") == "verified"), None)
+            owner_id = str(owner_edge.get("to")) if owner_edge else ""
+            owner = (catalog_entity_label(self.catalog, owner_id,
+                      self.catalog.get("entities", {}).get(owner_id, {}), "English") if owner_id
+                     else decode_legacy_text(model.get("owner", "")))
+            if _display_text_is_mojibake(owner):
+                owner_data = self.catalog.get("entities", {}).get(owner_id, {}).get("data", {}) if owner_id else {}
+                owner = f"NPC {owner_data.get('NPCID', '')}".strip() or "NPC owner"
+            fields = [("Owner", owner),
                       ("Subject", "\n".join(decode_legacy_text(text) for text in model.get("subject_segments", []))),
                       ("Dialogue", "\n\n".join(decode_legacy_text(text) for text in model.get("content_segments", []))),
                       ("English translation", "Available as a linked candidate" if any(
