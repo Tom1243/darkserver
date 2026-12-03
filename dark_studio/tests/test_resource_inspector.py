@@ -25,6 +25,23 @@ class ResourceInspectorTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
+    def test_edit_english_choices_without_translating_unchanged_source(self):
+        raw = "안녕".encode("cp949").decode("latin1")
+        data = {"ScriptID": 101, "Subject": raw, "Content": f" {raw} **{raw}"}
+        dialog = DynamicDialogueEditorDialog("Greeting", {"data": data},
+            npc_choices=[], quest_choices=[], english_candidates=[
+                {"dialogue_index": 0, "source": "안녕", "english": "Hello"},
+                {"choice_index": 0, "source": "안녕", "english": "Hi"},
+                {"choice_index": 1, "source": "different", "english": "Wrong reply"}])
+        self.assertEqual("Hello", dialog.prompt.toPlainText())
+        self.assertEqual("Hi", dialog.choices.item(0, 1).text())
+        self.assertEqual("안녕", dialog.choices.item(1, 1).text())
+        self.assertEqual(data["Content"], dialog.result_resource()["data"]["Content"])
+        dialog.choices.item(0, 1).setText("Welcome")
+        result = dialog.result_resource()["data"]
+        self.assertEqual(raw, result["Subject"])
+        self.assertEqual("Welcome**" + raw, result["Content"])
+
     def test_all_facing_directions_remain_selectable_with_availability(self):
         directions = []
         for direction in range(8):

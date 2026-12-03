@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDockWidget, QFileDialog
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QSplitter, QTabWidget, QTextEdit, QToolBar, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget, QComboBox, QInputDialog, QPushButton, QProgressBar,
-    QScrollArea, QFormLayout, QGroupBox, QSpinBox, QDialog, QStackedWidget, QDialogButtonBox)
+    QPlainTextEdit, QTableWidget, QScrollArea, QFormLayout, QGroupBox, QSpinBox, QDialog, QStackedWidget, QDialogButtonBox)
 
 from core import (categorized_entities, discover_projects, load_catalog, load_map,
                   resolve_catalog_asset_path,
@@ -33,6 +33,7 @@ from core import (categorized_entities, discover_projects, load_catalog, load_ma
                   project_resource_roots, map_server_overlay, catalog_entity_label,
                   resolve_creature_animation_directions, load_project_authored_resources,
                   save_project_authored_resource, _display_text_is_mojibake)
+from story_canvas import StoryCanvas
 from rendering import AnimationFrameSource, IndexedSpriteSource, sprite_rgba, provider_sprite_rgba
 from resource_inspector import (ProjectResourceDialog, ResourceDetailsPanel,
                                 MissionQuestEditorDialog, DynamicDialogueEditorDialog)
@@ -1254,31 +1255,24 @@ class StoryPage(CatalogPage):
             self.mission_type.setToolTip("Objective for a new quest")
             shelf.layout().insertWidget(1, self.mission_type)
         self.duplicate_button.hide()
-        self.stack = QStackedWidget()
-        split.addWidget(self.stack)
+        self.outline = QWidget()
+        split.addWidget(self.outline)
         split.setStretchFactor(1, 1)
         split.setSizes([290, 720])
-        self.outline = QWidget()
         layout = QVBoxLayout(self.outline)
         self.heading = QLabel("Select a resource")
         self.heading.setWordWrap(True)
         self.heading.setStyleSheet("font-size:20px;font-weight:bold;padding:8px")
         layout.addWidget(self.heading)
-        self.flow = QTreeWidget()
-        self.flow.setHeaderHidden(True)
-        self.flow.setWordWrap(True)
-        self.flow.setIndentation(32)
-        self.flow.setStyleSheet("QTreeWidget {background:#171d24;border:0;padding:8px;}"
-                                "QTreeWidget::item {padding:9px;background:#293542;border-bottom:2px solid #171d24;}"
-                                "QTreeWidget::item:selected {background:#405d70;color:white;}")
+        self.flow = StoryCanvas()
+        self.editor = None
         layout.addWidget(self.flow)
         self.action = QPushButton("Edit selected step")
         layout.addWidget(self.action)
-        self.stack.addWidget(self.outline)
         self.selection = None
         self.action.setEnabled(False)
         self.action.clicked.connect(self.edit_step)
-        self.flow.itemDoubleClicked.connect(lambda *_: self.edit_step())
+        self.flow.activated.connect(self.edit_step)
         self.resource_selected.connect(self.describe)
         self.listing.currentItemChanged.connect(self._clear_flow_if_empty)
 
@@ -1294,17 +1288,37 @@ class StoryPage(CatalogPage):
         self.action.setEnabled(True)
         self.heading.setText(catalog_entity_label(self.catalog, rid, entity, self.display_language))
         self.flow.clear()
+        nodes = []
         def node(parent, label, field):
-            item = QTreeWidgetItem(parent, [str(label)])
-            item.setData(0, Qt.ItemDataRole.UserRole, field)
-            return item
+            nodes.append((None if parent is self.flow else parent, str(label), field))
+            return len(nodes) - 1
         data = entity.get("data", {})
         if self.title == "Dialogue":
             model = entity.get("dialogue_model", {})
-            prompt = node(self.flow, decode_legacy_text(data.get("Subject")) or "NPC greeting", "prompt")
+            source = entity.get("_studio_resource", {}).get("source_resource_id") or rid
+            self.english = {}
+            edges = (self.catalog["_outgoing"].get(source, []) if "_outgoing" in self.catalog
+                     else self.catalog.get("dependencies", []))
+            for edge in edges:
+                if edge.get("from") != source or edge.get("relation") != "has_script_translation_candidate":
+                    continue
+                row = self.catalog["entities"].get(edge.get("to"), {}).get("data", {})
+                key = "choice_index" if "choice_index" in row else "dialogue_index"
+                if row.get("english") and row.get(key) is not None:
+                    self.english[(key, str(row[key]))] = row
+            def caption(raw, key, index):
+                native = decode_legacy_text(raw)
+                candidate = self.english.get((key, str(index)), {})
+                if self.display_language == "English" and candidate and (
+                        not entity.get("_studio_resource") or native.strip() == str(candidate.get("source")).strip()):
+                    exact = native.strip() == str(candidate.get("source")).strip()
+                    return candidate["english"] + ("" if exact else "  (English candidate)")
+                return native
+            parts = model.get("subject_segments") or [data.get("Subject") or ""]
+            prompt = node(self.flow, "\n".join(caption(t, "dialogue_index", i) for i,t in enumerate(parts)) or "NPC greeting", "prompt")
             branches = entity.get("studio_dialogue", {}).get("branches", [])
             for index, choice in enumerate(model.get("content_segments", [])):
-                answer = node(prompt, decode_legacy_text(choice), f"answer_{index}")
+                answer = node(prompt, caption(choice, "choice_index", index), f"answer_{index}")
                 if index < len(branches):
                     branch = branches[index]
                     node(answer, branch.get("action", "") + "  " + str(branch.get("target", "")), f"answer_{index}")
@@ -1313,7 +1327,11 @@ class StoryPage(CatalogPage):
             model = entity.get("quest_model", {})
             giver = model.get("starting_npc", {})
             owner = data.get("NPC") or (giver.get("name") if isinstance(giver, dict) else "")
-            start = node(self.flow, "Quest giver   ·   " + (decode_legacy_text(owner) or "Unspecified"), "npc")
+            owner_label = decode_legacy_text(owner)
+            owner_id = giver.get("entity_id") if isinstance(giver, dict) else None
+            if owner_id in self.catalog.get("entities", {}):
+                owner_label = catalog_entity_label(self.catalog, owner_id, self.catalog["entities"][owner_id], self.display_language)
+            start = node(self.flow, "Quest giver   ·   " + (owner_label or "Unspecified"), "npc")
             eligibility = model.get("eligibility", {})
             if isinstance(eligibility, dict) and "Race" in eligibility:
                 race = {"0": "Slayer", "1": "Vampire", "2": "Ousters"}.get(str(eligibility["Race"]), "Unknown race")
@@ -1330,42 +1348,100 @@ class StoryPage(CatalogPage):
             reward = node(start, "Reward", "reward_item")
             if "RewardClass" in data:
                 node(reward, f"Reward group   {data['RewardClass']}", "reward_item")
-        self.flow.expandAll()
-        self.action.setText("Edit selected step" if entity.get("_studio_resource") else "Copy to project and edit")
+        self.flow.draw(nodes)
+        self.action.setText("Edit properties" if entity.get("_studio_resource") else "Copy to project and edit")
 
-    def edit_step(self):
-        if self.selection:
-            item = self.flow.currentItem()
-            self.open_step.emit(self.title, *self.selection,
-                                item.data(0, Qt.ItemDataRole.UserRole) if item else "")
+    def edit_step(self, field=""):
+        field = field if isinstance(field, str) else ""
+        if self.editor:
+            self.focus_field(self.editor, field)
+        elif self.selection:
+            self.open_step.emit(self.title, *self.selection, field)
 
     def embed(self, dialog, save, field):
+        self.editor = dialog
+        self.action.setText("All properties")
+        self.action.setEnabled(True)
+        timer = QTimer(dialog)
+        timer.setSingleShot(True)
+        def redraw():
+            if self.editor is not dialog:
+                return
+            if isinstance(dialog, DynamicDialogueEditorDialog):
+                nodes = [(None, dialog.prompt.toPlainText() or "NPC greeting", "prompt")]
+                for row in range(dialog.choices.rowCount()):
+                    choice = dialog.choices.item(row, 1)
+                    action = dialog.choices.cellWidget(row, 2)
+                    target = dialog.choices.cellWidget(row, 3)
+                    if choice and action and target:
+                        field = f"answer_{row}"
+                        branch = len(nodes)
+                        nodes.append((0, choice.text() or "New response", field))
+                        nodes.append((branch, target.currentText() or action.currentText(), field))
+                nodes.append((0, "+ Add response", "add_choice"))
+            elif isinstance(dialog, MissionQuestEditorDialog):
+                nodes = [(None, dialog.title_edit.text() or "New quest", "title_edit"),
+                         (0, dialog.npc.currentText() or "Choose a quest giver", "npc"),
+                         (0, f"{dialog.race.currentText()} · Grades {dialog.min_grade.value()}–{dialog.max_grade.value()}", "race")]
+                objective = dialog.target.currentText() if dialog.target else "Mini-game"
+                nodes.append((0, objective or "Choose an objective", "target" if dialog.target else "game_type"))
+                if "Goal" in dialog.original["data"]:
+                    nodes.append((3, f"Required count · {dialog.goal.value()}", "goal"))
+                nodes.append((3, dialog.reward_item.currentText() or "Choose a reward", "reward_item"))
+            else:
+                return
+            self.flow.draw(nodes)
+            self.heading.setText(dialog.windowTitle())
+        timer.timeout.connect(redraw)
+        for cls, signal in ((QLineEdit, "textChanged"), (QComboBox, "currentTextChanged"),
+                            (QSpinBox, "valueChanged"), (QPlainTextEdit, "textChanged"),
+                            (QTableWidget, "cellChanged")):
+            for widget in dialog.findChildren(cls):
+                getattr(widget, signal).connect(lambda *_: timer.start(150))
+        if hasattr(dialog, "choices"):
+            dialog.choices.model().rowsRemoved.connect(lambda *_: timer.start(150))
+            dialog.choices.model().rowsInserted.connect(lambda *_: timer.start(150))
+        timer.start(0)
         self.shelf.setEnabled(False)
         dialog.setWindowFlags(Qt.WindowType.Widget)
-        self.stack.addWidget(dialog)
-        self.stack.setCurrentWidget(dialog)
+        self.properties.setWidget(dialog)
+        self.properties.show()
+        self.show_properties()
         buttons = dialog.findChild(QDialogButtonBox)
         buttons.accepted.disconnect()
-        buttons.rejected.disconnect()
         def finish():
-            self.stack.setCurrentWidget(self.outline)
-            self.stack.removeWidget(dialog)
+            self.editor = None
+            self.properties.takeWidget()
             dialog.deleteLater()
             self.shelf.setEnabled(True)
+            self.show_properties()
+            if self.selection:
+                self.describe(*self.selection)
+            else:
+                self._clear_flow_if_empty(None, None)
         buttons.accepted.connect(lambda: finish() if save() else None)
-        buttons.rejected.connect(finish)
+        dialog.rejected.connect(finish)
+        dialog.show()
+        self.focus_field(dialog, field)
+
+    def focus_field(self, dialog, field):
         if field.startswith("answer_") and hasattr(dialog, "choices"):
             row = int(field.split("_")[1])
             dialog.choices.setCurrentCell(row, 1)
-            dialog.choices.editItem(dialog.choices.item(row, 1))
+            if dialog.choices.item(row, 1):
+                dialog.choices.editItem(dialog.choices.item(row, 1))
         target = getattr(dialog, field, None)
-        if target is not None:
+        if isinstance(dialog, MissionQuestEditorDialog):
+            for group in dialog.findChildren(QGroupBox):
+                group.setVisible(not field or (target is not None and group.isAncestorOf(target)))
+        if isinstance(target, QWidget):
             target.setFocus()
             if field == "add_choice":
                 target.click()
             scroll = dialog.findChild(QScrollArea)
             if scroll:
                 scroll.ensureWidgetVisible(target)
+            self.properties.ensureWidgetVisible(target)
 
 
 class MapsPage(QWidget):
@@ -1745,7 +1821,9 @@ class MainWindow(QMainWindow):
         self.inspector.setMinimumWidth(300)
         self.details_panel = ResourceDetailsPanel()
         self.inspector_tabs = QTabWidget()
-        self.inspector_tabs.addTab(self.details_panel, "Properties")
+        self.property_stack = QStackedWidget()
+        self.property_stack.addWidget(self.details_panel)
+        self.inspector_tabs.addTab(self.property_stack, "Properties")
         self.inspector_tabs.addTab(self.inspector, "Advanced JSON")
         self.details_panel.set_projects(self.projects)
         self.details_panel.edit_requested.connect(self.edit_current_resource)
@@ -1757,6 +1835,10 @@ class MainWindow(QMainWindow):
             page_type = StoryPage if title in {"Quests", "Dialogue"} else CatalogPage
             page = page_type(title, self.catalog, self.project_authored_resources, defer_load=True)
             if isinstance(page, StoryPage):
+                page.properties = QScrollArea()
+                page.properties.setWidgetResizable(True)
+                self.property_stack.addWidget(page.properties)
+                page.show_properties = self._sync_story_properties
                 page.open_step.connect(self._open_story_step)
             page.resource_selected.connect(self.show_resource)
             page.create_requested.connect(self.create_resource_for_category)
@@ -1801,13 +1883,22 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.preparation_status, 1)
         self.statusBar().addPermanentWidget(self.preparation_bar)
 
+    def _sync_story_properties(self):
+        page = self.tabs.currentWidget()
+        self.property_stack.setCurrentWidget(page.properties if isinstance(page, StoryPage) and page.editor else self.details_panel)
+        self.inspector_tabs.setCurrentIndex(0)
+
     def _activate_catalog_tab(self, index: int):
         if not hasattr(self, "tabs") or index < 0:
             return
         page = self.tabs.widget(index)
+        if hasattr(self, "property_stack"):
+            self._sync_story_properties()
         if isinstance(page, CatalogPage):
             page.ensure_loaded()
-            if isinstance(page, StoryPage) and page.listing.count():
+            if isinstance(page, StoryPage) and page.editor:
+                return
+            if page.listing.count():
                 if page.listing.currentRow() < 0:
                     page.listing.setCurrentRow(0)
                 else:
@@ -2056,6 +2147,8 @@ class MainWindow(QMainWindow):
         return preferred
 
     def show_map_selection(self, data: dict[str, Any]):
+        if self.tabs.currentWidget() and self.tabs.currentWidget() is not self.maps:
+            return
         if data.get("kind") == "npc":
             npc_id = str(data.get("npc_id", ""))
             resource_id = str(data.get("resource_id", ""))
@@ -2396,7 +2489,7 @@ class MainWindow(QMainWindow):
             if entity.get("kind") == "npc" or table == "NPC":
                 name = str(data.get("Name", ""))
                 if name:
-                    npcs.setdefault(name, []).append(f"NPC {data.get('NPCID', '?')} · zone {data.get('ZoneID', '?')}{suffix}")
+                    npcs.setdefault(name, []).append(f"{catalog_entity_label(self.catalog, rid, entity, 'English')} · NPC {data.get('NPCID', '?')} · zone {data.get('ZoneID', '?')}{suffix}")
                     try:
                         npc_id = str(int(data.get("NPCID")))
                         npc_ids.setdefault(npc_id, []).append(f"{decode_legacy_text(name)} · NPC {npc_id} · zone {data.get('ZoneID', '?')}{suffix}")
@@ -2411,7 +2504,7 @@ class MainWindow(QMainWindow):
                 if data.get("IClass") is not None and data.get("IType") is not None:
                     key = f"{data['IClass']}:{data['IType']}"
                     items[key] = f"{decode_legacy_text(str(data.get('EName') or data.get('Name') or key))} · {key}{suffix}"
-        return ([(name, f"{decode_legacy_text(name)} ({'; '.join(sorted(set(ids), key=str.casefold))})")
+        return ([(name, "; ".join(sorted(set(ids), key=str.casefold)))
                  for name, ids in sorted(npcs.items(), key=lambda item: decode_legacy_text(item[0]).casefold())],
                 [(value, f"SType {value} · {', '.join(sorted(set(names), key=str.casefold))}"
                   + (" · shared target; native quest checks SType, not MType" if len(set(names)) > 1 else ""))
@@ -2434,12 +2527,14 @@ class MainWindow(QMainWindow):
                     scripts.append((str(script_id), catalog_entity_label(self.catalog, rid, entity, "English")))
         translations = []
         if source_id:
-            for edge in self.catalog.get("dependencies", []):
+            edges = (self.catalog["_outgoing"].get(source_id, []) if "_outgoing" in self.catalog
+                     else self.catalog.get("dependencies", []))
+            for edge in edges:
                 if edge.get("from") == source_id and edge.get("relation") == "has_script_translation_candidate":
                     candidate = self.catalog.get("entities", {}).get(edge.get("to"), {})
-                    english = candidate.get("data", {}).get("english")
-                    if english:
-                        translations.append(str(english))
+                    row = candidate.get("data", {})
+                    if row.get("english"):
+                        translations.append(row)
         return (npc_choices, sorted(set(quests), key=lambda item: (item[1].casefold(), item[0])),
                 sorted(set(scripts), key=lambda item: (not item[0].isdigit(),
                       int(item[0]) if item[0].isdigit() else item[0])), translations)
@@ -2583,7 +2678,7 @@ class MainWindow(QMainWindow):
             except (OSError, ValueError, KeyError) as exc:
                 QMessageBox.critical(self, "Could not save project resource", str(exc))
         if isinstance(page, StoryPage):
-            if page.stack.currentWidget() is page.outline:
+            if page.editor is None:
                 page.embed(dialog, save, field)
             return
         if dialog.exec() == QDialog.DialogCode.Accepted:
@@ -3116,7 +3211,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         for index in range(self.tabs.count()):
             page = self.tabs.widget(index)
-            if isinstance(page, StoryPage) and page.stack.currentWidget() is not page.outline:
+            if isinstance(page, StoryPage) and page.editor is not None:
                 self.tabs.setCurrentIndex(index)
                 if QMessageBox.question(self, "Open project editor",
                         "Close Studio and discard the open editor draft?") != QMessageBox.StandardButton.Yes:

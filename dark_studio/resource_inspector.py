@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                                QTableWidgetItem, QHeaderView, QTreeWidget,
                                QTreeWidgetItem)
 
+from content_tools.text_encoding import decode_legacy_text
 from content_tools.visual import rasterize_indexed_sprite
 from content_tools.dialogue_text import compile_legacy_dialogue
 from rendering import IndexedSpriteSource
@@ -1051,10 +1052,23 @@ class DynamicDialogueEditorDialog(QDialog):
         self.associated_quests.setWordWrap(True); self.associated_quests.setMaximumHeight(90)
         root.addWidget(self.associated_quests)
         self.owner.currentTextChanged.connect(self._update_associated_quests)
-        self.prompt = QPlainTextEdit(str(data.get("Subject", "")))
+        rows = [row for row in english_candidates or [] if isinstance(row, dict)]
+        def display(raw, key, index):
+            original = decode_legacy_text(raw)
+            for row in rows:
+                if (str(row.get(key)) == str(index) and row.get("english")
+                        and original.strip() == str(row.get("source", "")).strip()):
+                    return str(row["english"])
+            return original
+
+        raw_prompt = str(data.get("Subject", ""))
+        self.display_prompt = "**".join(display(part, "dialogue_index", i)
+                                         for i, part in enumerate(raw_prompt.split("**")))
+        self.prompt = QPlainTextEdit(self.display_prompt)
+        self.prompt.setToolTip("Original text: " + decode_legacy_text(raw_prompt))
         self.prompt.setPlaceholderText("NPC prompt; use normal paragraphs and line breaks")
         self.prompt.setMaximumHeight(110)
-        root.addWidget(QLabel("NPC prompt (native Script.Subject)")); root.addWidget(self.prompt)
+        root.addWidget(QLabel("NPC prompt · edits become project text")); root.addWidget(self.prompt)
         root.addWidget(QLabel("Player choices and their AnsweredBy trigger destinations (maximum 15)"))
         self.choices = QTableWidget(0, 4)
         self.choices.setHorizontalHeaderLabels(["Answer ID", "Player choice", "Native action", "Target"])
@@ -1077,10 +1091,18 @@ class DynamicDialogueEditorDialog(QDialog):
         preview_layout.addWidget(self.preview_prompt); preview_layout.addWidget(self.preview_choices)
         preview_layout.addWidget(self.preview_format); root.addWidget(preview_box)
         self.translation = QLabel()
-        candidates = english_candidates or []
-        self.translation.setText("English translation candidates (unverified mapping):\n" +
-            ("\n".join(str(value) for value in candidates) if candidates else "No English candidate linked; original source text remains editable."))
-        self.translation.setWordWrap(True); root.addWidget(self.translation)
+        lines = []
+        for value in english_candidates or []:
+            if isinstance(value, dict):
+                key = "choice_index" if "choice_index" in value else "dialogue_index"
+                role = "Reply" if key == "choice_index" else "Prompt"
+                lines.append(f"{role} {int(value.get(key, 0)) + 1} · {value['english']}")
+            else:
+                lines.append(str(value))
+        self.translation.setText("English references for this script\n" + "\n".join(lines))
+        self.translation.setVisible(bool(lines))
+        self.translation.setWordWrap(True)
+        root.insertWidget(root.indexOf(self.prompt), self.translation)
         self.add_choice.clicked.connect(lambda: self._add_row())
         self.remove_choice.clicked.connect(self._remove_row)
         self.choices.itemChanged.connect(self._update_preview)
@@ -1094,7 +1116,11 @@ class DynamicDialogueEditorDialog(QDialog):
             branch = branches[index] if index < len(branches) else {}
             action = str(branch.get("action", "No follow-up"))
             if action == "EndConversation": action = "No follow-up"
-            self._add_row(str(choice), action, str(branch.get("target", "")))
+            shown = display(str(choice), "choice_index", index)
+            self._add_row(shown, action, str(branch.get("target", "")))
+            cell = self.choices.item(index, 1)
+            cell.setData(Qt.ItemDataRole.UserRole, (shown, str(choice)))
+            cell.setToolTip("Original text: " + decode_legacy_text(choice))
         self._update_associated_quests()
         self._update_preview()
         footer = QLabel("Native mechanics: Script.Subject is the prompt; Script.Content is up to 15 `**`-separated choices. Trigger rows use AnsweredBy + ScriptID + AnswerID. SelectQuest opens eligible quests configured for this NPC; QuestReward uses this NPC's completed reward manager; neither accepts a quest ID. Only AskDynamic takes a ScriptID. The client-generated quest introduction has no per-script text field.")
@@ -1207,7 +1233,8 @@ class DynamicDialogueEditorDialog(QDialog):
             text_item = self.choices.item(row, 1)
             text = text_item.text().strip() if text_item else ""
             if not text: continue
-            choices.append(text)
+            baseline = text_item.data(Qt.ItemDataRole.UserRole)
+            choices.append(baseline[1] if baseline and text == baseline[0].strip() else text)
             target_box = self.choices.cellWidget(row, 3)
             target = target_box.currentData() if target_box.currentData() is not None else target_box.currentText().strip()
             answer_id = len(choices)
@@ -1228,8 +1255,11 @@ class DynamicDialogueEditorDialog(QDialog):
                 branch["native_action"] = None
             branches.append(branch)
         if len(choices) > 15: raise ValueError("The native client/server Script limit is 15 response choices")
-        data["Subject"] = self.prompt.toPlainText()
-        data["Content"] = "**".join(choices)
+        if self.prompt.toPlainText() != self.display_prompt or "Subject" not in data:
+            data["Subject"] = self.prompt.toPlainText()
+        original_choices = [part.strip() for part in str(data.get("Content", "")).split("**") if part.strip()]
+        if choices != original_choices or "Content" not in data:
+            data["Content"] = "**".join(choices)
         result["presentation"] = {**result.get("presentation", {}), "title": self.title_edit.text().strip()}
         result["studio_dialogue"] = {"branches": branches,
              "mechanics": "project trigger authoring metadata; compile to Trigger.ConditionType=AnsweredBy and Actions"}
