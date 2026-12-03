@@ -1514,6 +1514,7 @@ class MainWindow(QMainWindow):
         self.details_panel.edit_requested.connect(self.edit_current_resource)
         self.details_panel.duplicate_requested.connect(self.duplicate_current_resource)
         self.details_panel.create_requested.connect(self.create_current_resource)
+        self.details_panel.inline_save_requested.connect(self.save_inline_resource)
         for title in ("NPCs", "Monsters", "Items", "Quests", "Dialogue", "Assets"):
             page = CatalogPage(title, self.catalog, self.project_authored_resources)
             page.resource_selected.connect(self.show_resource)
@@ -1817,6 +1818,8 @@ class MainWindow(QMainWindow):
                 resource_id = f"map-npc:{data.get('resource_id') or npc_id}:{data.get('name', '')}"
             self.show_resource(resource_id, entity, context=data)
             return
+        if not self._confirm_inline_changes():
+            return
         self.current_resource_id = None
         self.current_resource_entity = None
         self.current_resource_context = None
@@ -2081,7 +2084,7 @@ class MainWindow(QMainWindow):
 
     def _npc_appearance_choices(self) -> list[tuple[int, str]]:
         candidates = []
-        for rid, entity in list(self.catalog.get("entities", {}).items()) + self.project_authored_resources:
+        for rid, entity in list(self.catalog.get("entities", {}).items()) + getattr(self, "project_authored_resources", []):
             if entity.get("kind") != "npc" and entity.get("table") != "NPC":
                 continue
             data = entity.get("data", {})
@@ -2200,6 +2203,10 @@ class MainWindow(QMainWindow):
         self.maps._populate_asset_list()
 
     def show_resource(self, rid: str, entity: dict[str, Any], context: dict[str, Any] | None = None):
+        if not getattr(self, "_saving_inline_selection", False) and not self._confirm_inline_changes():
+            return
+        if str(rid) in getattr(self, "authored_resource_by_id", {}):
+            entity = self.authored_resource_by_id[str(rid)]
         self.current_resource_id = rid
         self.inspector.setPlainText(json.dumps({"resource_id": rid, **entity}, ensure_ascii=False, indent=2))
         data = entity.get("data", {}) if isinstance(entity.get("data"), dict) else {}
@@ -2310,6 +2317,9 @@ class MainWindow(QMainWindow):
                                f"direction {position.get('direction', '?')}"))
             fields.append(("Selected from", "Map scene"))
         self.details_panel.set_content(title, summary, fields, direction_model, colors)
+        inline_placement = (context or {}).get("position") or meta.get("placement")
+        self.details_panel.set_inline_resource(entity,
+            appearance_choices=self._npc_appearance_choices(), placement=inline_placement)
         self.inspector_tabs.setCurrentIndex(0)
         self.dependencies.clear()
         neighbors = resource_neighbors(self.catalog, rid)
@@ -2327,6 +2337,84 @@ class MainWindow(QMainWindow):
                                      f"{len(neighbors['dependencies'])} catalog dependencies · "
                                      f"{len(neighbors['dependents'])} dependent resources.\n"
                                      "Double-click a relationship to navigate to its resource.")
+
+    def _confirm_inline_changes(self) -> bool:
+        panel = getattr(self, "details_panel", None)
+        if panel is None or not panel.has_inline_changes():
+            return True
+        answer = QMessageBox.question(self, "Unsaved project edits",
+            "Save the current project resource before changing selection?",
+            QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard |
+            QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save)
+        if answer == QMessageBox.StandardButton.Cancel:
+            return False
+        if answer == QMessageBox.StandardButton.Discard:
+            panel.discard_inline_edits()
+            return True
+        return self.save_inline_resource(panel.inline_resource())
+
+    def save_inline_resource(self, edited: dict[str, Any]) -> bool:
+        if not self._persist_inline_resource(edited):
+            return False
+        resource_id = self.current_resource_id
+        entity = self.authored_resource_by_id.get(str(resource_id))
+        if not entity:
+            return False
+        context = self.current_resource_context
+        if context and context.get("kind") == "npc":
+            updated_context = next((npc for npc in self.maps.canvas.server_overlay.get("npcs", [])
+                                    if str(npc.get("resource_id")) == str(resource_id)), None)
+            if updated_context:
+                context = {**updated_context, "kind": "npc"}
+        self._saving_inline_selection = True
+        try:
+            self.show_resource(str(resource_id), entity, context=context)
+        finally:
+            self._saving_inline_selection = False
+        return True
+
+    def _persist_inline_resource(self, edited: dict[str, Any]) -> bool:
+        import copy
+        meta = edited.get("_studio_resource", {})
+        project = next((item for item in self.projects if item["project_id"] == meta.get("project_id")), None)
+        resource_id = str(meta.get("resource_id", self.current_resource_id or ""))
+        if not project or not resource_id.startswith(f"project-resource:{meta.get('project_id')}:"):
+            QMessageBox.warning(self, "Project resource unavailable", "The owning project could not be resolved.")
+            return False
+        table = str(edited.get("table", ""))
+        identity_field = self._identity_field(edited, str(edited.get("kind", "resource")))
+        if identity_field:
+            identity_value = str(edited.get("data", {}).get(identity_field, ""))
+            for other_id, other in list(self.catalog.get("entities", {}).items()) + self.project_authored_resources:
+                if str(other_id) == resource_id or str(other.get("table", "")) != table:
+                    continue
+                if str(other.get("data", {}).get(identity_field, "")) == identity_value:
+                    QMessageBox.warning(self, "Identity already in use",
+                        f"{identity_field} {identity_value} already exists in {table}. Choose an unused value before saving.")
+                    return False
+        record = copy.deepcopy(edited)
+        record.pop("_studio_resource", None)
+        source_resource_id = meta.get("source_resource_id")
+        appearance_source_id = record.pop("appearance_source_id", meta.get("appearance_source_id"))
+        placement = record.pop("placement", meta.get("placement"))
+        provenance = dict(meta.get("provenance", {}))
+        provenance.update({"project_id": project["project_id"], "operation": "edit",
+                           "source_resource_id": source_resource_id})
+        record.update({"resource_id": resource_id, "source_resource_id": source_resource_id,
+                       "appearance_source_id": appearance_source_id, "placement": placement,
+                       "provenance": provenance})
+        try:
+            path = save_project_authored_resource(project, record)
+            self._reload_project_authored_resources()
+            self._refresh_current_map_overlay()
+            self.validation.setPlainText(f"Saved project resource · {project['name']}\n"
+                f"Source: {path.relative_to(project['project_root']).as_posix()}\n"
+                "The project source was updated; stock resources and the generated catalog were left untouched.")
+            self.build_output.setPlainText(f"Saved project-owned source: {path}\nNo game installation was modified.")
+            return True
+        except (OSError, ValueError, KeyError) as exc:
+            QMessageBox.critical(self, "Could not save project resource", str(exc))
+            return False
 
     def _navigate_dependency(self, item: QTreeWidgetItem, _column: int = 0):
         resource_id = item.data(1, Qt.ItemDataRole.UserRole)

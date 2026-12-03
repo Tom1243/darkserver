@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import os
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -124,6 +126,86 @@ class ResourceInspectorTests(unittest.TestCase):
         self.assertEqual(108, result["appearance_source_id"])
         self.assertEqual(2, result["placement"]["direction"])
         self.assertEqual("New NPC", original["data"]["Name"])
+
+    def test_inline_project_npc_controls_edit_and_save_race_and_facing(self):
+        directions = []
+        for direction in range(8):
+            available = direction in (1, 4)
+            directions.append({"direction": direction,
+                "availability": "available" if available else "missing",
+                "available_components": 1 if available else 0, "component_count": 1,
+                "components": ([{"sprite_type": 40, "frames": []}] if available else []),
+                "issues": [] if available else ["no native frame"]})
+        panel = ResourceDetailsPanel()
+        panel.set_content("MangKeeper", "NPC", [],
+            {"actions": [{"action": 0, "directions": directions}],
+             "sprite_pack": "/unused", "index": "/unused"})
+        entity = {"kind": "npc", "table": "NPC", "data": {
+                "NPCID": 8002, "Name": "MangKeeper", "SpriteType": 44,
+                "Race": 4, "MainColor": 1, "SubColor": 1, "ClanType": 0,
+                "ZoneID": 8002, "ShowInMinimap": 1, "Description": "Keeper"},
+            "_studio_resource": {"project_id": "project-mang", "resource_id": "project-resource:project-mang:npc:mangkeeper",
+                "appearance_source_id": 8002, "placement": {"zone_id": 8002, "x": 34, "y": 30, "direction": 1}}}
+        panel.set_inline_resource(entity, placement=entity["_studio_resource"]["placement"])
+        self.assertFalse(panel.inline_group.isHidden())
+        self.assertIsNotNone(panel._inline_widgets["Name"])
+        panel._inline_widgets["Name"].setText("Keeper Edited")
+        panel._inline_widgets["Race"].setCurrentIndex(1)
+        panel._inline_widgets["ClanType"].setValue(12)
+        panel._placement_widgets["direction"].setCurrentIndex(
+            panel._placement_widgets["direction"].findData(2))
+        self.assertEqual(2, panel.direction_select.currentData(),
+                         "saved facing should drive the animation preview direction")
+        edited = panel.inline_resource()
+        self.assertEqual("Keeper Edited", edited["data"]["Name"])
+        self.assertEqual(1, edited["data"]["Race"])
+        self.assertEqual(12, edited["data"]["ClanType"])
+        self.assertEqual(2, edited["placement"]["direction"])
+        self.assertTrue(panel.has_inline_changes())
+        saved = []
+        panel.inline_save_requested.connect(saved.append)
+        panel.inline_save_button.click()
+        self.assertEqual(edited["placement"]["direction"], saved[0]["placement"]["direction"])
+        panel.discard_inline_edits()
+        self.assertFalse(panel.has_inline_changes())
+        self.assertEqual("MangKeeper", panel.inline_resource()["data"]["Name"])
+
+    def test_inline_save_persists_only_to_project_authored_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "project"
+            root.mkdir()
+            source = root / "studio/source/resources.json"
+            source.parent.mkdir(parents=True)
+            resource_id = "project-resource:fixture:npc:one"
+            source.write_text(json.dumps({"format": "darkeden-studio-project-resources", "version": 1,
+                "resources": [{"resource_id": resource_id, "kind": "npc", "table": "NPC",
+                    "data": {"NPCID": 10, "Name": "Before", "Race": 4},
+                    "placement": {"zone_id": 8, "x": 2, "y": 3, "direction": 1}}]}), encoding="utf-8")
+            project = {"project_id": "fixture", "name": "Fixture", "project_root": root,
+                       "resolved_resources": {"studio_resources": source}}
+            entity = {"resource_id": resource_id, "kind": "npc", "table": "NPC",
+                "data": {"NPCID": 10, "Name": "Before", "Race": 4},
+                "_studio_resource": {"project_id": "fixture", "resource_id": resource_id,
+                    "source_path": "studio/source/resources.json", "placement": {"zone_id": 8, "x": 2, "y": 3, "direction": 1}}}
+            edited = {**entity, "data": {"NPCID": 10, "Name": "After", "Race": 1},
+                      "placement": {"zone_id": 8, "x": 2, "y": 3, "direction": 6}}
+            window = MainWindow.__new__(MainWindow)
+            QMainWindow.__init__(window)
+            window.catalog = {"entities": {}, "dependencies": []}
+            window.projects = [project]
+            window.project_authored_resources = [(resource_id, entity)]
+            window.tabs = QTabWidget()
+            window.maps = SimpleNamespace(canvas=SimpleNamespace(map_doc=None))
+            window.validation = QTextEdit()
+            window.build_output = QTextEdit()
+            window.current_resource_id = resource_id
+
+            self.assertTrue(window._persist_inline_resource(edited))
+            persisted = json.loads(source.read_text(encoding="utf-8"))["resources"][0]
+            self.assertEqual("After", persisted["data"]["Name"])
+            self.assertEqual(1, persisted["data"]["Race"])
+            self.assertEqual(6, persisted["placement"]["direction"])
+            self.assertIn("stock resources", window.validation.toPlainText())
 
     def test_quest_and_dialogue_models_use_labeled_fields_and_segment_lines(self):
         entity = {"kind": "dialogue", "table": "Script", "data": {"ScriptID": "16001"},

@@ -20,6 +20,20 @@ class ResourceDetailsPanel(QWidget):
     edit_requested = Signal()
     duplicate_requested = Signal()
     create_requested = Signal()
+    inline_save_requested = Signal(dict)
+
+    RACE_OPTIONS = ((0, "Slayer-only (0)"), (1, "Vampire-only (1)"),
+                    (2, "Ousters-only (2)"), (3, "Monster (3)"),
+                    (4, "All player races (4 · UNKNOWN)"))
+    FIELD_LABELS = {"NPCID": "NPC identity", "Name": "Name", "SpriteType": "Appearance type",
+                    "Race": "Race restriction", "MainColor": "Main color set",
+                    "SubColor": "Secondary color set", "ClanType": "Affiliation code",
+                    "ZoneID": "Zone", "ShowInMinimap": "Show on minimap",
+                    "TaxingCastleZoneID": "Taxing castle zone", "Description": "Description",
+                    "MType": "Monster identity", "SType": "Appearance sprite type",
+                    "EName": "English name", "HName": "Source name", "IClass": "Item class",
+                    "IType": "Item type", "Price": "Price", "Level": "Level",
+                    "QuestID": "Quest identity", "ScriptID": "Script identity"}
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -54,6 +68,27 @@ class ResourceDetailsPanel(QWidget):
         self.scroll.setWidgetResizable(True)
         self.body = QWidget()
         self.body_layout = QVBoxLayout(self.body)
+        self.inline_group = QGroupBox("Edit project resource")
+        inline_layout = QVBoxLayout(self.inline_group)
+        self.inline_form = QFormLayout()
+        inline_layout.addLayout(self.inline_form)
+        self.placement_group = QGroupBox("Map placement")
+        self.placement_form = QFormLayout(self.placement_group)
+        self.placement_group.setToolTip("These values are saved to the project and update the map overlay. "
+                                        "Animation preview controls below do not change saved placement.")
+        inline_layout.addWidget(self.placement_group)
+        self.facing_note = QLabel("")
+        self.facing_note.setWordWrap(True)
+        inline_layout.addWidget(self.facing_note)
+        inline_actions = QHBoxLayout()
+        self.inline_status = QLabel("Changes are saved to this project's source.")
+        self.inline_status.setWordWrap(True)
+        self.inline_save_button = QPushButton("Save project changes")
+        self.inline_discard_button = QPushButton("Discard edits")
+        inline_actions.addWidget(self.inline_save_button)
+        inline_actions.addWidget(self.inline_discard_button)
+        inline_layout.addLayout(inline_actions)
+        self.body_layout.addWidget(self.inline_group)
         self.form = QFormLayout()
         self.body_layout.addLayout(self.form)
         self.direction_group = QGroupBox("Creature appearance and animation")
@@ -65,11 +100,11 @@ class ResourceDetailsPanel(QWidget):
         self.frame_select.setRange(0, 0)
         self.mirror_source = QComboBox()
         controls.addRow("Action", self.action_select)
-        controls.addRow("Facing direction", self.direction_select)
+        controls.addRow("Animation preview direction · not saved", self.direction_select)
         controls.addRow("Frame", self.frame_select)
         controls.addRow("Preview source direction", self.mirror_source)
         direction_layout.addLayout(controls)
-        self.mirror_button = QPushButton("Preview mirrored draft for this direction")
+        self.mirror_button = QPushButton("Preview mirrored animation (not saved)")
         direction_layout.addWidget(self.mirror_button)
         self.preview = QLabel("No animation preview loaded")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -87,12 +122,21 @@ class ResourceDetailsPanel(QWidget):
         self.color_set_ids = (0, 0)
         self._mirror_preview = False
         self._mirrored_draft: dict[str, Any] | None = None
+        self._inline_widgets: dict[str, QWidget] = {}
+        self._placement_widgets: dict[str, QWidget] = {}
+        self._appearance_source_widget: QComboBox | None = None
+        self._inline_entity: dict[str, Any] | None = None
+        self._inline_original: dict[str, Any] | None = None
+        self._inline_original_placement: dict[str, Any] | None = None
         self.direction_group.hide()
+        self.inline_group.hide()
         self.action_select.currentIndexChanged.connect(self._action_changed)
         self.direction_select.currentIndexChanged.connect(self._selection_changed)
         self.frame_select.valueChanged.connect(self._render_direction)
         self.mirror_source.currentIndexChanged.connect(self._mirror_source_changed)
         self.mirror_button.clicked.connect(self._create_mirror_draft)
+        self.inline_save_button.clicked.connect(self._save_inline)
+        self.inline_discard_button.clicked.connect(self.discard_inline_edits)
 
     def set_projects(self, projects: list[dict[str, Any]]):
         self.project_select.clear()
@@ -105,7 +149,247 @@ class ResourceDetailsPanel(QWidget):
 
     def set_edit_target(self, *, project_owned: bool, duplicable: bool = True):
         self.edit_button.setEnabled(project_owned and self.project_select.count() > 0)
+        self.edit_button.setText("Full editor…" if project_owned else "Edit project resource")
         self.duplicate_button.setEnabled(duplicable and self.project_select.count() > 0)
+
+    def set_inline_resource(self, entity: dict[str, Any] | None, *,
+                            appearance_choices: list[tuple[int, str]] | None = None,
+                            placement: dict[str, Any] | None = None):
+        """Show direct, typed controls for a saved project resource."""
+        self._clear_form(self.inline_form)
+        self._clear_form(self.placement_form)
+        self._inline_widgets.clear()
+        self._placement_widgets.clear()
+        self._appearance_source_widget = None
+        self._inline_entity = None
+        self._inline_original = None
+        self._inline_original_placement = None
+        meta = (entity or {}).get("_studio_resource", {})
+        data = (entity or {}).get("data", {})
+        if not meta or not isinstance(data, dict):
+            self.inline_group.hide()
+            return
+        import copy
+        self._inline_entity = copy.deepcopy(entity)
+        self._inline_original = copy.deepcopy(entity)
+        self._inline_original_placement = copy.deepcopy(placement or meta.get("placement"))
+        kind = str(entity.get("kind", "resource"))
+        self.inline_group.setTitle(f"Edit {kind.replace('_', ' ').title()} directly")
+        preferred = [key for key in ("Name", "NPCID", "SpriteType", "Race", "MainColor", "SubColor",
+                                      "ClanType", "ZoneID", "ShowInMinimap", "Description") if key in data]
+        keys = preferred + [key for key in data if key not in preferred]
+        for key in keys:
+            value = data[key]
+            widget = self._make_inline_field(key, value, kind)
+            self._inline_widgets[key] = widget
+            self.inline_form.addRow(self.FIELD_LABELS.get(key, key.replace("_", " ").title()) + ":", widget)
+
+        if kind == "npc":
+            choices = list(appearance_choices or [])
+            current_appearance = meta.get("appearance_source_id", entity.get("appearance_source_id"))
+            self._appearance_source_widget = QComboBox()
+            for npc_id, label in choices:
+                self._appearance_source_widget.addItem(label, int(npc_id))
+            try:
+                appearance_id = int(current_appearance) if current_appearance is not None else None
+            except (TypeError, ValueError):
+                appearance_id = None
+            if current_appearance is not None:
+                appearance_index = (self._appearance_source_widget.findData(appearance_id)
+                                    if appearance_id is not None else -1)
+                if appearance_index < 0:
+                    self._appearance_source_widget.addItem(f"NPC {current_appearance} · unresolved", current_appearance)
+                    appearance_index = self._appearance_source_widget.count() - 1
+                self._appearance_source_widget.setCurrentIndex(appearance_index)
+            self.inline_form.addRow("Reuse appearance from:", self._appearance_source_widget)
+
+            position = dict(placement or meta.get("placement") or {})
+            def number(value, fallback):
+                try:
+                    return int(value)
+                except (TypeError, ValueError):
+                    return fallback
+            for key, title, default, maximum in (
+                    ("zone_id", "Placement zone", number(data.get("ZoneID", 0), 0), 65535),
+                    ("x", "Tile X", 0, 65535), ("y", "Tile Y", 0, 65535)):
+                spin = QSpinBox(); spin.setRange(0, maximum); spin.setValue(number(position.get(key, default), default))
+                self.placement_form.addRow(title + ":", spin); self._placement_widgets[key] = spin
+            facing = QComboBox()
+            stand = next((action for action in (self.direction_model or {}).get("actions", [])
+                          if int(action.get("action", -1)) == 0), None)
+            availability = {int(row["direction"]): row for row in (stand or {}).get("directions", [])}
+            for direction in range(8):
+                row = availability.get(direction)
+                state = (str(row.get("availability", "unknown")).title() if row else "Unknown")
+                available, total = ((int(row.get("available_components", 0)), int(row.get("component_count", 0)))
+                                    if row else (0, 0))
+                facing.addItem(f"Direction {direction} · {state} · {available}/{total} parts", direction)
+            saved_direction = number(position.get("direction", 0), 0)
+            saved_index = facing.findData(saved_direction)
+            if saved_index < 0:
+                facing.addItem(f"Direction {saved_direction} · Unmapped", saved_direction)
+                saved_index = facing.count() - 1
+            facing.setCurrentIndex(saved_index)
+            facing.currentIndexChanged.connect(self._saved_facing_changed)
+            self.placement_form.addRow("Saved facing direction:", facing)
+            facing.setToolTip("Changes the NPC's saved map facing when you click Save project changes.")
+            self._placement_widgets["direction"] = facing
+            self._saved_facing_changed()
+            self.placement_group.show()
+            self._update_facing_note()
+        else:
+            self.placement_group.hide()
+            self.facing_note.setText("")
+        self.inline_group.show()
+        self._refresh_inline_dirty()
+
+    @staticmethod
+    def _clear_form(form: QFormLayout):
+        while form.rowCount():
+            form.removeRow(0)
+
+    def _make_inline_field(self, key: str, value: Any, kind: str) -> QWidget:
+        if key == "Race" and kind == "npc":
+            widget = QComboBox()
+            for race_id, label in self.RACE_OPTIONS:
+                widget.addItem(label, race_id)
+            try:
+                current = widget.findData(int(value))
+            except (TypeError, ValueError):
+                current = -1
+            if current < 0:
+                widget.addItem(f"Unmapped value ({value})", value); current = widget.count() - 1
+            widget.setCurrentIndex(current)
+        elif key == "ShowInMinimap" or isinstance(value, bool):
+            widget = QCheckBox("Enabled")
+            widget.setChecked(str(value).casefold() not in {"0", "false", "no", ""})
+        elif key == "ClanType":
+            try:
+                numeric_value = int(value or 0)
+            except (TypeError, ValueError):
+                widget = QLineEdit(str(value))
+                widget.setToolTip("Expected a 16-bit numeric affiliation code; the source value is currently invalid.")
+            else:
+                widget = QSpinBox(); widget.setRange(0, 65535); widget.setValue(numeric_value)
+                widget.setToolTip("Stored as a 16-bit NPC field. This source does not define a reliable NPC-specific label set.")
+        elif isinstance(value, int) or (isinstance(value, str) and value.lstrip("+-").isdigit()):
+            widget = QSpinBox(); widget.setRange(-2_147_483_648, 2_147_483_647); widget.setValue(int(value))
+        elif isinstance(value, (list, dict)):
+            widget = QPlainTextEdit(json.dumps(value, ensure_ascii=False, indent=2)); widget.setMinimumHeight(70)
+        elif key in {"Description", "Actions", "Conditions"}:
+            widget = QPlainTextEdit("" if value is None else str(value)); widget.setMinimumHeight(74)
+        else:
+            widget = QLineEdit("" if value is None else str(value))
+        for signal_name in ("textChanged", "valueChanged", "currentIndexChanged", "toggled"):
+            signal = getattr(widget, signal_name, None)
+            if signal is not None:
+                signal.connect(self._refresh_inline_dirty)
+        if key in {"MainColor", "SubColor"} and isinstance(widget, QSpinBox):
+            widget.valueChanged.connect(self._preview_colors_changed)
+        return widget
+
+    def _read_inline_widget(self, key: str, widget: QWidget, old: Any) -> Any:
+        if isinstance(widget, QComboBox):
+            value = widget.currentData()
+            if isinstance(old, str) and value is not None:
+                value = str(value)
+        elif isinstance(widget, QCheckBox):
+            value = int(widget.isChecked()) if isinstance(old, (int, str)) else widget.isChecked()
+            if isinstance(old, str): value = str(value)
+        elif isinstance(widget, QSpinBox):
+            value = widget.value() if isinstance(old, int) else str(widget.value())
+        elif isinstance(widget, QPlainTextEdit):
+            value = widget.toPlainText()
+            if isinstance(old, (dict, list)):
+                try: value = json.loads(value)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"{key} must remain valid JSON: {exc}") from exc
+        elif isinstance(widget, QLineEdit):
+            value = widget.text()
+        else:
+            value = old
+        return value
+
+    def inline_resource(self) -> dict[str, Any]:
+        if self._inline_entity is None:
+            raise ValueError("The selected resource is not project-owned and editable.")
+        import copy
+        result = copy.deepcopy(self._inline_entity)
+        for key, widget in self._inline_widgets.items():
+            result["data"][key] = self._read_inline_widget(key, widget, result["data"].get(key))
+        if self._appearance_source_widget is not None:
+            result["appearance_source_id"] = self._appearance_source_widget.currentData()
+        if self._placement_widgets:
+            placement = {key: widget.value() if isinstance(widget, QSpinBox) else widget.currentData()
+                         for key, widget in self._placement_widgets.items()}
+            result["placement"] = placement
+            if "ZoneID" in result["data"]:
+                old_zone = result["data"]["ZoneID"]
+                result["data"]["ZoneID"] = placement["zone_id"] if isinstance(old_zone, int) else str(placement["zone_id"])
+        return result
+
+    def has_inline_changes(self) -> bool:
+        if self._inline_original is None:
+            return False
+        try:
+            current = self.inline_resource()
+        except ValueError:
+            return False
+        original_meta = self._inline_original.get("_studio_resource", {})
+        return (current.get("data") != self._inline_original.get("data") or
+                current.get("appearance_source_id") != original_meta.get("appearance_source_id") or
+                current.get("placement") != self._inline_original_placement)
+
+    def _refresh_inline_dirty(self, *_args):
+        if not hasattr(self, "inline_save_button"):
+            return
+        dirty = self.has_inline_changes()
+        self.inline_save_button.setEnabled(dirty)
+        self.inline_discard_button.setEnabled(dirty)
+        self.inline_status.setText("Unsaved project changes" if dirty else "Changes are saved to this project's source.")
+
+    def _preview_colors_changed(self, *_args):
+        main = self._inline_widgets.get("MainColor")
+        sub = self._inline_widgets.get("SubColor")
+        if isinstance(main, QSpinBox) and isinstance(sub, QSpinBox):
+            self.color_set_ids = (main.value(), sub.value())
+            self._render_direction()
+
+    def _saved_facing_changed(self, *_args):
+        direction = self._placement_widgets.get("direction")
+        if isinstance(direction, QComboBox) and direction.currentData() is not None:
+            index = self.direction_select.findData(int(direction.currentData()))
+            if index >= 0:
+                self.direction_select.setCurrentIndex(index)
+        self._update_facing_note()
+        self._refresh_inline_dirty()
+
+    def _update_facing_note(self):
+        direction = self._placement_widgets.get("direction")
+        if not isinstance(direction, QComboBox) or direction.currentData() is None:
+            self.facing_note.setText(""); return
+        text = direction.currentText()
+        if "Missing" in text or "Partial" in text:
+            self.facing_note.setText("This facing can be saved, but its stand animation is missing or incomplete. "
+                                     "The mirrored control below is preview-only and does not create game animation data.")
+        elif "Unknown" in text:
+            self.facing_note.setText("Save applies this facing to the map. Animation availability is unknown because "
+                                     "the matching installed resources are not configured.")
+        else:
+            self.facing_note.setText("This saved facing has a native stand animation. Save project changes to apply it on the map.")
+
+    def _save_inline(self):
+        try:
+            self.inline_save_requested.emit(self.inline_resource())
+        except ValueError as exc:
+            self.inline_status.setText(str(exc))
+
+    def discard_inline_edits(self):
+        if self._inline_original is None:
+            return
+        import copy
+        self.set_inline_resource(copy.deepcopy(self._inline_original),
+                                 placement=self._inline_original_placement)
 
     def set_content(self, title: str, summary: str, fields: list[tuple[str, Any]],
                     direction_model: dict[str, Any] | None = None,
@@ -295,7 +579,9 @@ class ProjectResourceDialog(QDialog):
         "IType": "Item type", "QuestID": "Quest identity", "ScriptID": "Dialogue script identity",
         "Description": "Description", "Actions": "Actions", "Conditions": "Conditions",
     }
-    RACES = ((0, "Slayer"), (1, "Vampire"), (2, "Ousters"), (4, "Neutral / all races"))
+    RACES = ((0, "Slayer-only (0)"), (1, "Vampire-only (1)"),
+             (2, "Ousters-only (2)"), (3, "Monster (3)"),
+             (4, "All player races (4 · UNKNOWN)"))
     LONG_TEXT = {"Description", "Actions", "Conditions", "Dialogue", "Subject"}
     MODEL_LABELS = {"name": "Quest name", "description": "Quest description",
                     "starting_npc": "Starting NPC", "eligibility": "Race / grade eligibility",
