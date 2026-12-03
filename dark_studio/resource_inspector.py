@@ -21,6 +21,7 @@ class ResourceDetailsPanel(QWidget):
     duplicate_requested = Signal()
     create_requested = Signal()
     inline_save_requested = Signal(dict)
+    inline_discarded = Signal(str)
 
     RACE_OPTIONS = ((0, "Slayer-only (0)"), (1, "Vampire-only (1)"),
                     (2, "Ousters-only (2)"), (3, "Monster (3)"),
@@ -154,7 +155,8 @@ class ResourceDetailsPanel(QWidget):
 
     def set_inline_resource(self, entity: dict[str, Any] | None, *,
                             appearance_choices: list[tuple[int, str]] | None = None,
-                            placement: dict[str, Any] | None = None):
+                            placement: dict[str, Any] | None = None,
+                            draft: dict[str, Any] | None = None):
         """Show direct, typed controls for a saved project resource."""
         self._clear_form(self.inline_form)
         self._clear_form(self.placement_form)
@@ -180,15 +182,18 @@ class ResourceDetailsPanel(QWidget):
         preferred = [key for key in ("Name", "NPCID", "SpriteType", "Race", "MainColor", "SubColor",
                                       "ClanType", "ZoneID", "ShowInMinimap", "Description") if key in data]
         keys = preferred + [key for key in data if key not in preferred]
+        draft_data = draft.get("data", {}) if isinstance(draft, dict) else {}
         for key in keys:
-            value = data[key]
+            value = draft_data.get(key, data[key])
             widget = self._make_inline_field(key, value, kind)
             self._inline_widgets[key] = widget
             self.inline_form.addRow(self.FIELD_LABELS.get(key, key.replace("_", " ").title()) + ":", widget)
 
         if kind == "npc":
             choices = list(appearance_choices or [])
-            current_appearance = meta.get("appearance_source_id", entity.get("appearance_source_id"))
+            current_appearance = draft.get("appearance_source_id") if isinstance(draft, dict) else None
+            if current_appearance is None:
+                current_appearance = meta.get("appearance_source_id", entity.get("appearance_source_id"))
             self._appearance_source_widget = QComboBox()
             for npc_id, label in choices:
                 self._appearance_source_widget.addItem(label, int(npc_id))
@@ -205,7 +210,8 @@ class ResourceDetailsPanel(QWidget):
                 self._appearance_source_widget.setCurrentIndex(appearance_index)
             self.inline_form.addRow("Reuse appearance from:", self._appearance_source_widget)
 
-            position = dict(placement or meta.get("placement") or {})
+            draft_placement = draft.get("placement") if isinstance(draft, dict) else None
+            position = dict(draft_placement or placement or meta.get("placement") or {})
             def number(value, fallback):
                 try:
                     return int(value)
@@ -402,6 +408,8 @@ class ResourceDetailsPanel(QWidget):
         if self._inline_original is None:
             return
         import copy
+        resource_id = str(self._inline_original.get("_studio_resource", {}).get("resource_id", ""))
+        self.inline_discarded.emit(resource_id)
         self.set_inline_resource(copy.deepcopy(self._inline_original),
                                  placement=self._inline_original_placement)
 

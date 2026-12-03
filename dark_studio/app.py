@@ -1247,6 +1247,7 @@ class MapsPage(QWidget):
         self.source_labels: list[str] = []
         self.current_path: Path | None = None
         self.current_paired_path: Path | None = None
+        self.before_map_change = None
         self.display_language = "English"
         self.current_source_root: Path | None = None
         self.browser = QListWidget()
@@ -1378,6 +1379,9 @@ class MapsPage(QWidget):
         if not 0 <= row < len(self.sources):
             return
         path = self.sources[row]
+        if (self.current_path is not None and path.resolve() != self.current_path.resolve() and
+                self.before_map_change is not None and not self.before_map_change()):
+            return
         try:
             prepared = self.prepared_for_path.get(path.resolve())
             doc = load_map(prepared if prepared and prepared.is_file() else path)
@@ -1545,6 +1549,7 @@ class MainWindow(QMainWindow):
         self.client_root = self.resource_roots.get("client-install")
         self.projects_root = Path(options.projects_root or self.settings.get("projects_root", PROJECT_ROOT)).expanduser()
         self.prepared_maps_enabled = bool(self.settings.get("prepared_maps", True))
+        self.pending_project_edits: dict[str, dict[str, Any]] = {}
         try:
             self.catalog = load_catalog(self.catalog_path)
         except Exception as exc:
@@ -1608,6 +1613,7 @@ class MainWindow(QMainWindow):
         self.details_panel.duplicate_requested.connect(self.duplicate_current_resource)
         self.details_panel.create_requested.connect(self.create_current_resource)
         self.details_panel.inline_save_requested.connect(self.save_inline_resource)
+        self.details_panel.inline_discarded.connect(self._discard_pending_inline_resource)
         for title in ("NPCs", "Monsters", "Items", "Quests", "Dialogue", "Assets"):
             page = CatalogPage(title, self.catalog, self.project_authored_resources, defer_load=True)
             page.resource_selected.connect(self.show_resource)
@@ -1665,6 +1671,7 @@ class MainWindow(QMainWindow):
                         prepared_sources=load_prepared_map_sources(self.resource_workspace),
                         render_cache=self.resource_workspace / "cache" / "rendered-sprites")
         page.canvas.undo_stack = self.undo_stack
+        page.before_map_change = self._confirm_pending_project_changes
         page.canvas.selection_changed.connect(self.show_map_selection)
         page.map_selected.connect(self.show_map)
         page.display_language_changed.connect(self._set_catalog_display_language)
@@ -1792,6 +1799,10 @@ class MainWindow(QMainWindow):
             self.maps.browser.setCurrentRow(0)
 
     def show_map(self, path: Path, doc: dict[str, Any]):
+        if (self.current_map_path is not None and
+                Path(path).resolve() != Path(self.current_map_path).resolve() and
+                not self._confirm_pending_project_changes()):
+            return
         self.current_map_path = Path(path)
         self.undo_stack.clear()
         self.undo_stack.setClean()
@@ -1917,11 +1928,11 @@ class MainWindow(QMainWindow):
                 resource_id = f"map-npc:{data.get('resource_id') or npc_id}:{data.get('name', '')}"
             self.show_resource(resource_id, entity, context=data)
             return
-        if not self._confirm_inline_changes():
-            return
+        self._stash_inline_changes()
         self.current_resource_id = None
         self.current_resource_entity = None
         self.current_resource_context = None
+        self.details_panel.set_inline_resource(None)
         self.details_panel.set_edit_target(project_owned=False, duplicable=False)
         self.dependencies.clear()
         if data.get("kind") == "monster_spawn_region":
@@ -2304,10 +2315,16 @@ class MainWindow(QMainWindow):
             self.maps._populate_asset_list()
 
     def show_resource(self, rid: str, entity: dict[str, Any], context: dict[str, Any] | None = None):
-        if not getattr(self, "_saving_inline_selection", False) and not self._confirm_inline_changes():
-            return
+        if not getattr(self, "_saving_inline_selection", False):
+            self._stash_inline_changes()
         if str(rid) in getattr(self, "authored_resource_by_id", {}):
             entity = self.authored_resource_by_id[str(rid)]
+        draft = getattr(self, "pending_project_edits", {}).get(str(rid))
+        # A map drag is the latest positional edit. Merge it after stashing
+        # form edits, so reselecting an NPC cannot restore its pre-drag tile.
+        if (draft is not None and context and context.get("kind") == "npc" and
+                context.get("position")):
+            draft["placement"] = copy.deepcopy(context["position"])
         self.current_resource_id = rid
         self.inspector.setPlainText(json.dumps({"resource_id": rid, **entity}, ensure_ascii=False, indent=2))
         data = entity.get("data", {}) if isinstance(entity.get("data"), dict) else {}
@@ -2420,7 +2437,8 @@ class MainWindow(QMainWindow):
         self.details_panel.set_content(title, summary, fields, direction_model, colors)
         inline_placement = (context or {}).get("position") or meta.get("placement")
         self.details_panel.set_inline_resource(entity,
-            appearance_choices=self._npc_appearance_choices(), placement=inline_placement)
+            appearance_choices=self._npc_appearance_choices(), placement=inline_placement,
+            draft=draft)
         self.inspector_tabs.setCurrentIndex(0)
         self.dependencies.clear()
         neighbors = resource_neighbors(self.catalog, rid)
@@ -2439,25 +2457,70 @@ class MainWindow(QMainWindow):
                                      f"{len(neighbors['dependents'])} dependent resources.\n"
                                      "Double-click a relationship to navigate to its resource.")
 
-    def _confirm_inline_changes(self) -> bool:
+    def _stash_inline_changes(self):
+        if not hasattr(self, "pending_project_edits"):
+            self.pending_project_edits = {}
         panel = getattr(self, "details_panel", None)
-        if panel is None or not panel.has_inline_changes():
+        resource_id = str(getattr(self, "current_resource_id", "") or "")
+        if panel is None or not resource_id:
+            return
+        entity = getattr(panel, "_inline_entity", None) or {}
+        meta = entity.get("_studio_resource", {})
+        if not meta.get("resource_id"):
+            return
+        if panel.has_inline_changes():
+            self.pending_project_edits[resource_id] = panel.inline_resource()
+        elif resource_id in self.pending_project_edits:
+            self.pending_project_edits.pop(resource_id, None)
+
+    def _discard_pending_inline_resource(self, resource_id: str):
+        if not hasattr(self, "pending_project_edits"):
+            self.pending_project_edits = {}
+        if resource_id:
+            self.pending_project_edits.pop(str(resource_id), None)
+
+    def _confirm_pending_project_changes(self, destination: str = "switching to another map") -> bool:
+        self._stash_inline_changes()
+        if not self.pending_project_edits:
             return True
         answer = QMessageBox.question(self, "Unsaved project edits",
-            "Save the current project resource before changing selection?",
+            f"Save project edits before {destination}?",
             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard |
             QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save)
         if answer == QMessageBox.StandardButton.Cancel:
             return False
         if answer == QMessageBox.StandardButton.Discard:
-            panel.discard_inline_edits()
+            self.pending_project_edits.clear()
+            if getattr(self.details_panel, "_inline_original", None) is not None:
+                self.details_panel.discard_inline_edits()
             return True
-        return self.save_inline_resource(panel.inline_resource())
+        for resource_id, edited in list(self.pending_project_edits.items()):
+            if not self._persist_inline_resource(edited):
+                return False
+            self.pending_project_edits.pop(resource_id, None)
+        resource_id = str(getattr(self, "current_resource_id", "") or "")
+        entity = getattr(self, "authored_resource_by_id", {}).get(resource_id)
+        if entity:
+            context = getattr(self, "current_resource_context", None)
+            if context and context.get("kind") == "npc":
+                overlay = getattr(getattr(self, "maps", None), "canvas", None)
+                overlay_npcs = getattr(overlay, "server_overlay", {}).get("npcs", [])
+                refreshed = next((npc for npc in overlay_npcs
+                                  if str(npc.get("resource_id", "")) == resource_id), None)
+                if refreshed:
+                    context = {**refreshed, "kind": "npc"}
+            self._saving_inline_selection = True
+            try:
+                self.show_resource(resource_id, entity, context=context)
+            finally:
+                self._saving_inline_selection = False
+        return True
 
     def save_inline_resource(self, edited: dict[str, Any]) -> bool:
         if not self._persist_inline_resource(edited):
             return False
         resource_id = self.current_resource_id
+        getattr(self, "pending_project_edits", {}).pop(str(resource_id), None)
         entity = self.authored_resource_by_id.get(str(resource_id))
         if not entity:
             return False
@@ -2743,6 +2806,9 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Dark Eden Studio", "Initial development milestone\n\nLoads real map sources and the unified resource catalog through shared content_tools codecs. Map texture preview requires active client asset relationships in the selected catalog.")
 
     def closeEvent(self, event):
+        if not self._confirm_pending_project_changes("closing Studio"):
+            event.ignore()
+            return
         self._save_settings(); super().closeEvent(event)
 
 

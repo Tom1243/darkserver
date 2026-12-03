@@ -4,12 +4,14 @@ import os
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QTextEdit, QTabWidget, QTreeWidget
+from PySide6.QtWidgets import (QApplication, QLabel, QMainWindow, QTextEdit, QTabWidget,
+                               QTreeWidget, QMessageBox)
 from PySide6.QtCore import Qt
 
 from app import CatalogPage, MainWindow
@@ -99,12 +101,15 @@ class ResourceInspectorTests(unittest.TestCase):
         window.inspector_tabs.addTab(window.inspector, "Advanced JSON")
         window.dependencies = QTreeWidget()
         window.validation = QTextEdit()
+        window.maps = SimpleNamespace(canvas=SimpleNamespace(paired_collision_doc=None))
         window.tabs = QTabWidget()
         rid = "project-resource:project-mang:npc:mangkeeper"
         entity = {"kind": "npc", "table": "NPC", "data": {"NPCID": 8002, "Name": "MangKeeper",
                   "SpriteType": 44, "Race": 4, "MainColor": 1, "SubColor": 1},
                   "_studio_resource": {"project_id": "project-mang", "project_name": "Project Mang",
-                     "source_path": "studio/source/resources.json", "appearance_source_id": 8002}}
+                     "resource_id": rid,
+                     "source_path": "studio/source/resources.json", "appearance_source_id": 8002,
+                     "placement": {"zone_id": 8002, "x": 34, "y": 30, "direction": 1}}}
         window.authored_resource_by_id = {rid: entity}
         context = {"kind": "npc", "resource_id": rid, "npc_id": 8002, "name": "MangKeeper",
                    "position": {"zone_id": 8002, "x": 34, "y": 30, "direction": 1}}
@@ -117,6 +122,28 @@ class ResourceInspectorTests(unittest.TestCase):
         self.assertIn("map scene", window.validation.toPlainText())
         self.assertTrue(any("Zone 8002" in label.text()
                             for label in window.details_panel.findChildren(QLabel)))
+        window.details_panel._inline_widgets["Name"].setText("Draft Keeper")
+        with patch("app.QMessageBox.question", side_effect=AssertionError("selection changes must not prompt")):
+            window.show_map_selection({"kind": "tile", "x": 2, "y": 3})
+            self.assertIn(rid, window.pending_project_edits)
+            window.show_map_selection(context)
+        self.assertEqual("Draft Keeper", window.details_panel._inline_widgets["Name"].text())
+        self.assertTrue(window.details_panel.has_inline_changes())
+        moved = {**context, "position": {"zone_id": 8002, "x": 36, "y": 31, "direction": 1}}
+        with patch("app.QMessageBox.question", side_effect=AssertionError("same-map movement must not prompt")):
+            window.show_map_selection(moved)
+        self.assertEqual(36, window.pending_project_edits[rid]["placement"]["x"])
+        self.assertEqual(31, window.pending_project_edits[rid]["placement"]["y"])
+        self.assertEqual(36, window.details_panel._placement_widgets["x"].value())
+
+    def test_map_departure_cancel_keeps_project_draft_pending(self):
+        window = MainWindow.__new__(MainWindow)
+        QMainWindow.__init__(window)
+        window.pending_project_edits = {"project-resource:p:npc:one": {"data": {"Name": "Draft"}}}
+        window.details_panel = ResourceDetailsPanel()
+        with patch("app.QMessageBox.question", return_value=QMessageBox.StandardButton.Cancel):
+            self.assertFalse(window._confirm_pending_project_changes())
+        self.assertIn("project-resource:p:npc:one", window.pending_project_edits)
 
     def test_project_npc_form_edits_typed_fields_and_keeps_original_untouched(self):
         original = {"kind": "npc", "table": "NPC", "data": {"NPCID": 9001, "Name": "New NPC",
