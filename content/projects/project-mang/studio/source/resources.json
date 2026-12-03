@@ -1,6 +1,36 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíßM“¢Ö¥¢ëiºÙbë5{
+{
   "format": "darkeden-studio-project-resources",
   "version": 1,
   "resources": [
     {
-      "resource_id": "project-resource:project-mang:npc:mangÛM­¢G§²ÚîÆ­yÖV7BÖær5ÂÂ6öæf—&ÖVB–âFWÆ÷–VBFVf–æ—F–öâ"À¢'6÷W&6R#¢'6W'fW"÷6÷W&6R÷7Âôå2ç7ÂæB6W'fW"÷6÷W&6R÷7ÂõG&–vvW'2ç7Â ¢Ğ¢Ğ¢Ğ§Ğ
+      "resource_id": "project-resource:project-mang:npc:mangkeeper",
+      "kind": "npc",
+      "table": "NPC",
+      "data": {
+        "Name": "MangKeeper",
+        "NPCID": 8002,
+        "SpriteType": 44,
+        "Race": 4,
+        "MainColor": 1,
+        "SubColor": 1,
+        "ZoneID": 8002,
+        "ClanType": 0,
+        "ShowInMinimap": 1,
+        "Description": "Mang Hollow quest giver",
+        "TaxingCastleZoneID": 0
+      },
+      "source_resource_id": null,
+      "appearance_source_id": 8002,
+      "placement": {
+        "zone_id": 8002,
+        "x": 34,
+        "y": 30,
+        "direction": 1
+      },
+      "provenance": {
+        "origin": "Project Mang SQL, confirmed in deployed definition",
+        "source": "server/source/sql/NPC.sql and server/source/sql/Triggers.sql"
+      }
+    }
+  ]
+}
