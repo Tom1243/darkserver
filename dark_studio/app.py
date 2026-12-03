@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import sys
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -23,16 +24,17 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDockWidget, QFileDialog
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QSplitter, QTabWidget, QTextEdit, QToolBar, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget, QComboBox, QInputDialog, QPushButton, QProgressBar,
-    QScrollArea, QFormLayout, QGroupBox, QSpinBox)
+    QScrollArea, QFormLayout, QGroupBox, QSpinBox, QDialog)
 
 from core import (categorized_entities, discover_projects, load_catalog, load_map,
                   resolve_catalog_asset_path,
                   resolve_catalog_resource_path,
                   resource_neighbors, match_map_catalog_entity, resolve_map_visual_resources,
                   project_resource_roots, map_server_overlay, catalog_entity_label,
-                  resolve_creature_animation_directions)
+                  resolve_creature_animation_directions, load_project_authored_resources,
+                  save_project_authored_resource)
 from rendering import AnimationFrameSource, IndexedSpriteSource, sprite_rgba, provider_sprite_rgba
-from resource_inspector import ResourceDetailsPanel
+from resource_inspector import ProjectResourceDialog, ResourceDetailsPanel
 from content_tools.visual import rasterize_indexed_sprite
 from content_tools.maps import save_map_document_source
 from content_tools.visual import decode_offset_index
@@ -1042,23 +1044,37 @@ class MapCanvas(QGraphicsView):
 
 class CatalogPage(QWidget):
     resource_selected = Signal(str, dict)
+    create_requested = Signal(str)
+    duplicate_requested = Signal(str, str, dict)
 
-    def __init__(self, title: str, catalog: dict[str, Any], parent=None):
+    def __init__(self, title: str, catalog: dict[str, Any],
+                 project_entities: list[tuple[str, dict[str, Any]]] | None = None, parent=None):
         super().__init__(parent)
         self.title, self.catalog = title, catalog
+        self.project_entities = list(project_entities or [])
         self.display_language = "English"
-        self.all_entities = categorized_entities(catalog, title)
+        self.all_entities = categorized_entities(catalog, title, self.project_entities)
         self._search_rows: list[tuple[str, dict[str, Any], str, str]] = []
         layout = QVBoxLayout(self)
         self.search = QLineEdit()
         self.search.setPlaceholderText(f"Search {title.lower()}…")
         self.result_count = QLabel()
         self.listing = QListWidget()
+        actions = QHBoxLayout()
+        self.create_button = QPushButton(f"New {title[:-1] if title.endswith('s') else title}")
+        self.duplicate_button = QPushButton("Duplicate selected into project")
+        self._supports_authoring = title in {"NPCs", "Monsters", "Items", "Quests", "Dialogue"}
+        self.create_button.setEnabled(self._supports_authoring)
+        self.duplicate_button.setEnabled(False)
+        actions.addWidget(self.create_button); actions.addWidget(self.duplicate_button)
         layout.addWidget(self.search)
-        layout.addWidget(self.result_count)
+        actions.addWidget(self.result_count, 1)
+        layout.addLayout(actions)
         layout.addWidget(self.listing, 1)
         self.search.textChanged.connect(self.populate)
         self.listing.currentItemChanged.connect(self._selected)
+        self.create_button.clicked.connect(lambda: self.create_requested.emit(self.title))
+        self.duplicate_button.clicked.connect(self._duplicate_selected)
         self._reindex()
         self.populate()
 
@@ -1079,7 +1095,9 @@ class CatalogPage(QWidget):
             # view. Avoid exposing legacy-encoded identity suffixes as the
             # primary label; they can be unreadable even when a locale name is
             # available.
-            item = QListWidgetItem(f"{label}   ·   {ent.get('kind','resource')}")
+            provenance = ent.get("_studio_resource", {})
+            origin = f" · Project: {provenance['project_name']}" if provenance else ""
+            item = QListWidgetItem(f"{label}   ·   {ent.get('kind','resource')}{origin}")
             item.setToolTip(f"Resource identity: {rid}")
             item.setData(Qt.ItemDataRole.UserRole, rid)
             self.listing.addItem(item)
@@ -1094,9 +1112,30 @@ class CatalogPage(QWidget):
         self.populate()
 
     def _selected(self, current, _previous):
+        self.duplicate_button.setEnabled(self._supports_authoring and
+                                         bool(current and current.data(Qt.ItemDataRole.UserRole)))
         if current and current.data(Qt.ItemDataRole.UserRole):
             rid = current.data(Qt.ItemDataRole.UserRole)
-            self.resource_selected.emit(rid, self.catalog["entities"].get(rid, {}))
+            entity = self.catalog.get("entities", {}).get(rid)
+            if entity is None:
+                entity = next((item for item_id, item in self.project_entities if item_id == rid), {})
+            self.resource_selected.emit(rid, entity)
+
+    def _duplicate_selected(self):
+        current = self.listing.currentItem()
+        if not current or not current.data(Qt.ItemDataRole.UserRole):
+            return
+        rid = str(current.data(Qt.ItemDataRole.UserRole))
+        entity = self.catalog.get("entities", {}).get(rid)
+        if entity is None:
+            entity = next((item for item_id, item in self.project_entities if item_id == rid), None)
+        if entity:
+            self.duplicate_requested.emit(self.title, rid, entity)
+
+    def set_project_entities(self, project_entities: list[tuple[str, dict[str, Any]]]):
+        self.project_entities = list(project_entities)
+        self.all_entities = categorized_entities(self.catalog, self.title, self.project_entities)
+        self._reindex(); self.populate()
 
 
 class MapsPage(QWidget):
@@ -1420,6 +1459,13 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Catalog load failed", f"{self.catalog_path}\n\n{exc}")
             self.catalog = {"entities": {}, "dependencies": [], "unresolved_references": []}
         self.projects = discover_projects(self.projects_root)
+        try:
+            self.project_authored_resources = load_project_authored_resources(self.projects)
+            self.project_resource_errors = []
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            self.project_authored_resources = []
+            self.project_resource_errors = [str(exc)]
+        self.authored_resource_by_id = dict(self.project_authored_resources)
         # Logical project and generated roots come from each manifest. The
         # catalog stores paths relative to these roots, never checkout paths.
         self.resource_roots.update(project_resource_roots(self.projects))
@@ -1464,9 +1510,15 @@ class MainWindow(QMainWindow):
         self.inspector_tabs = QTabWidget()
         self.inspector_tabs.addTab(self.details_panel, "Properties")
         self.inspector_tabs.addTab(self.inspector, "Advanced JSON")
+        self.details_panel.set_projects(self.projects)
+        self.details_panel.edit_requested.connect(self.edit_current_resource)
+        self.details_panel.duplicate_requested.connect(self.duplicate_current_resource)
+        self.details_panel.create_requested.connect(self.create_current_resource)
         for title in ("NPCs", "Monsters", "Items", "Quests", "Dialogue", "Assets"):
-            page = CatalogPage(title, self.catalog)
+            page = CatalogPage(title, self.catalog, self.project_authored_resources)
             page.resource_selected.connect(self.show_resource)
+            page.create_requested.connect(self.create_resource_for_category)
+            page.duplicate_requested.connect(self.duplicate_resource)
             top.addTab(page, title)
         projects = QWidget()
         p_layout = QVBoxLayout(projects)
@@ -1529,6 +1581,13 @@ class MainWindow(QMainWindow):
         catalog = load_catalog(catalog_path)
         self.catalog_path, self.catalog = Path(catalog_path), catalog
         self.resource_roots.update(project_resource_roots(self.projects))
+        try:
+            self.project_authored_resources = load_project_authored_resources(self.projects)
+            self.project_resource_errors = []
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            self.project_authored_resources = []
+            self.project_resource_errors = [str(exc)]
+        self.authored_resource_by_id = dict(self.project_authored_resources)
         if self.undo_stack.isClean():
             old_maps = self.maps
             old_path = old_maps.current_path
@@ -1573,9 +1632,7 @@ class MainWindow(QMainWindow):
             page = self.tabs.widget(index)
             if isinstance(page, CatalogPage):
                 page.catalog = catalog
-                page.all_entities = categorized_entities(catalog, page.title)
-                page._reindex()
-                page.populate()
+                page.set_project_entities(self.project_authored_resources)
         self._save_settings()
         self.statusBar().showMessage(
             f"Prepared workspace active · {len(catalog['entities']):,} resources · {len(self.projects)} project(s)")
@@ -1716,6 +1773,10 @@ class MainWindow(QMainWindow):
                            f"{len(facts.get('catalog_compatibility_warnings', []))} catalog")])
         self.inspector_tabs.setCurrentIndex(0)
         self.current_resource_id = None
+        self.current_resource_entity = None
+        self.current_resource_context = None
+        self._current_resource_kind = "npc"
+        self.details_panel.set_edit_target(project_owned=False, duplicable=False)
 
     def _show_map_catalog_relationships(self, zone_id: int, path: Path):
         self.dependencies.clear()
@@ -1739,23 +1800,33 @@ class MainWindow(QMainWindow):
 
     def show_map_selection(self, data: dict[str, Any]):
         if data.get("kind") == "npc":
-            position = data.get("position") or {}
-            title = str(data.get("display_name") or decode_legacy_text(data.get("name", "NPC")))
-            fields = [("NPC identity", data.get("npc_id")),
-                      ("Appearance sprite type", data.get("sprite_type")),
-                      ("Race restriction", data.get("race")),
-                      ("Position", f"{position.get('x', 'unresolved')}, {position.get('y', 'unresolved')}"),
-                      ("Facing direction", position.get("direction", "unresolved")),
-                      ("Position source", position.get("evidence", data.get("position_status"))),
-                      ("Appearance status", data.get("visual_status", "No resolved preview"))]
-            self.details_panel.set_content(title, "Server NPC placement and client appearance", fields)
-            self.inspector.setPlainText(
-                f"Server NPC · {data.get('display_name') or data.get('name')}\nIdentity: {data.get('npc_id')}\n"
-                f"Appearance sprite type: {data.get('sprite_type')}\nRace: {data.get('race')}\n"
-                f"Zone position: {position.get('x', 'unresolved')}, {position.get('y', 'unresolved')}\n"
-                f"Direction: {position.get('direction', 'unresolved')}\nPosition source: {position.get('evidence', data.get('position_status'))}\n\n"
-                "The map overlay uses configured server data; it does not simulate NPC animation.")
-        elif data.get("kind") == "monster_spawn_region":
+            npc_id = str(data.get("npc_id", ""))
+            resource_id = str(data.get("resource_id", ""))
+            entity = self.authored_resource_by_id.get(resource_id)
+            if entity is None:
+                match = next(((rid, item) for rid, item in self.catalog.get("entities", {}).items()
+                              if item.get("table") == "NPC" and
+                              str(item.get("data", {}).get("NPCID", "")) == npc_id), None)
+                if match:
+                    resource_id, entity = match
+            if entity is None:
+                definition = data.get("definition") or {"NPCID": data.get("npc_id"), "Name": data.get("name"),
+                    "SpriteType": data.get("sprite_type"), "Race": data.get("race"),
+                    "MainColor": data.get("main_color", 0), "SubColor": data.get("sub_color", 0)}
+                entity = {"kind": "npc", "table": "NPC", "data": definition}
+                resource_id = f"map-npc:{data.get('resource_id') or npc_id}:{data.get('name', '')}"
+            self.show_resource(resource_id, entity, context=data)
+            return
+        self.current_resource_id = None
+        self.current_resource_entity = None
+        self.current_resource_context = None
+        self.details_panel.set_edit_target(project_owned=False, duplicable=False)
+        self.dependencies.clear()
+        if data.get("kind") == "monster_spawn_region":
+            self._current_resource_kind = "monster"
+        else:
+            self._current_resource_kind = None
+        if data.get("kind") == "monster_spawn_region":
             grouped: dict[int, dict[str, Any]] = {}
             for monster in data.get("configured", []):
                 entry = grouped.setdefault(int(monster["mtype"]), {**monster, "total": 0, "records": 0})
@@ -1807,6 +1878,17 @@ class MainWindow(QMainWindow):
                                            "Selected map content", [("Details", data.get("name", ""))])
             self.inspector.setPlainText(json.dumps(data, ensure_ascii=False, indent=2))
         self.inspector_tabs.setCurrentIndex(0)
+        if data.get("kind") == "monster_spawn_region":
+            self.validation.setPlainText("Selected configured monster population\n"
+                "Counts are sourced from zone configuration; live monster positions are not simulated.")
+        elif data.get("kind") == "object":
+            self.validation.setPlainText(f"Selected map object · sprite {data.get('sprite_id')} · "
+                                         f"{len(data.get('occupied_cells', []))} occupied cell(s).")
+        elif data.get("kind") == "tile":
+            self.validation.setPlainText(f"Selected tile ({data.get('x')}, {data.get('y')}) · "
+                                         "terrain, collision, and light properties are shown in Properties.")
+        else:
+            self.validation.setPlainText(f"Selected {str(data.get('kind', 'map content')).replace('_', ' ')}.")
 
     def _update_window_title(self, _clean=False):
         dirty = "*" if not self.undo_stack.isClean() else ""
@@ -1894,12 +1976,245 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.critical(self, "Compile failed", str(exc))
 
-    def show_resource(self, rid: str, entity: dict[str, Any]):
+    def _selected_authoring_project(self):
+        project_id = self.details_panel.project_select.currentData()
+        return next((project for project in self.projects if project["project_id"] == project_id), None)
+
+    @staticmethod
+    def _category_kind(category: str) -> str | None:
+        return {"NPCs": "npc", "Monsters": "monster", "Items": "item",
+                "Quests": "quest", "Dialogue": "dialogue"}.get(category)
+
+    @staticmethod
+    def _identity_field(entity: dict[str, Any], kind: str) -> str | None:
+        data = entity.get("data", {})
+        table = str(entity.get("table", ""))
+        preferred = ("NPCID",) if table == "NPC" or kind == "npc" else (
+            ("MType",) if table == "MonsterInfo" or kind == "monster" else
+            ("QuestID",) if kind == "quest" else ("ScriptID",) if kind == "dialogue" else
+            ("ItemID", "ID") if kind == "item" else ())
+        return next((field for field in preferred if field in data),
+                    next((field for field in data if field.casefold().endswith("id")), None))
+
+    def _next_native_id(self, kind: str, field: str, template: dict[str, Any]) -> int:
+        values = []
+        records = list(self.catalog.get("entities", {}).values()) + [entity for _, entity in self.project_authored_resources]
+        for entity in records:
+            table = str(entity.get("table", ""))
+            template_table = str(template.get("table", ""))
+            if table and template_table and table != template_table:
+                continue
+            if not table and entity.get("kind") != kind:
+                continue
+            value = entity.get("data", {}).get(field)
+            try:
+                values.append(int(value))
+            except (TypeError, ValueError):
+                continue
+        return max(values, default=0) + 1
+
+    def _default_resource(self, kind: str, category: str) -> dict[str, Any]:
+        page = next((self.tabs.widget(i) for i in range(self.tabs.count())
+                     if isinstance(self.tabs.widget(i), CatalogPage) and self.tabs.widget(i).title == category), None)
+        template = next((copy.deepcopy(entity) for rid, entity in (page.all_entities if page else [])
+                         if entity.get("data") or entity.get("quest_model") or entity.get("dialogue_model")), {})
+        template.pop("_studio_resource", None)
+        template.setdefault("kind", kind)
+        data = template.setdefault("data", {})
+        if kind == "npc":
+            data.update({"Name": "New NPC", "NPCID": 0, "SpriteType": 0, "Race": 4,
+                         "MainColor": 1, "SubColor": 1, "ZoneID": 0, "ClanType": 0,
+                         "ShowInMinimap": 1, "Description": "", "TaxingCastleZoneID": 0})
+        elif not data:
+            data.update({"Name": f"New {kind.title()}"})
+        if kind == "npc" and self.maps.canvas.map_doc:
+            doc = self.maps.canvas.map_doc
+            zone = int(doc["header"].get("zone_id", 0))
+            data["ZoneID"] = zone
+            template["placement"] = {"zone_id": zone, "x": int(doc["width"]) // 2,
+                                     "y": int(doc["height"]) // 2, "direction": 1}
+        return template
+
+    def create_resource_for_category(self, category: str):
+        kind = self._category_kind(category)
+        if kind:
+            self._launch_resource_editor(kind, self._default_resource(kind, category), None,
+                                         duplicate=False, create=True)
+
+    def create_current_resource(self):
+        kind = getattr(self, "_current_resource_kind", None)
+        if not kind:
+            current = self.tabs.currentWidget() if hasattr(self, "tabs") else None
+            kind = self._category_kind(current.title) if isinstance(current, CatalogPage) else None
+        if kind:
+            category = next((name for name in ("NPCs", "Monsters", "Items", "Quests", "Dialogue")
+                             if self._category_kind(name) == kind), kind.title())
+            self.create_resource_for_category(category)
+
+    def duplicate_resource(self, category: str, source_id: str, entity: dict[str, Any]):
+        kind = self._category_kind(category)
+        if kind:
+            self._launch_resource_editor(kind, copy.deepcopy(entity), source_id, duplicate=True)
+
+    def duplicate_current_resource(self):
+        if self.current_resource_entity and self._current_resource_kind:
+            self._launch_resource_editor(self._current_resource_kind,
+                                         copy.deepcopy(self.current_resource_entity),
+                                         self.current_resource_id, duplicate=True)
+
+    def edit_current_resource(self):
+        meta = (self.current_resource_entity or {}).get("_studio_resource", {})
+        if not meta:
+            self.duplicate_current_resource()
+            return
+        project = next((item for item in self.projects if item["project_id"] == meta.get("project_id")), None)
+        if not project:
+            QMessageBox.warning(self, "Project source unavailable", "The owning project could not be resolved.")
+            return
+        source = Path(project["resolved_resources"]["studio_resources"])
+        document = json.loads(source.read_text(encoding="utf-8"))
+        record = next((row for row in document["resources"] if row.get("resource_id") == self.current_resource_id), None)
+        if record:
+            self._launch_resource_editor(str(record.get("kind", self._current_resource_kind)),
+                                         copy.deepcopy(record), self.current_resource_id,
+                                         project=project, duplicate=False)
+
+    def _npc_appearance_choices(self) -> list[tuple[int, str]]:
+        candidates = []
+        for rid, entity in list(self.catalog.get("entities", {}).items()) + self.project_authored_resources:
+            if entity.get("kind") != "npc" and entity.get("table") != "NPC":
+                continue
+            data = entity.get("data", {})
+            try:
+                npc_id = int(data.get("NPCID"))
+            except (TypeError, ValueError):
+                continue
+            label = catalog_entity_label(self.catalog, rid, entity, "English")
+            if entity.get("_studio_resource"):
+                label += f" · {entity['_studio_resource']['project_name']}"
+            candidates.append((npc_id, label))
+        return sorted(set(candidates), key=lambda item: (item[1].casefold(), item[0]))
+
+    def _launch_resource_editor(self, kind: str, entity: dict[str, Any], source_id: str | None,
+                                *, duplicate: bool, create: bool = False,
+                                project: dict[str, Any] | None = None):
+        project = project or self._selected_authoring_project()
+        if not project:
+            QMessageBox.information(self, "Choose a project", "Select a project that declares an authored-resource source first.")
+            return
+        resource = copy.deepcopy(entity)
+        meta = resource.pop("_studio_resource", {})
+        resource.setdefault("kind", kind)
+        resource.setdefault("data", {})
+        table = str(resource.get("table", ""))
+        identity_field = self._identity_field(resource, kind)
+        source_resource_id = meta.get("source_resource_id") or (source_id if source_id and not source_id.startswith("project-resource:") else None)
+        existing_resource_id = (source_id if not duplicate and meta.get("project_id") == project["project_id"] else
+                                resource.get("resource_id") if not duplicate and source_id and source_id.startswith("project-resource:") else None)
+        if duplicate or create or not existing_resource_id:
+            if identity_field:
+                data = resource["data"]
+                value = self._next_native_id(kind, identity_field, resource)
+                original = data.get(identity_field)
+                data[identity_field] = str(value) if isinstance(original, str) else value
+            if "Name" in resource["data"]:
+                original_name = str(resource["data"].get("Name") or kind.title())
+                resource["data"]["Name"] = "New " + kind.title() if create else original_name + " Copy"
+        resource["kind"] = kind
+        resource["table"] = table or resource.get("table") or {
+            "npc": "NPC", "monster": "MonsterInfo", "quest": "Quest", "dialogue": "Script"}.get(kind, "")
+        placement = resource.get("placement")
+        if kind == "npc" and placement is None and self.maps.canvas.map_doc:
+            doc = self.maps.canvas.map_doc
+            placement = {"zone_id": int(doc["header"].get("zone_id", 0)),
+                         "x": int(doc["width"]) // 2, "y": int(doc["height"]) // 2, "direction": 1}
+            resource["data"].setdefault("ZoneID", placement["zone_id"])
+        appearance_source = meta.get("appearance_source_id", resource.get("appearance_source_id"))
+        if appearance_source is None and kind == "npc":
+            appearance_source = resource["data"].get("NPCID")
+        dialog = ProjectResourceDialog(
+            ("Create" if create else "Duplicate" if duplicate else "Edit") + f" {kind.title()} in {project['name']}",
+            resource, kind=kind, npc_choices=self._npc_appearance_choices(), placement=placement,
+            appearance_source_id=appearance_source, parent=self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            edited = dialog.result_resource()
+        except ValueError as exc:
+            QMessageBox.warning(self, "Invalid resource values", str(exc)); return
+        if existing_resource_id:
+            resource_id = str(existing_resource_id)
+        else:
+            resource_id = f"project-resource:{project['project_id']}:{kind}:{uuid.uuid4().hex[:12]}"
+        edited.update({"resource_id": resource_id, "kind": kind,
+                       "table": resource.get("table", ""),
+                       "source_resource_id": source_resource_id,
+                       "provenance": {"project_id": project["project_id"],
+                                      "source_resource_id": source_resource_id,
+                                      "operation": "create" if create else "duplicate" if duplicate else "edit",
+                                      "native_identity_field": identity_field}})
+        if identity_field:
+            identity_value = str(edited.get("data", {}).get(identity_field, ""))
+            for other_id, other in list(self.catalog.get("entities", {}).items()) + self.project_authored_resources:
+                if other_id == existing_resource_id:
+                    continue
+                if str(other.get("table", "")) != str(edited.get("table", "")):
+                    continue
+                if str(other.get("data", {}).get(identity_field, "")) == identity_value:
+                    QMessageBox.warning(self, "Identity already in use",
+                        f"{identity_field} {identity_value} already exists in {edited.get('table')}. "
+                        "Choose an unused native identity before saving this project resource.")
+                    return
+        try:
+            saved_path = save_project_authored_resource(project, edited)
+            self._reload_project_authored_resources()
+            saved_entity = self.authored_resource_by_id[resource_id]
+            self.show_resource(resource_id, saved_entity)
+            self.validation.setPlainText(f"Saved project resource · {project['name']}\n"
+                f"Source: {saved_path.relative_to(project['project_root']).as_posix()}\n"
+                f"Provenance: {source_resource_id or 'created in this project'}\n"
+                "Original catalog records and installed resources were not modified.")
+            self.build_output.setPlainText(f"Saved project-owned source: {saved_path}\n"
+                                           "No generated catalog, base SQL, or installed resource was changed.")
+            self._refresh_current_map_overlay()
+        except (OSError, ValueError, KeyError) as exc:
+            QMessageBox.critical(self, "Could not save project resource", str(exc))
+
+    def _reload_project_authored_resources(self):
+        self.project_authored_resources = load_project_authored_resources(self.projects)
+        self.authored_resource_by_id = dict(self.project_authored_resources)
+        for index in range(self.tabs.count()):
+            page = self.tabs.widget(index)
+            if isinstance(page, CatalogPage):
+                page.set_project_entities(self.project_authored_resources)
+
+    def _refresh_current_map_overlay(self):
+        document = self.maps.canvas.map_doc
+        if not document:
+            return
+        zone_id = int(document["header"].get("zone_id", 0))
+        overlay = map_server_overlay(self.catalog, self.projects, zone_id,
+                                     self.resource_roots, self.maps.display_language)
+        self.maps.canvas.server_overlay = copy.deepcopy(overlay)
+        self.maps.canvas.render_document(preserve_view=True)
+        self.maps._populate_asset_list()
+
+    def show_resource(self, rid: str, entity: dict[str, Any], context: dict[str, Any] | None = None):
         self.current_resource_id = rid
         self.inspector.setPlainText(json.dumps({"resource_id": rid, **entity}, ensure_ascii=False, indent=2))
         data = entity.get("data", {}) if isinstance(entity.get("data"), dict) else {}
-        kind = str(entity.get("kind", "resource"))
         table = str(entity.get("table", ""))
+        kind = str(entity.get("kind", "resource"))
+        kind = {"quest_source": "quest", "dialogue_script": "dialogue"}.get(kind, kind)
+        if kind not in {"npc", "monster", "item", "quest", "dialogue"}:
+            if table == "NPC":
+                kind = "npc"
+            elif table == "MonsterInfo":
+                kind = "monster"
+            elif table == "Script":
+                kind = "dialogue"
+            elif "Item" in table:
+                kind = "item"
         title = catalog_entity_label(self.catalog, rid, entity, "English")
         summary = f"{kind.replace('_', ' ').title()}"
         if table:
@@ -1968,11 +2283,32 @@ class MainWindow(QMainWindow):
             fields = [("Source table", table or "Not specified"), ("Record identity", entity.get("key", rid))]
         if creature_id is not None:
             try:
+                appearance_id = entity.get("_studio_resource", {}).get("appearance_source_id")
+                if appearance_id is not None:
+                    creature_id = appearance_id
                 direction_model = resolve_creature_animation_directions(
                     self.catalog, self.resource_roots, int(creature_id))
                 fields.append(("Creature animation", f"{len(direction_model['actions'])} action(s) · eight directions checked"))
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 fields.append(("Creature animation resources", f"Not resolved · {exc}"))
+        self.current_resource_entity = copy.deepcopy(entity)
+        self.current_resource_context = copy.deepcopy(context)
+        self._current_resource_kind = kind if kind in {"npc", "monster", "item", "quest", "dialogue"} else None
+        meta = entity.get("_studio_resource", {})
+        self.details_panel.set_edit_target(project_owned=bool(meta), duplicable=bool(self._current_resource_kind))
+        if meta:
+            fields.extend([
+                ("Project", meta.get("project_name", meta.get("project_id", ""))),
+                ("Authored source", meta.get("source_path", "")),
+                ("Appearance source identity", meta.get("appearance_source_id", "")),
+            ])
+        if context:
+            if context.get("position"):
+                position = context["position"]
+                fields.append(("Map placement", f"Zone {position.get('zone_id', '?')} · "
+                               f"tile ({position.get('x')}, {position.get('y')}) · "
+                               f"direction {position.get('direction', '?')}"))
+            fields.append(("Selected from", "Map scene"))
         self.details_panel.set_content(title, summary, fields, direction_model, colors)
         self.inspector_tabs.setCurrentIndex(0)
         self.dependencies.clear()
@@ -1986,8 +2322,9 @@ class MainWindow(QMainWindow):
                 child.setData(1, Qt.ItemDataRole.UserRole, resource_id)
                 child.setToolTip(0, self._dependency_tooltip(edge)); parent.addChild(child)
             parent.setExpanded(True)
-        self.validation.setPlainText(f"Selected {title}\nKind: {kind}\n"
-                                     f"{len(neighbors['dependencies'])} dependencies · "
+        selected_from = "map scene" if context else "resource browser"
+        self.validation.setPlainText(f"Selected {title} from {selected_from}\nKind: {kind}\n"
+                                     f"{len(neighbors['dependencies'])} catalog dependencies · "
                                      f"{len(neighbors['dependents'])} dependent resources.\n"
                                      "Double-click a relationship to navigate to its resource.")
 

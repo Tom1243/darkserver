@@ -4,11 +4,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QImage, QPainter, QPixmap
-from PySide6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QLabel,
-                               QPushButton, QScrollArea, QSpinBox, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+                               QFormLayout, QGroupBox, QHBoxLayout, QLabel,
+                               QLineEdit, QPlainTextEdit, QPushButton, QScrollArea,
+                               QSpinBox, QVBoxLayout, QWidget)
 
 from content_tools.visual import rasterize_indexed_sprite
 from rendering import IndexedSpriteSource
@@ -16,6 +17,10 @@ from rendering import IndexedSpriteSource
 
 class ResourceDetailsPanel(QWidget):
     """Readable properties, with a deliberately lazy creature visual panel."""
+    edit_requested = Signal()
+    duplicate_requested = Signal()
+    create_requested = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         root = QVBoxLayout(self)
@@ -26,6 +31,25 @@ class ResourceDetailsPanel(QWidget):
         self.summary.setWordWrap(True)
         root.addWidget(self.title)
         root.addWidget(self.summary)
+        project_row = QHBoxLayout()
+        project_row.addWidget(QLabel("Author into project"))
+        self.project_select = QComboBox()
+        project_row.addWidget(self.project_select, 1)
+        root.addLayout(project_row)
+        actions = QHBoxLayout()
+        self.edit_button = QPushButton("Edit project resource")
+        self.duplicate_button = QPushButton("Duplicate into project")
+        self.create_button = QPushButton("Create new resource")
+        actions.addWidget(self.edit_button)
+        actions.addWidget(self.duplicate_button)
+        actions.addWidget(self.create_button)
+        root.addLayout(actions)
+        self.edit_button.clicked.connect(self.edit_requested)
+        self.duplicate_button.clicked.connect(self.duplicate_requested)
+        self.create_button.clicked.connect(self.create_requested)
+        self.edit_button.setEnabled(False)
+        self.duplicate_button.setEnabled(False)
+        self.create_button.setEnabled(False)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.body = QWidget()
@@ -69,6 +93,19 @@ class ResourceDetailsPanel(QWidget):
         self.frame_select.valueChanged.connect(self._render_direction)
         self.mirror_source.currentIndexChanged.connect(self._mirror_source_changed)
         self.mirror_button.clicked.connect(self._create_mirror_draft)
+
+    def set_projects(self, projects: list[dict[str, Any]]):
+        self.project_select.clear()
+        for project in projects:
+            if "studio_resources" in project.get("resolved_resources", {}):
+                self.project_select.addItem(project["name"], project["project_id"])
+        available = self.project_select.count() > 0
+        self.duplicate_button.setEnabled(available)
+        self.create_button.setEnabled(available)
+
+    def set_edit_target(self, *, project_owned: bool, duplicable: bool = True):
+        self.edit_button.setEnabled(project_owned and self.project_select.count() > 0)
+        self.duplicate_button.setEnabled(duplicable and self.project_select.count() > 0)
 
     def set_content(self, title: str, summary: str, fields: list[tuple[str, Any]],
                     direction_model: dict[str, Any] | None = None,
@@ -245,3 +282,201 @@ class ResourceDetailsPanel(QWidget):
                                for c in row["components"])
             issue = " · " + "; ".join(row["issues"]) if row["issues"] else ""
             self.direction_status.setText(f"Native {row['availability']} · {count}/{total} body parts · {parts}{issue}")
+
+
+class ProjectResourceDialog(QDialog):
+    """Typed, source-preserving form for saving a resource into a project."""
+    LABELS = {
+        "NPCID": "NPC identity", "Name": "NPC name", "SpriteType": "Server appearance type",
+        "Race": "Race access", "MainColor": "Main color set", "SubColor": "Secondary color set",
+        "ZoneID": "Zone identity", "ClanType": "Affiliation / clan type", "ShowInMinimap": "Show on minimap",
+        "TaxingCastleZoneID": "Taxing castle zone", "MType": "Monster identity", "SType": "Appearance sprite type",
+        "EName": "English name", "HName": "Source-language name", "IClass": "Item class",
+        "IType": "Item type", "QuestID": "Quest identity", "ScriptID": "Dialogue script identity",
+        "Description": "Description", "Actions": "Actions", "Conditions": "Conditions",
+    }
+    RACES = ((0, "Slayer"), (1, "Vampire"), (2, "Ousters"), (4, "Neutral / all races"))
+    LONG_TEXT = {"Description", "Actions", "Conditions", "Dialogue", "Subject"}
+    MODEL_LABELS = {"name": "Quest name", "description": "Quest description",
+                    "starting_npc": "Starting NPC", "eligibility": "Race / grade eligibility",
+                    "prerequisites": "Prerequisites", "objectives": "Objectives",
+                    "completion": "Completion conditions", "rewards": "Rewards",
+                    "owner": "Dialogue owner", "script_id": "Script identity",
+                    "subject_segments": "Dialogue choices / subjects",
+                    "content_segments": "Dialogue text segments"}
+
+    def __init__(self, title: str, entity: dict[str, Any], *, kind: str,
+                 npc_choices: list[tuple[int, str]], placement: dict[str, Any] | None = None,
+                 appearance_source_id: int | None = None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.resize(680, 760)
+        self.kind = kind
+        self.original = json.loads(json.dumps(entity, ensure_ascii=False, default=str))
+        self._widgets: dict[tuple[str, str], QWidget] = {}
+        root = QVBoxLayout(self)
+        scroll = QScrollArea(); scroll.setWidgetResizable(True)
+        body = QWidget(); layout = QVBoxLayout(body)
+        data = self.original.setdefault("data", {})
+        form = QFormLayout()
+        preferred = {
+            "npc": ["Name", "NPCID", "SpriteType", "Race", "MainColor", "SubColor", "ClanType",
+                    "ZoneID", "ShowInMinimap", "Description", "TaxingCastleZoneID"],
+            "monster": ["MType", "SType", "EName", "HName", "Level", "MColor", "SColor", "MMode", "AIType"],
+            "item": ["EName", "Name", "IClass", "IType", "Price", "ItemLevel", "Race", "Volume", "Weight"],
+        }.get(kind, [])
+        keys = [key for key in preferred if key in data]
+        keys.extend(key for key in data if key not in keys)
+        for key in keys:
+            value = data[key]
+            label = self.LABELS.get(key, key.replace("_", " ").title())
+            if key == "Race" and kind == "npc":
+                widget = QComboBox()
+                for race_id, race_name in self.RACES:
+                    widget.addItem(race_name, str(race_id) if isinstance(value, str) else race_id)
+                current = widget.findData(str(value) if isinstance(value, str) else value)
+                if current >= 0:
+                    widget.setCurrentIndex(current)
+                else:
+                    widget.addItem(f"Other ({value})", value); widget.setCurrentIndex(widget.count() - 1)
+            elif key == "ShowInMinimap":
+                widget = QCheckBox("Enabled")
+                widget.setChecked(str(value).casefold() not in {"0", "false", "no", ""})
+            elif isinstance(value, bool):
+                widget = QCheckBox("Enabled"); widget.setChecked(value)
+            elif isinstance(value, int) or (isinstance(value, str) and key.lower().endswith(("id", "type", "color", "level", "price", "count", "race", "volume", "weight")) and value.lstrip("-+").isdigit()):
+                widget = QSpinBox(); widget.setRange(-2_147_483_648, 2_147_483_647); widget.setValue(int(value))
+            elif key in self.LONG_TEXT or isinstance(value, (dict, list)):
+                widget = QPlainTextEdit()
+                widget.setPlainText(json.dumps(value, ensure_ascii=False, indent=2) if isinstance(value, (dict, list)) else str(value))
+                widget.setMinimumHeight(70)
+            else:
+                widget = QLineEdit("" if value is None else str(value))
+            form.addRow(label + ":", widget)
+            self._widgets[("data", key)] = widget
+        layout.addWidget(QLabel("Project-owned definition"))
+        layout.addLayout(form)
+
+        self.appearance_source = None
+        if kind == "npc":
+            visual_box = QGroupBox("Appearance source")
+            visual_layout = QFormLayout(visual_box)
+            self.appearance_source = QComboBox()
+            self.appearance_source.setEditable(True)
+            for npc_id, name in npc_choices:
+                self.appearance_source.addItem(f"{name} · NPC {npc_id}", int(npc_id))
+            if appearance_source_id is not None:
+                index = self.appearance_source.findData(int(appearance_source_id))
+                if index >= 0:
+                    self.appearance_source.setCurrentIndex(index)
+                elif self.appearance_source.count() == 0:
+                    self.appearance_source.addItem(f"NPC {appearance_source_id}", int(appearance_source_id))
+                    self.appearance_source.setCurrentIndex(0)
+            visual_layout.addRow("Reuse visual identity", self.appearance_source)
+            layout.addWidget(visual_box)
+
+        self.placement_widgets = {}
+        if kind == "npc":
+            position = dict(placement or {})
+            location_box = QGroupBox("Map placement")
+            location_form = QFormLayout(location_box)
+            for key, label, default, low, high in (
+                    ("zone_id", "Zone", 0, 0, 65535), ("x", "Tile X", 0, 0, 65535),
+                    ("y", "Tile Y", 0, 0, 65535), ("direction", "Facing direction (0–7)", 1, 0, 7)):
+                spin = QSpinBox(); spin.setRange(low, high); spin.setValue(int(position.get(key, default)))
+                location_form.addRow(label, spin); self.placement_widgets[key] = spin
+            layout.addWidget(location_box)
+
+        for key in ("quest_model", "dialogue_model"):
+            if key not in self.original:
+                continue
+            model_box = QGroupBox("Quest definition" if key == "quest_model" else "Dialogue definition")
+            model_form = QFormLayout(model_box)
+            model = self.original[key]
+            if not isinstance(model, dict):
+                model = {"definition": model}
+            for field, value in model.items():
+                label = self.MODEL_LABELS.get(field, field.replace("_", " ").title())
+                if isinstance(value, list) and all(isinstance(item, str) for item in value):
+                    widget = QPlainTextEdit("\n".join(value))
+                    widget.setPlaceholderText("One entry per line")
+                    widget.setMinimumHeight(64)
+                elif field in {"description", "text"} and isinstance(value, str):
+                    widget = QPlainTextEdit(value); widget.setMinimumHeight(90)
+                elif isinstance(value, (dict, list)):
+                    widget = QPlainTextEdit(json.dumps(value, ensure_ascii=False, indent=2))
+                    widget.setMinimumHeight(80)
+                elif isinstance(value, bool):
+                    widget = QCheckBox("Enabled"); widget.setChecked(value)
+                elif isinstance(value, int):
+                    widget = QSpinBox(); widget.setRange(-2_147_483_648, 2_147_483_647); widget.setValue(value)
+                else:
+                    widget = QLineEdit("" if value is None else str(value))
+                if field in {"format", "source_status", "server_support", "supported_tags", "encoding"}:
+                    widget.setEnabled(False)
+                model_form.addRow(label + ":", widget)
+                self._widgets[("model", f"{key}.{field}")] = widget
+            layout.addWidget(model_box)
+
+        scroll.setWidget(body); root.addWidget(scroll, 1)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept); buttons.rejected.connect(self.reject); root.addWidget(buttons)
+
+    def result_resource(self) -> dict[str, Any]:
+        import copy
+        resource = copy.deepcopy(self.original)
+        for (group, key), widget in self._widgets.items():
+            if group == "model":
+                model_key, field = key.split(".", 1)
+                model = resource.get(model_key)
+                if not isinstance(model, dict):
+                    model = {"definition": model}
+                    resource[model_key] = model
+                old_value = model.get(field)
+                if isinstance(widget, QCheckBox):
+                    value = widget.isChecked()
+                elif isinstance(widget, QSpinBox):
+                    value = widget.value() if isinstance(old_value, int) else str(widget.value())
+                elif isinstance(widget, QPlainTextEdit):
+                    text = widget.toPlainText()
+                    if isinstance(old_value, list) and all(isinstance(item, str) for item in old_value):
+                        value = [line for line in text.splitlines() if line.strip()]
+                    elif isinstance(old_value, (dict, list)):
+                        try:
+                            value = json.loads(text)
+                        except json.JSONDecodeError as exc:
+                            raise ValueError(f"{field.replace('_', ' ')} must remain valid structured data: {exc}") from exc
+                    else:
+                        value = text
+                elif isinstance(widget, QLineEdit):
+                    value = widget.text()
+                else:
+                    continue
+                model[field] = value
+                continue
+            old_value = resource["data"].get(key)
+            if isinstance(widget, QComboBox):
+                value = widget.currentData()
+            elif isinstance(widget, QCheckBox):
+                value = int(widget.isChecked()) if isinstance(old_value, (int, str)) else widget.isChecked()
+                if isinstance(old_value, str):
+                    value = str(value)
+            elif isinstance(widget, QSpinBox):
+                value = widget.value() if isinstance(old_value, int) else str(widget.value())
+            elif isinstance(widget, QPlainTextEdit):
+                value = widget.toPlainText()
+                if isinstance(old_value, (dict, list)):
+                    try:
+                        value = json.loads(value)
+                    except json.JSONDecodeError as exc:
+                        raise ValueError(f"{key} must remain valid structured data: {exc}") from exc
+            elif isinstance(widget, QLineEdit):
+                value = widget.text()
+            else:
+                continue
+            resource["data"][key] = value
+        if self.appearance_source is not None:
+            resource["appearance_source_id"] = self.appearance_source.currentData()
+        if self.placement_widgets:
+            resource["placement"] = {key: widget.value() for key, widget in self.placement_widgets.items()}
+        return resource

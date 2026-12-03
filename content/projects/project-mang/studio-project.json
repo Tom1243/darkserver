@@ -13,7 +13,8 @@
     "server_maps": {"source": "maps/source/server"},
     "client_zone_registration": {"source": "client/source/Zone.inf.json"},
     "server_sql": {"source": "../../src/sql"},
-    "treasure": {"source": "server/source/treasure"}
+    "treasure": {"source": "server/source/treasure"},
+    "studio_resources": {"source": "studio/source/resources.json"}
   },
   "artifacts": [
     {"kind": "client", "source": "client/source", "output": "client/output", "build_info": "SHA256SUMS"},

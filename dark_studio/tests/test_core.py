@@ -12,7 +12,8 @@ from core import (discover_projects, match_map_catalog_entity,
                   resolve_catalog_asset_path, resolve_catalog_resource_path, resolve_map_visual_resources,
                   resource_root_for_id, project_resource_roots, map_server_overlay,
                   inspect_creature_animation_directions,
-                  catalog_entity_label, categorized_entities)
+                  catalog_entity_label, categorized_entities,
+                  load_project_authored_resources, save_project_authored_resource)
 from content_tools.text_encoding import decode_legacy_text
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,6 +27,38 @@ class StudioCoreTests(unittest.TestCase):
         self.assertTrue((mang["resolved_resources"]["client_map"] / "MangHollow.map.json").is_file())
         self.assertEqual("zone", mang["identity_claims"][0]["namespace"])
         self.assertEqual([], mang["overrides"])
+        resources = load_project_authored_resources([mang])
+        keeper_id, keeper = next((rid, entity) for rid, entity in resources
+                                  if entity.get("data", {}).get("Name") == "MangKeeper")
+        self.assertEqual("project-resource:project-mang:npc:mangkeeper", keeper_id)
+        self.assertEqual(8002, keeper["data"]["NPCID"])
+        self.assertEqual(8002, keeper["_studio_resource"]["appearance_source_id"])
+        self.assertEqual("studio/source/resources.json", keeper["_studio_resource"]["source_path"])
+        self.assertIn((keeper_id, keeper), categorized_entities(
+            {"entities": {}, "dependencies": []}, "NPCs", resources))
+
+    def test_project_authored_resource_save_is_project_owned_and_preserves_other_records(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "studio/source/resources.json"
+            project = {"project_id": "fixture", "project_root": root,
+                       "resolved_resources": {"studio_resources": source}}
+            first = {"resource_id": "project-resource:fixture:npc:one", "kind": "npc",
+                     "table": "NPC", "data": {"NPCID": 1, "Name": "First"}}
+            second = {"resource_id": "project-resource:fixture:npc:two", "kind": "npc",
+                      "table": "NPC", "data": {"NPCID": 2, "Name": "Second"}}
+            save_project_authored_resource(project, first)
+            save_project_authored_resource(project, second)
+            first["data"]["Name"] = "Edited"
+            save_project_authored_resource(project, first)
+            document = json.loads(source.read_text(encoding="utf-8"))
+            self.assertEqual(["Edited", "Second"], [row["data"]["Name"] for row in document["resources"]])
+            self.assertFalse(source.with_name(source.name + ".partial").exists())
+            with self.assertRaises(ValueError):
+                save_project_authored_resource(project, {**first, "resource_id": "db:NPC:1"})
+            outside = {**project, "resolved_resources": {"studio_resources": root.parent / "outside.json"}}
+            with self.assertRaises(ValueError):
+                save_project_authored_resource(outside, first)
 
     def test_catalog_map_and_visual_edges_resolve_relative_to_client_root(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -88,6 +121,29 @@ class StudioCoreTests(unittest.TestCase):
         self.assertEqual([{"mtype": 13361, "count": 10, "name": "Mang", "definition_found": True,
                            "position_status": "zone-configured; live spawn positions are not static MAP data"}],
                          overlay["monsters"])
+        self.assertEqual("project-resource:project-mang:npc:mangkeeper",
+                         next(npc for npc in overlay["npcs"] if npc["name"] == "MangKeeper")["resource_id"])
+
+    def test_project_npc_edit_overrides_stock_row_by_identity_after_rename(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "resources.json"
+            source.write_text(json.dumps({"format": "darkeden-studio-project-resources", "version": 1,
+                "resources": [{"resource_id": "project-resource:fixture:npc:one", "kind": "npc",
+                    "table": "NPC", "data": {"NPCID": 108, "Name": "Renamed Guide", "ZoneID": 8002,
+                    "SpriteType": 44, "Race": 4, "MainColor": 1, "SubColor": 1},
+                    "appearance_source_id": 108, "placement": {"zone_id": 8002, "x": 4, "y": 5,
+                    "direction": 1}}]}, indent=2), encoding="utf-8")
+            project = {"project_id": "fixture", "name": "Fixture", "project_root": root,
+                       "resolved_resources": {"studio_resources": source}}
+            catalog = {"entities": {"db:NPC:108": {"kind": "npc", "table": "NPC",
+                          "data": {"NPCID": 108, "Name": "Original Guide", "ZoneID": 8002,
+                                   "SpriteType": 44}}}, "dependencies": []}
+            overlay = map_server_overlay(catalog, [project], 8002)
+            matching = [npc for npc in overlay["npcs"] if str(npc["npc_id"]) == "108"]
+            self.assertEqual(1, len(matching))
+            self.assertEqual("Renamed Guide", matching[0]["name"])
+            self.assertEqual((4, 5), (matching[0]["position"]["x"], matching[0]["position"]["y"]))
 
     def test_stock_npc_placements_follow_global_catalog_triggers(self):
         with gzip.open(ROOT / "content/catalogs/resource-catalog.json.gz", "rt", encoding="utf-8") as stream:

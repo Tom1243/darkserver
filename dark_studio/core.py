@@ -18,6 +18,8 @@ from content_tools.text_encoding import decode_legacy_text
 
 PROJECT_FORMAT = "darkeden-content-project"
 PROJECT_VERSION = 1
+PROJECT_RESOURCES_FORMAT = "darkeden-studio-project-resources"
+PROJECT_RESOURCES_VERSION = 1
 
 
 def load_project(path: Path) -> dict[str, Any]:
@@ -62,6 +64,79 @@ def project_resource_roots(projects: list[dict[str, Any]]) -> dict[str, Path]:
     return roots
 
 
+def load_project_authored_resources(projects: list[dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
+    """Load editable project resources without inserting them into the generated catalog."""
+    result: list[tuple[str, dict[str, Any]]] = []
+    for project in projects:
+        source = project.get("resolved_resources", {}).get("studio_resources")
+        if not source or not Path(source).is_file():
+            continue
+        document = json.loads(Path(source).read_text(encoding="utf-8"))
+        if document.get("format") != PROJECT_RESOURCES_FORMAT or document.get("version") != PROJECT_RESOURCES_VERSION:
+            raise ValueError(f"unsupported authored-resource document: {source}")
+        seen = set()
+        for record in document.get("resources", []):
+            if not isinstance(record, dict) or not isinstance(record.get("data"), dict):
+                raise ValueError(f"invalid authored resource in {source}")
+            resource_id = str(record.get("resource_id", ""))
+            if not resource_id.startswith(f"project-resource:{project['project_id']}:"):
+                raise ValueError(f"resource identity does not belong to project {project['project_id']}: {resource_id}")
+            if resource_id in seen:
+                raise ValueError(f"duplicate authored resource identity {resource_id}")
+            seen.add(resource_id)
+            entity = {key: value for key, value in record.items()
+                      if key not in {"resource_id", "source_resource_id", "appearance_source_id", "placement", "provenance"}}
+            entity["_studio_resource"] = {
+                "resource_id": resource_id,
+                "project_id": project["project_id"],
+                "project_name": project["name"],
+                "source_path": Path(source).resolve().relative_to(Path(project["project_root"]).resolve()).as_posix(),
+                "source_resource_id": record.get("source_resource_id"),
+                "appearance_source_id": record.get("appearance_source_id"),
+                "placement": record.get("placement"),
+                "provenance": record.get("provenance", {}),
+            }
+            result.append((resource_id, entity))
+    return result
+
+
+def save_project_authored_resource(project: dict[str, Any], resource: dict[str, Any]) -> Path:
+    """Atomically save an editable entity to its declared project-owned source file."""
+    source = project.get("resolved_resources", {}).get("studio_resources")
+    if not source:
+        raise ValueError(f"project {project.get('project_id')} has no studio_resources source")
+    source = Path(source).resolve()
+    root = Path(project["project_root"]).resolve()
+    try:
+        source.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("authored-resource source must be inside its project root") from exc
+    resource_id = str(resource.get("resource_id", ""))
+    if not resource_id.startswith(f"project-resource:{project['project_id']}:"):
+        raise ValueError("authored resource identity must be namespaced to its owning project")
+    document = {"format": PROJECT_RESOURCES_FORMAT, "version": PROJECT_RESOURCES_VERSION, "resources": []}
+    if source.is_file():
+        document = json.loads(source.read_text(encoding="utf-8"))
+        if (document.get("format") != PROJECT_RESOURCES_FORMAT or
+                document.get("version") != PROJECT_RESOURCES_VERSION or
+                not isinstance(document.get("resources"), list)):
+            raise ValueError(f"refusing to overwrite unsupported authored-resource document: {source}")
+    records = list(document.get("resources", []))
+    replacement = dict(resource)
+    prior = next((index for index, row in enumerate(records) if row.get("resource_id") == resource_id), None)
+    if prior is None:
+        records.append(replacement)
+    else:
+        records[prior] = replacement
+    document = {"format": PROJECT_RESOURCES_FORMAT, "version": PROJECT_RESOURCES_VERSION,
+                "resources": records}
+    source.parent.mkdir(parents=True, exist_ok=True)
+    partial = source.with_name(source.name + ".partial")
+    partial.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    partial.replace(source)
+    return source
+
+
 def project_conflicts(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Report native ID claims; only explicit manifest overrides may share IDs."""
     owners: dict[tuple[str, str], list[str]] = {}
@@ -101,7 +176,8 @@ def resource_neighbors(catalog: dict[str, Any], resource_id: str) -> dict[str, l
     return {"dependencies": outgoing, "dependents": incoming}
 
 
-def categorized_entities(catalog: dict[str, Any], kind: str) -> list[tuple[str, dict[str, Any]]]:
+def categorized_entities(catalog: dict[str, Any], kind: str,
+                        project_entities: list[tuple[str, dict[str, Any]]] | None = None) -> list[tuple[str, dict[str, Any]]]:
     mapping = {"NPCs": {"npc"}, "Monsters": {"monster"}, "Items": {"item", "item_class"},
                "Quests": {"quest", "quest_source"}, "Dialogue": {"dialogue", "dialogue_script"},
                "Assets": {"client_file", "client_resource", "visual_resource", "zone"}}
@@ -113,8 +189,9 @@ def categorized_entities(catalog: dict[str, Any], kind: str) -> list[tuple[str, 
             return True
         return (kind == "Dialogue" and entity.get("kind") == "localized_resource_record" and
                 entity.get("record_kind") in {"NPCDialogue", "NPCChoice"})
-    return sorted(((rid, ent) for rid, ent in catalog.get("entities", {}).items()
-                   if include(ent)), key=lambda item: item[0])
+    rows = [(rid, ent) for rid, ent in catalog.get("entities", {}).items() if include(ent)]
+    rows.extend((rid, ent) for rid, ent in (project_entities or []) if include(ent))
+    return sorted(rows, key=lambda item: item[0])
 
 
 def catalog_entity_label(catalog: dict[str, Any], resource_id: str,
@@ -322,11 +399,23 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
                             rows["Triggers"].append(item)
                 except (OSError, UnicodeError, ValueError):
                     continue
+    for resource_id, entity in load_project_authored_resources(projects):
+        if entity.get("kind") != "npc" and entity.get("table") != "NPC":
+            continue
+        project_meta = entity.get("_studio_resource", {})
+        rows["NPC"].append({**entity.get("data", {}),
+                             "_studio_resource_id": resource_id,
+                             "_studio_resource": project_meta})
     # Keep source/project duplicates deterministic by preferring the last
     # authored row for the same native identity while retaining catalog rows.
+    # Names are mutable display data and must not create a second map NPC when
+    # a project editor renames an existing native identity.
     unique = {}
     for npc in rows["NPC"]:
-        unique[(str(npc.get("NPCID", "")), str(npc.get("Name", "")))] = npc
+        npc_id = str(npc.get("NPCID", ""))
+        zone_identity = str(npc.get("ZoneID", ""))
+        identity = ("npc-id", npc_id, zone_identity) if npc_id else ("name", str(npc.get("Name", "")))
+        unique[identity] = npc
     npc_rows = list(unique.values())
     zone_rows = [row for row in rows["ZoneInfo"] if str(row.get("ZoneID")) == str(zone_id)]
     zone = zone_rows[-1] if zone_rows else None
@@ -373,20 +462,36 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
     npcs = []
     for npc in npc_rows:
         name = str(npc.get("Name", ""))
-        location = next(iter(trigger_npcs.get(name, [])), None)
+        project_meta = npc.get("_studio_resource", {})
+        placement = project_meta.get("placement") or {}
+        project_location = ({"x": int(placement["x"]), "y": int(placement["y"]),
+                             "direction": int(placement.get("direction", 0)),
+                             "zone_id": int(placement.get("zone_id", npc.get("ZoneID", -1))),
+                             "evidence": "project-authored map placement"}
+                            if placement.get("x") is not None and placement.get("y") is not None else None)
+        location = project_location or next(iter(trigger_npcs.get(name, [])), None)
         if str(npc.get("ZoneID", "")) != str(zone_id) and not location:
+            continue
+        if location and location.get("zone_id", zone_id) != zone_id:
             continue
         coords = location or (dict(x=int(npc["X"]), y=int(npc["Y"])) if npc.get("X") is not None and npc.get("Y") is not None else None)
         display_name = translated_names.get(int(npc.get("NPCID", -1)), "") or decode_legacy_text(name)
+        appearance_id = project_meta.get("appearance_source_id")
         entry = {"name": name, "display_name": display_name,
                  "npc_id": npc.get("NPCID"), "sprite_type": npc.get("SpriteType"),
                  "race": npc.get("Race"), "main_color": int(npc.get("MainColor", 0) or 0),
                  "sub_color": int(npc.get("SubColor", 0) or 0), "position": coords,
-                 "position_status": "trigger-configured" if location else "configured" if coords else "zone association found; static position unresolved"}
+                 "position_status": "project-authored" if project_location else
+                                    "trigger-configured" if location else "configured" if coords else "zone association found; static position unresolved",
+                 "resource_id": npc.get("_studio_resource_id"),
+                 "project_resource": project_meta or None,
+                 "appearance_source_id": appearance_id,
+                 "definition": {key: value for key, value in npc.items() if not key.startswith("_studio_")}}
         if coords and resource_roots:
             try:
                 entry["visual_frames"] = resolve_creature_preview_frames(
-                    catalog, resource_roots, int(npc["NPCID"]), int(coords.get("direction", 0)),
+                    catalog, resource_roots, int(appearance_id if appearance_id is not None else npc["NPCID"]),
+                    int(coords.get("direction", 0)),
                     (entry["main_color"], entry["sub_color"]))
                 entry["visual_status"] = "catalog-resolved Creature.inf → CreatureSprite.inf → Creature.cfpk → Creature.ispk"
             except (OSError, ValueError, KeyError) as exc:
