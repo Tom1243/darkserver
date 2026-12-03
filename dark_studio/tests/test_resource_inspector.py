@@ -305,6 +305,29 @@ class ResourceInspectorTests(unittest.TestCase):
         self.assertEqual("MangKeeper", result["data"]["NPC"])
         self.assertEqual("Mang Hunt", result["quest_model"]["name"])
 
+    def test_quest_editor_respects_meet_npc_and_minigame_table_columns(self):
+        meet = {"kind": "quest", "table": "MeetNPCQuestInfo", "data": {
+            "QuestID": 12, "NPC": "Guide", "TargetNPCID": 108, "SecondNPCID": 0,
+            "TimeLimitSec": 600, "Race": 0, "MinGrade": 1, "MaxGrade": 255,
+            "RewardClass": 12, "EventQuest": 0, "QuestLevel": 0}}
+        meet_dialog = MissionQuestEditorDialog("Meet NPC", meet,
+            npc_choices=[("Guide", "Guide (NPC 1)")], monster_choices=[], item_choices=[],
+            npc_id_choices=[("108", "Smairovich · NPC 108")])
+        meet_result = meet_dialog.result_resource()
+        self.assertEqual(108, meet_result["data"]["TargetNPCID"])
+        self.assertNotIn("Goal", meet_result["data"])
+        self.assertEqual("meet_npc", meet_result["quest_model"]["objectives"][0]["type"])
+
+        game = {"kind": "quest", "table": "MiniGameQuestInfo", "data": {
+            "QuestID": 13, "NPC": "Guide", "GameType": 3, "TimeLimitSec": 600,
+            "Race": 0, "MinGrade": 1, "MaxGrade": 255, "RewardClass": 13,
+            "EventQuest": 0, "QuestLevel": 0}}
+        game_dialog = MissionQuestEditorDialog("Mini-game", game,
+            npc_choices=[("Guide", "Guide (NPC 1)")], monster_choices=[], item_choices=[])
+        game_result = game_dialog.result_resource()
+        self.assertEqual(3, game_result["data"]["GameType"])
+        self.assertNotIn("Goal", game_result["data"])
+
     def test_dynamic_dialogue_editor_writes_native_script_and_answeredby_branch_metadata(self):
         source = {"kind": "dialogue", "table": "Script", "data": {
             "ScriptID": 16001, "OwnerID": "MangKeeper", "Subject": "Welcome.\nChoose a path.",

@@ -802,7 +802,7 @@ class MissionQuestEditorDialog(QDialog):
     RACES = ((0, "Slayer"), (1, "Vampire"), (2, "Ousters"))
 
     def __init__(self, title: str, entity: dict[str, Any], *, npc_choices,
-                 monster_choices, item_choices, parent=None):
+                 monster_choices, item_choices, npc_id_choices=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle(title)
         self.resize(760, 760)
@@ -810,6 +810,7 @@ class MissionQuestEditorDialog(QDialog):
         self.npc_choices = list(npc_choices)
         self.monster_choices = list(monster_choices)
         self.item_choices = list(item_choices)
+        self.npc_id_choices = list(npc_id_choices or [])
         data = self.original.setdefault("data", {})
         presentation = self.original.setdefault("presentation", {})
         model = self.original.get("quest_model", {})
@@ -837,18 +838,38 @@ class MissionQuestEditorDialog(QDialog):
         objective_box = QGroupBox("Objective")
         objective_form = QFormLayout(objective_box)
         table = str(self.original.get("table", "MonsterKillQuestInfo"))
-        self.target = self._search_combo(self.monster_choices if table == "MonsterKillQuestInfo" else self.item_choices)
-        target_value = (data.get("TargetSType", objective.get("target_sprite_type")) if table == "MonsterKillQuestInfo"
-                        else f"{data.get('TargetIClass', objective.get('item_class', ''))}:{data.get('TargetIType', objective.get('item_type', ''))}")
-        self._set_combo_text(self.target, str(target_value or ""))
+        self.target = None
+        self.second_target = None
+        self.game_type = None
+        if table == "MonsterKillQuestInfo":
+            self.target = self._search_combo(self.monster_choices)
+            target_value = data.get("TargetSType", objective.get("target_sprite_type"))
+            objective_form.addRow("Monster appearance target (SType)", self.target)
+        elif table == "GatherItemQuestInfo":
+            self.target = self._search_combo(self.item_choices)
+            target_value = f"{data.get('TargetIClass', objective.get('item_class', ''))}:{data.get('TargetIType', objective.get('item_type', ''))}"
+            objective_form.addRow("Item target (IClass:IType)", self.target)
+        elif table == "MeetNPCQuestInfo":
+            self.target = self._search_combo(self.npc_id_choices)
+            self.second_target = self._search_combo([("0", "No second NPC")] + self.npc_id_choices)
+            target_value = data.get("TargetNPCID", objective.get("target_npc_id", ""))
+            self._set_combo_text(self.second_target, str(data.get("SecondNPCID", objective.get("second_npc_id", "0"))))
+            objective_form.addRow("NPC to meet", self.target)
+            objective_form.addRow("Optional second NPC", self.second_target)
+        else:
+            self.game_type = self._spin(data.get("GameType", objective.get("game_type", 0)), 0, 2_147_483_647)
+            target_value = None
+            objective_form.addRow("Native game type", self.game_type)
+        if self.target is not None:
+            self._set_combo_text(self.target, str(target_value or ""))
         if not presentation.get("title"):
             family = "Hunt" if table == "MonsterKillQuestInfo" else "Gather" if table == "GatherItemQuestInfo" else "Mission"
-            target_label = self.target.currentText().strip()
+            target_label = self.target.currentText().strip() if self.target is not None else ""
             if target_label:
                 self.title_edit.setText(f"{family}: {target_label[:72]}")
         self.goal = self._spin(data.get("Goal", objective.get("count", 1)), 1, 1_000_000)
-        objective_form.addRow("Target", self.target)
-        objective_form.addRow("Required count", self.goal)
+        if "Goal" in data:
+            objective_form.addRow("Required count", self.goal)
         if table == "MonsterKillQuestInfo":
             self.chief = QCheckBox("Chief monsters only")
             self.chief.setChecked(str(data.get("IsChief", objective.get("chief_only", 0))).casefold() not in {"0", "false", ""})
@@ -940,13 +961,15 @@ class MissionQuestEditorDialog(QDialog):
         data["Race"] = preserve_type("Race", self.race.currentData())
         data["MinGrade"] = preserve_type("MinGrade", self.min_grade.value())
         data["MaxGrade"] = preserve_type("MaxGrade", self.max_grade.value())
-        data["Goal"] = preserve_type("Goal", self.goal.value())
+        if "Goal" in data:
+            data["Goal"] = preserve_type("Goal", self.goal.value())
         data["TimeLimitSec"] = preserve_type("TimeLimitSec", self.time_limit.value())
         data["RewardClass"] = preserve_type("RewardClass", self.reward_class.value())
         data["EventQuest"] = preserve_type("EventQuest", int(self.event.isChecked()))
         data["QuestLevel"] = preserve_type("QuestLevel", self.quest_level.value())
         table = result.get("table")
-        target = str(self.target.currentData() if self.target.currentData() is not None else self.target.currentText()).strip()
+        target = (str(self.target.currentData() if self.target.currentData() is not None else self.target.currentText()).strip()
+                  if self.target is not None else "")
         if table == "MonsterKillQuestInfo":
             data["TargetSType"] = preserve_type("TargetSType", int(target.split(" · ", 1)[0]) if target.split(" · ", 1)[0].isdigit() else 0)
             data["IsChief"] = preserve_type("IsChief", int(self.chief.isChecked()))
@@ -954,6 +977,13 @@ class MissionQuestEditorDialog(QDialog):
             parts = target.split(":", 1)
             data["TargetIClass"] = preserve_type("TargetIClass", int(parts[0]) if parts and parts[0].isdigit() else 0)
             data["TargetIType"] = preserve_type("TargetIType", int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0)
+        elif table == "MeetNPCQuestInfo":
+            data["TargetNPCID"] = preserve_type("TargetNPCID", int(target) if target.isdigit() else 0)
+            second_target = str(self.second_target.currentData() if self.second_target.currentData() is not None
+                                else self.second_target.currentText()).strip()
+            data["SecondNPCID"] = preserve_type("SecondNPCID", int(second_target) if second_target.isdigit() else 0)
+        elif table == "MiniGameQuestInfo":
+            data["GameType"] = preserve_type("GameType", self.game_type.value())
         result["presentation"] = {**result.get("presentation", {}), "title": self.title_edit.text().strip(),
                                   "description": self.description_edit.toPlainText()}
         model = result.setdefault("quest_model", {})
@@ -971,6 +1001,11 @@ class MissionQuestEditorDialog(QDialog):
         elif table == "GatherItemQuestInfo":
             model["objectives"] = [{"type": "gather_item", "item_class": data["TargetIClass"],
                                     "item_type": data["TargetIType"], "count": data["Goal"]}]
+        elif table == "MeetNPCQuestInfo":
+            model["objectives"] = [{"type": "meet_npc", "target_npc_id": data["TargetNPCID"],
+                                    "second_npc_id": data["SecondNPCID"]}]
+        elif table == "MiniGameQuestInfo":
+            model["objectives"] = [{"type": "mini_game", "game_type": data["GameType"]}]
         model.setdefault("prerequisites", [])
         reward_key = str(self.reward_item.currentData() if self.reward_item.currentData() is not None
                          else self.reward_item.currentText()).strip()

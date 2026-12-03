@@ -2232,7 +2232,7 @@ class MainWindow(QMainWindow):
 
     def _quest_editor_choices(self):
         records = list(self.catalog.get("entities", {}).items()) + getattr(self, "project_authored_resources", [])
-        npcs, monsters, items = {}, {}, {}
+        npcs, monsters, items, npc_ids = {}, {}, {}, {}
         for rid, entity in records:
             data = entity.get("data", {}) if isinstance(entity.get("data"), dict) else {}
             table = str(entity.get("table", ""))
@@ -2242,6 +2242,11 @@ class MainWindow(QMainWindow):
                 name = str(data.get("Name", ""))
                 if name:
                     npcs.setdefault(name, []).append(f"NPC {data.get('NPCID', '?')} · zone {data.get('ZoneID', '?')}{suffix}")
+                    try:
+                        npc_id = str(int(data.get("NPCID")))
+                        npc_ids.setdefault(npc_id, []).append(f"{decode_legacy_text(name)} · NPC {npc_id} · zone {data.get('ZoneID', '?')}{suffix}")
+                    except (TypeError, ValueError):
+                        pass
             if entity.get("kind") == "monster" or table == "MonsterInfo":
                 try: stype = str(int(data.get("SType")))
                 except (TypeError, ValueError): continue
@@ -2256,10 +2261,12 @@ class MainWindow(QMainWindow):
                 [(value, f"SType {value} · {', '.join(sorted(set(names), key=str.casefold))}"
                   + (" · shared target; native quest checks SType, not MType" if len(set(names)) > 1 else ""))
                  for value, names in sorted(monsters.items(), key=lambda item: int(item[0]))],
-                [(value, label) for value, label in sorted(items.items(), key=lambda item: item[0])])
+                [(value, label) for value, label in sorted(items.items(), key=lambda item: item[0])],
+                [(value, "; ".join(sorted(set(labels), key=str.casefold)))
+                 for value, labels in sorted(npc_ids.items(), key=lambda item: int(item[0]))])
 
     def _dialogue_editor_choices(self, source_id: str | None = None):
-        npc_choices, _monsters, _items = self._quest_editor_choices()
+        npc_choices, _monsters, _items, _npc_ids = self._quest_editor_choices()
         quests, scripts = [], []
         for rid, entity in list(self.catalog.get("entities", {}).items()) + self.project_authored_resources:
             model = entity.get("quest_model", {})
@@ -2350,10 +2357,10 @@ class MainWindow(QMainWindow):
             appearance_source = resource["data"].get("NPCID")
         title_prefix = ("Create" if create else "Duplicate" if duplicate else "Edit")
         if kind == "quest" and table in {"MonsterKillQuestInfo", "GatherItemQuestInfo", "MeetNPCQuestInfo", "MiniGameQuestInfo"}:
-            npc_choices, monster_choices, item_choices = self._quest_editor_choices()
+            npc_choices, monster_choices, item_choices, npc_id_choices = self._quest_editor_choices()
             dialog = MissionQuestEditorDialog(f"{title_prefix} mission quest in {project['name']}",
                 resource, npc_choices=npc_choices, monster_choices=monster_choices,
-                item_choices=item_choices, parent=self)
+                item_choices=item_choices, npc_id_choices=npc_id_choices, parent=self)
         elif kind == "dialogue" and table == "Script":
             npc_choices, quest_choices, script_choices, english_candidates = self._dialogue_editor_choices(source_resource_id)
             dialog = DynamicDialogueEditorDialog(f"{title_prefix} conversation in {project['name']}",
