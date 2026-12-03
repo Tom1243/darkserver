@@ -905,7 +905,7 @@ class MissionQuestEditorDialog(QDialog):
         self.reward_item = self._search_combo(self.item_choices)
         related = self.original.get("related_records", {}).get("item_reward", {})
         self.reward_id = self._spin(related.get("RewardID", 0), 0, 2_147_483_647)
-        item_key = f"{related.get('IClass', '')}:{related.get('IType', '')}" if related else ""
+        item_key = f"{related.get('IClass', '')}:{related.get('IType', '')}" if related.get("IClass") is not None else ""
         self._set_combo_text(self.reward_item, item_key)
         self.reward_option = QLineEdit(str(related.get("OptionType", "")))
         self.reward_time = self._spin(related.get("TimeLimitSec", 0), 0, 2_147_483_647)
@@ -943,7 +943,9 @@ class MissionQuestEditorDialog(QDialog):
     def _set_combo_text(combo, value):
         index = combo.findData(str(value))
         if index >= 0: combo.setCurrentIndex(index)
-        else: combo.setEditText(str(value))
+        else:
+            combo.setCurrentIndex(-1)
+            combo.setEditText(str(value))
 
     @staticmethod
     def _suggest_title(data, objective):
@@ -1079,7 +1081,7 @@ class DynamicDialogueEditorDialog(QDialog):
         self.translation.setText("English translation candidates (unverified mapping):\n" +
             ("\n".join(str(value) for value in candidates) if candidates else "No English candidate linked; original source text remains editable."))
         self.translation.setWordWrap(True); root.addWidget(self.translation)
-        self.add_choice.clicked.connect(self._add_row)
+        self.add_choice.clicked.connect(lambda: self._add_row())
         self.remove_choice.clicked.connect(self._remove_row)
         self.choices.itemChanged.connect(self._update_preview)
         self.choices.cellChanged.connect(self._update_preview)
@@ -1127,7 +1129,7 @@ class DynamicDialogueEditorDialog(QDialog):
         index = action_box.findText(action)
         if index >= 0: action_box.setCurrentIndex(index)
         target_box = QComboBox(); target_box.setEditable(False)
-        action_box.currentIndexChanged.connect(lambda _index, r=row: self._branch_action_changed(r))
+        action_box.currentIndexChanged.connect(lambda _index, box=action_box: self._branch_action_changed(next((i for i in range(self.choices.rowCount()) if self.choices.cellWidget(i, 2) is box), -1)))
         target_box.currentTextChanged.connect(self._update_preview)
         self.choices.setCellWidget(row, 2, action_box); self.choices.setCellWidget(row, 3, target_box)
         self._set_branch_target(row, target)

@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDockWidget, QFileDialog
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QSplitter, QTabWidget, QTextEdit, QToolBar, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget, QComboBox, QInputDialog, QPushButton, QProgressBar,
-    QScrollArea, QFormLayout, QGroupBox, QSpinBox, QDialog)
+    QScrollArea, QFormLayout, QGroupBox, QSpinBox, QDialog, QStackedWidget, QDialogButtonBox)
 
 from core import (categorized_entities, discover_projects, load_catalog, load_map,
                   resolve_catalog_asset_path,
@@ -1231,6 +1231,143 @@ class CatalogPage(QWidget):
             self._load_index()
 
 
+class StoryPage(CatalogPage):
+    """Searchable shelf with a flow outline and an in-place project editor."""
+    open_step = Signal(str, str, dict, str)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        shelf = QWidget()
+        shelf.setLayout(self.layout())
+        root = QVBoxLayout(self)
+        split = QSplitter(Qt.Orientation.Horizontal)
+        root.addWidget(split)
+        split.addWidget(shelf)
+        self.shelf = shelf
+        if self.title == "Quests":
+            self.mission_type = QComboBox()
+            for label, table in (("Hunt monsters", "MonsterKillQuestInfo"),
+                                 ("Gather items", "GatherItemQuestInfo"),
+                                 ("Meet an NPC", "MeetNPCQuestInfo"),
+                                 ("Play a mini-game", "MiniGameQuestInfo")):
+                self.mission_type.addItem(label, table)
+            self.mission_type.setToolTip("Objective for a new quest")
+            shelf.layout().insertWidget(1, self.mission_type)
+        self.duplicate_button.hide()
+        self.stack = QStackedWidget()
+        split.addWidget(self.stack)
+        split.setStretchFactor(1, 1)
+        split.setSizes([290, 720])
+        self.outline = QWidget()
+        layout = QVBoxLayout(self.outline)
+        self.heading = QLabel("Select a resource")
+        self.heading.setWordWrap(True)
+        self.heading.setStyleSheet("font-size:20px;font-weight:bold;padding:8px")
+        layout.addWidget(self.heading)
+        self.flow = QTreeWidget()
+        self.flow.setHeaderHidden(True)
+        self.flow.setWordWrap(True)
+        self.flow.setIndentation(32)
+        self.flow.setStyleSheet("QTreeWidget {background:#171d24;border:0;padding:8px;}"
+                                "QTreeWidget::item {padding:9px;background:#293542;border-bottom:2px solid #171d24;}"
+                                "QTreeWidget::item:selected {background:#405d70;color:white;}")
+        layout.addWidget(self.flow)
+        self.action = QPushButton("Edit selected step")
+        layout.addWidget(self.action)
+        self.stack.addWidget(self.outline)
+        self.selection = None
+        self.action.setEnabled(False)
+        self.action.clicked.connect(self.edit_step)
+        self.flow.itemDoubleClicked.connect(lambda *_: self.edit_step())
+        self.resource_selected.connect(self.describe)
+        self.listing.currentItemChanged.connect(self._clear_flow_if_empty)
+
+    def _clear_flow_if_empty(self, current, previous):
+        if current is None:
+            self.selection = None
+            self.heading.setText("Select a resource")
+            self.flow.clear()
+            self.action.setEnabled(False)
+
+    def describe(self, rid, entity):
+        self.selection = (rid, entity)
+        self.action.setEnabled(True)
+        self.heading.setText(catalog_entity_label(self.catalog, rid, entity, self.display_language))
+        self.flow.clear()
+        def node(parent, label, field):
+            item = QTreeWidgetItem(parent, [str(label)])
+            item.setData(0, Qt.ItemDataRole.UserRole, field)
+            return item
+        data = entity.get("data", {})
+        if self.title == "Dialogue":
+            model = entity.get("dialogue_model", {})
+            prompt = node(self.flow, decode_legacy_text(data.get("Subject")) or "NPC greeting", "prompt")
+            branches = entity.get("studio_dialogue", {}).get("branches", [])
+            for index, choice in enumerate(model.get("content_segments", [])):
+                answer = node(prompt, decode_legacy_text(choice), f"answer_{index}")
+                if index < len(branches):
+                    branch = branches[index]
+                    node(answer, branch.get("action", "") + "  " + str(branch.get("target", "")), f"answer_{index}")
+            node(prompt, "+ Add response", "add_choice")
+        else:
+            model = entity.get("quest_model", {})
+            giver = model.get("starting_npc", {})
+            owner = data.get("NPC") or (giver.get("name") if isinstance(giver, dict) else "")
+            start = node(self.flow, "Quest giver   ·   " + (decode_legacy_text(owner) or "Unspecified"), "npc")
+            eligibility = model.get("eligibility", {})
+            if isinstance(eligibility, dict) and "Race" in eligibility:
+                race = {"0": "Slayer", "1": "Vampire", "2": "Ousters"}.get(str(eligibility["Race"]), "Unknown race")
+                node(start, f"{race}  ·  Grades {eligibility.get('MinGrade', '?')}–{eligibility.get('MaxGrade', '?')}", "race")
+            for step in model.get("objectives", []):
+                if isinstance(step, dict):
+                    objective = step.get("type", step.get("tag", "Objective"))
+                    title = {"kill_monster": "Hunt monsters", "gather_item": "Gather items",
+                             "meet_npc": "Meet an NPC", "mini_game": "Play a mini-game"}.get(objective, objective)
+                    card = node(start, title, "target")
+                    for key, value in step.items():
+                        if key not in {"type", "tag"} and value is not None:
+                            node(card, f"{key.replace('_', ' ').capitalize()}   {value}", "goal" if key == "count" else "target")
+            reward = node(start, "Reward", "reward_item")
+            if "RewardClass" in data:
+                node(reward, f"Reward group   {data['RewardClass']}", "reward_item")
+        self.flow.expandAll()
+        self.action.setText("Edit selected step" if entity.get("_studio_resource") else "Copy to project and edit")
+
+    def edit_step(self):
+        if self.selection:
+            item = self.flow.currentItem()
+            self.open_step.emit(self.title, *self.selection,
+                                item.data(0, Qt.ItemDataRole.UserRole) if item else "")
+
+    def embed(self, dialog, save, field):
+        self.shelf.setEnabled(False)
+        dialog.setWindowFlags(Qt.WindowType.Widget)
+        self.stack.addWidget(dialog)
+        self.stack.setCurrentWidget(dialog)
+        buttons = dialog.findChild(QDialogButtonBox)
+        buttons.accepted.disconnect()
+        buttons.rejected.disconnect()
+        def finish():
+            self.stack.setCurrentWidget(self.outline)
+            self.stack.removeWidget(dialog)
+            dialog.deleteLater()
+            self.shelf.setEnabled(True)
+        buttons.accepted.connect(lambda: finish() if save() else None)
+        buttons.rejected.connect(finish)
+        if field.startswith("answer_") and hasattr(dialog, "choices"):
+            row = int(field.split("_")[1])
+            dialog.choices.setCurrentCell(row, 1)
+            dialog.choices.editItem(dialog.choices.item(row, 1))
+        target = getattr(dialog, field, None)
+        if target is not None:
+            target.setFocus()
+            if field == "add_choice":
+                target.click()
+            scroll = dialog.findChild(QScrollArea)
+            if scroll:
+                scroll.ensureWidgetVisible(target)
+
+
 class MapsPage(QWidget):
     map_selected = Signal(Path, dict)
     display_language_changed = Signal(str)
@@ -1617,7 +1754,10 @@ class MainWindow(QMainWindow):
         self.details_panel.inline_save_requested.connect(self.save_inline_resource)
         self.details_panel.inline_discarded.connect(self._discard_pending_inline_resource)
         for title in ("NPCs", "Monsters", "Items", "Quests", "Dialogue", "Assets"):
-            page = CatalogPage(title, self.catalog, self.project_authored_resources, defer_load=True)
+            page_type = StoryPage if title in {"Quests", "Dialogue"} else CatalogPage
+            page = page_type(title, self.catalog, self.project_authored_resources, defer_load=True)
+            if isinstance(page, StoryPage):
+                page.open_step.connect(self._open_story_step)
             page.resource_selected.connect(self.show_resource)
             page.create_requested.connect(self.create_resource_for_category)
             page.duplicate_requested.connect(self.duplicate_resource)
@@ -1667,6 +1807,11 @@ class MainWindow(QMainWindow):
         page = self.tabs.widget(index)
         if isinstance(page, CatalogPage):
             page.ensure_loaded()
+            if isinstance(page, StoryPage) and page.listing.count():
+                if page.listing.currentRow() < 0:
+                    page.listing.setCurrentRow(0)
+                else:
+                    page._selected(page.listing.currentItem(), None)
 
     def _make_maps_page(self):
         page = MapsPage(self.projects, self.catalog, self.client_root,
@@ -2133,17 +2278,27 @@ class MainWindow(QMainWindow):
         if page:
             page.ensure_loaded()
         if kind == "quest":
-            seed = next((copy.deepcopy(entity) for _rid, entity in (page.all_entities if page else [])
-                         if entity.get("quest_model", {}).get("format") == "database_mission_quest"
-                         and entity.get("table") == "MonsterKillQuestInfo"), None)
-            template = seed or {"kind": "quest", "table": "MonsterKillQuestInfo", "data": {
+            template = {"kind": "quest", "table": "MonsterKillQuestInfo", "data": {
                 "QuestID": 0, "NPC": "", "TargetSType": 0, "IsChief": 0, "Goal": 1,
                 "TimeLimitSec": 3600, "Race": 0, "MinGrade": 1, "MaxGrade": 255,
                 "RewardClass": 0, "EventQuest": 0, "QuestLevel": 0}}
             template.pop("_studio_resource", None)
             template["kind"] = "quest"
-            template["table"] = "MonsterKillQuestInfo"
-            template["presentation"] = {"title": "New monster hunt", "description": ""}
+            if isinstance(page, StoryPage):
+                table = page.mission_type.currentData()
+                template["table"] = table
+                data = template["data"]
+                if table != "MonsterKillQuestInfo":
+                    del data["TargetSType"], data["IsChief"]
+                    if table == "GatherItemQuestInfo":
+                        data.update(TargetIClass=0, TargetIType=0)
+                    elif table == "MeetNPCQuestInfo":
+                        del data["Goal"]
+                        data.update(TargetNPCID=0, SecondNPCID=0)
+                    else:
+                        del data["Goal"]
+                        data["GameType"] = 0
+            template["presentation"] = {"title": "New quest", "description": ""}
             return template
         if kind == "dialogue":
             template = {"kind": "dialogue", "table": "Script", "data": {
@@ -2289,9 +2444,15 @@ class MainWindow(QMainWindow):
                 sorted(set(scripts), key=lambda item: (not item[0].isdigit(),
                       int(item[0]) if item[0].isdigit() else item[0])), translations)
 
+    def _open_story_step(self, category, rid, entity, field):
+        project_id = entity.get("_studio_resource", {}).get("project_id")
+        project = next((p for p in self.projects if p["project_id"] == project_id), None)
+        self._launch_resource_editor(self._category_kind(category), entity, rid,
+                                     duplicate=project is None, project=project, field=field)
+
     def _launch_resource_editor(self, kind: str, entity: dict[str, Any], source_id: str | None,
                                 *, duplicate: bool, create: bool = False,
-                                project: dict[str, Any] | None = None):
+                                project: dict[str, Any] | None = None, field=""):
         project = project or self._selected_authoring_project()
         if not project:
             QMessageBox.information(self, "Choose a project", "Select a project that declares an authored-resource source first.")
@@ -2301,7 +2462,7 @@ class MainWindow(QMainWindow):
         resource.setdefault("kind", kind)
         resource.setdefault("data", {})
         table = str(resource.get("table", ""))
-        if kind == "quest" and not table:
+        if kind == "quest" and not table and not resource.get("quest_model"):
             table = "MonsterKillQuestInfo"
             resource["table"] = table
         if kind == "dialogue" and not table:
@@ -2371,49 +2532,62 @@ class MainWindow(QMainWindow):
                 title_prefix + f" {kind.title()} in {project['name']}",
                 resource, kind=kind, npc_choices=self._npc_appearance_choices(), placement=placement,
                 appearance_source_id=appearance_source, parent=self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
+        page = self.tabs.currentWidget()
+        def save():
+            try:
+                edited = dialog.result_resource()
+            except ValueError as exc:
+                QMessageBox.warning(self, "Invalid resource values", str(exc)); return
+            if existing_resource_id:
+                resource_id = str(existing_resource_id)
+            else:
+                resource_id = f"project-resource:{project['project_id']}:{kind}:{uuid.uuid4().hex[:12]}"
+            edited.update({"resource_id": resource_id, "kind": kind,
+                           "table": resource.get("table", ""),
+                           "source_resource_id": source_resource_id,
+                           "provenance": {"project_id": project["project_id"],
+                                          "source_resource_id": source_resource_id,
+                                          "operation": "create" if create else "duplicate" if duplicate else "edit",
+                                          "native_identity_field": identity_field}})
+            if identity_field:
+                identity_value = str(edited.get("data", {}).get(identity_field, ""))
+                for other_id, other in list(self.catalog.get("entities", {}).items()) + self.project_authored_resources:
+                    if other_id == existing_resource_id:
+                        continue
+                    if str(other.get("table", "")) != str(edited.get("table", "")):
+                        continue
+                    if str(other.get("data", {}).get(identity_field, "")) == identity_value:
+                        QMessageBox.warning(self, "Identity already in use",
+                            f"{identity_field} {identity_value} already exists in {edited.get('table')}. "
+                            "Choose an unused native identity before saving this project resource.")
+                        return
+            try:
+                saved_path = save_project_authored_resource(project, edited)
+                self._reload_project_authored_resources()
+                saved_entity = self.authored_resource_by_id[resource_id]
+                self.show_resource(resource_id, saved_entity)
+                self.validation.setPlainText(f"Saved project resource · {project['name']}\n"
+                    f"Source: {saved_path.relative_to(project['project_root']).as_posix()}\n"
+                    f"Provenance: {source_resource_id or 'created in this project'}\n"
+                    "Original catalog records and installed resources were not modified.")
+                self.build_output.setPlainText(f"Saved project-owned source: {saved_path}\n"
+                                               "No generated catalog, base SQL, or installed resource was changed.")
+                self._refresh_current_map_overlay()
+                if isinstance(page, StoryPage):
+                    page.search.clear()
+                    for index in range(page.listing.count()):
+                        if page.listing.item(index).data(Qt.ItemDataRole.UserRole) == resource_id:
+                            page.listing.setCurrentRow(index)
+                            break
+                return True
+            except (OSError, ValueError, KeyError) as exc:
+                QMessageBox.critical(self, "Could not save project resource", str(exc))
+        if isinstance(page, StoryPage):
+            if page.stack.currentWidget() is page.outline:
+                page.embed(dialog, save, field)
             return
-        try:
-            edited = dialog.result_resource()
-        except ValueError as exc:
-            QMessageBox.warning(self, "Invalid resource values", str(exc)); return
-        if existing_resource_id:
-            resource_id = str(existing_resource_id)
-        else:
-            resource_id = f"project-resource:{project['project_id']}:{kind}:{uuid.uuid4().hex[:12]}"
-        edited.update({"resource_id": resource_id, "kind": kind,
-                       "table": resource.get("table", ""),
-                       "source_resource_id": source_resource_id,
-                       "provenance": {"project_id": project["project_id"],
-                                      "source_resource_id": source_resource_id,
-                                      "operation": "create" if create else "duplicate" if duplicate else "edit",
-                                      "native_identity_field": identity_field}})
-        if identity_field:
-            identity_value = str(edited.get("data", {}).get(identity_field, ""))
-            for other_id, other in list(self.catalog.get("entities", {}).items()) + self.project_authored_resources:
-                if other_id == existing_resource_id:
-                    continue
-                if str(other.get("table", "")) != str(edited.get("table", "")):
-                    continue
-                if str(other.get("data", {}).get(identity_field, "")) == identity_value:
-                    QMessageBox.warning(self, "Identity already in use",
-                        f"{identity_field} {identity_value} already exists in {edited.get('table')}. "
-                        "Choose an unused native identity before saving this project resource.")
-                    return
-        try:
-            saved_path = save_project_authored_resource(project, edited)
-            self._reload_project_authored_resources()
-            saved_entity = self.authored_resource_by_id[resource_id]
-            self.show_resource(resource_id, saved_entity)
-            self.validation.setPlainText(f"Saved project resource · {project['name']}\n"
-                f"Source: {saved_path.relative_to(project['project_root']).as_posix()}\n"
-                f"Provenance: {source_resource_id or 'created in this project'}\n"
-                "Original catalog records and installed resources were not modified.")
-            self.build_output.setPlainText(f"Saved project-owned source: {saved_path}\n"
-                                           "No generated catalog, base SQL, or installed resource was changed.")
-            self._refresh_current_map_overlay()
-        except (OSError, ValueError, KeyError) as exc:
-            QMessageBox.critical(self, "Could not save project resource", str(exc))
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            save()
 
     def _reload_project_authored_resources(self):
         self.project_authored_resources = load_project_authored_resources(self.projects)
@@ -2540,7 +2714,7 @@ class MainWindow(QMainWindow):
                     fields.append((key.replace("_", " ").title(), value))
         if not fields:
             fields = [("Source table", table or "Not specified"), ("Record identity", entity.get("key", rid))]
-        if creature_id is not None:
+        if kind in {"npc", "monster"} and creature_id is not None:
             try:
                 appearance_id = entity.get("_studio_resource", {}).get("appearance_source_id")
                 if appearance_id is not None:
@@ -2940,6 +3114,14 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Dark Eden Studio", "Initial development milestone\n\nLoads real map sources and the unified resource catalog through shared content_tools codecs. Map texture preview requires active client asset relationships in the selected catalog.")
 
     def closeEvent(self, event):
+        for index in range(self.tabs.count()):
+            page = self.tabs.widget(index)
+            if isinstance(page, StoryPage) and page.stack.currentWidget() is not page.outline:
+                self.tabs.setCurrentIndex(index)
+                if QMessageBox.question(self, "Open project editor",
+                        "Close Studio and discard the open editor draft?") != QMessageBox.StandardButton.Yes:
+                    event.ignore()
+                    return
         if not self._confirm_pending_project_changes("closing Studio"):
             event.ignore()
             return

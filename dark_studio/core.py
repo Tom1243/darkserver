@@ -179,7 +179,12 @@ def project_conflicts(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def load_catalog(path: Path) -> dict[str, Any]:
-    return load_resource_catalog(Path(path))
+    catalog = load_resource_catalog(Path(path))
+    outgoing = {}
+    for edge in catalog.get("dependencies", []):
+        outgoing.setdefault(edge.get("from"), []).append(edge)
+    catalog["_outgoing"] = outgoing
+    return catalog
 
 
 def resource_neighbors(catalog: dict[str, Any], resource_id: str) -> dict[str, list[dict[str, Any]]]:
@@ -263,7 +268,8 @@ def catalog_entity_label(catalog: dict[str, Any], resource_id: str,
             if data_text:
                 label = "English dialogue candidate" if entity.get("record_kind") == "NPCDialogue" else "English choice candidate"
                 return f"{label} · {data_text}"
-        for edge in catalog.get("dependencies", []):
+        outgoing = catalog["_outgoing"].get(resource_id, []) if "_outgoing" in catalog else catalog.get("dependencies", [])
+        for edge in outgoing:
             if edge.get("from") != resource_id or edge.get("relation") != "has_locale_variant":
                 continue
             localized = catalog.get("entities", {}).get(str(edge.get("to", "")), {})
@@ -273,7 +279,7 @@ def catalog_entity_label(catalog: dict[str, Any], resource_id: str,
                     return str(name)
         if entity.get("table") == "Script":
             script_id = str(data.get("ScriptID", resource_id.rsplit(":", 1)[-1]))
-            related = [edge for edge in catalog.get("dependencies", []) if edge.get("from") == resource_id]
+            related = [edge for edge in outgoing if edge.get("from") == resource_id]
             candidate = next((catalog.get("entities", {}).get(str(edge.get("to", "")), {}).get("data", {}).get("english")
                               for edge in related if edge.get("relation") == "has_script_translation_candidate"
                               and catalog.get("entities", {}).get(str(edge.get("to", "")), {}).get("data", {}).get("english")), None)
