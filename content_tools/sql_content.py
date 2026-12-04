@@ -472,7 +472,8 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
     deployed_tables = 0
     for path in docs:
         doc = json.loads(path.read_text(encoding="utf-8"))
-        if doc.get("format") != "darkeden-sql-table" or doc.get("version") != 1:
+        additions = doc.get("format") == "darkeden-sql-additions"
+        if (not additions and doc.get("format") != "darkeden-sql-table") or doc.get("version") != 1:
             raise SqlContentError(f"{path}: unsupported source format/version")
         table = doc.get("table")
         if path.stem != table or table not in schema_tables:
@@ -530,6 +531,8 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
         # Keep source-only structures in the authoring set, but never emit
         # deployment statements for tables without established safe identities.
         if not can_deploy:
+            if additions:
+                raise SqlContentError(f"{table}: project additions require a deployable table")
             if doc.get("deployable") or meta.get("deployable"):
                 raise SqlContentError(f"{table}: source-only table cannot be marked deployable")
             continue
@@ -537,7 +540,12 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
         seed_records = [dict(zip(columns, values)) for values in parse_seed_rows(seed_sql, table)]
         baseline_by_key = {tuple(row[name] for name in upsert_key): row for row in seed_records}
         source_by_key = {tuple(row[name] for name in upsert_key): row for row in doc.get("rows", [])}
-        removed = sorted(set(baseline_by_key) - set(source_by_key), key=repr)
+        if additions and requested_deletes:
+            raise SqlContentError(f"{table}: project additions require a deployable table and cannot delete rows")
+        collisions = source_by_key.keys() & baseline_by_key.keys()
+        if additions and collisions:
+            raise SqlContentError(f"{table}: project additions claim existing seed identities {sorted(collisions, key=repr)!r}")
+        removed = [] if additions else sorted(set(baseline_by_key) - set(source_by_key), key=repr)
         all_deletes = sorted(set(removed) | set(delete_identities), key=repr)
         if all_deletes and not allow_deletions:
             raise SqlContentError(f"{table}: {len(all_deletes)} rows are marked for deletion; pass --allow-deletions after review")

@@ -1,0 +1,29 @@
+{
+  "format": "darkeden-sql-additions",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "Script",
+  "primary_key": [
+    "ScriptID"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "ScriptID"
+  ],
+  "seed_sha256": "c54ffa19cf17b059547424ec234fb80eee56cf3b568ed8d548517aa24e964b52",
+  "columns": [
+    "ScriptID",
+    "OwnerID",
+    "Subject",
+    "Content"
+  ],
+  "rows": [
+    {
+      "ScriptID": 16001,
+      "OwnerID": "MangKeeper",
+      "Subject": "Welcome back to Mang Hollow. The old stone gates have opened once more.\nFive Mangs now roam these halls. Defeat them and bring proof to me.\nOnly Mangs in this hollow count; return when your hunt is complete.",
+      "Content": "Show me the Mang quests.**Claim my completed quest reward."
+    }
+  ],
+  "delete": []
+}

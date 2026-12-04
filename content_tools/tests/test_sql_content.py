@@ -64,6 +64,21 @@ class SqlContentTests(unittest.TestCase):
         self.assertEqual((tables, rows), (1, 0))
         self.assertNotIn("INSERT INTO", out.read_text(encoding="utf-8"))
 
+    def test_project_additions_do_not_imply_removal_or_allow_seed_replacement(self):
+        doc = dict(self.doc, format="darkeden-sql-additions", rows=[{"MType": 2, "Name": "Beta"}])
+        self.write_doc("MonsterInfo", doc)
+        out = self.root / "update.sql"
+        self.assertEqual((1, 1), compile_sources(self.source, self.schema_path, out, self.seed))
+        self.assertEqual([[2, "Beta"]], parse_seed_rows(out.read_text(), "MonsterInfo"))
+        doc["rows"][0]["MType"] = 1
+        self.write_doc("MonsterInfo", doc)
+        with self.assertRaisesRegex(SqlContentError, "existing seed identities"):
+            compile_sources(self.source, self.schema_path, out, self.seed)
+        doc.update(rows=[], delete=[[1]])
+        self.write_doc("MonsterInfo", doc)
+        with self.assertRaisesRegex(SqlContentError, "cannot delete"):
+            compile_sources(self.source, self.schema_path, out, self.seed, allow_deletions=True)
+
     def test_selected_table_validation_skips_unrelated_source_documents(self):
         # Map overlays need only a few definitions; malformed unrelated source
         # tables must not block opening a map or force a full project compile.

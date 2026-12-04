@@ -74,8 +74,8 @@ fi
 mkdir -p "$TMP/client/Data/Map"
 cp "$TMP/maps/client/MangHollow.map" "$TMP/client/Data/Map/MangHollow.map"
 cp "$PROJECT/maps/assets/MangHollow.mip" "$TMP/client/Data/Map/MangHollow.mip"
-python3 -m content_tools sql-validate
-python3 -m content_tools sql-compile --output "$TMP/server/sql/project-mang-upserts.sql"
+python3 -m content_tools sql-validate --source "$PROJECT/server/source/tables"
+python3 -m content_tools sql-compile --source "$PROJECT/server/source/tables" --output "$TMP/server/sql/project-mang-upserts.sql"
 
 python3 -m content_tools map-verify-pair \
   "$TMP/client/Data/Map/MangHollow.map" "$TMP/maps/server/manghollow.smp"

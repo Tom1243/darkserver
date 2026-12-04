@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "base": "selfbuilt-v220-pre-mang",
+  "client_inputs": {
+    "Creature.inf": "be0b4db0bdb4912574622d509a2d472d90a050f39c7a87c622418099f5194168",
+    "NPC.inf": "c08b04d75239cdd8bfd381d7d77631b8af8ef6871f9e4f3139ee4111ceb8331a",
+    "QuestInfo.inf": "44922ee99b4f6ea481f49c2405c7e307eb63580878fb584f91d60d199a74f805",
+    "Zone.inf": "78da7dbfa2df11f9fe7f1af991fbd4e83a17ea3294d666a29fe1eec1539839b0"
+  },
+  "minimaps": ["maps/assets/MangHollow.mip"],
+  "server_definitions": ["server/source/sql/NPC.sql", "server/source/sql/Triggers.sql"],
+  "creature_additions": [{"id": 13361, "name": "Mang", "template_id": 104}],
+  "npc_bindings": [{
+    "resource_id": "project-resource:project-mang:npc:mangkeeper",
+    "template_npc_id": 108,
+    "description": "Keeper of Mang Hollow.",
+    "placement_trigger": 16001
+  }],
+  "quest_titles": [[109, "Kill five Mangs", 5], [110, "Kill five Mangs", 5], [111, "Kill five Mangs", 5]]
+}

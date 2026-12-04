@@ -15,7 +15,7 @@ from content_tools.dialogue_text import compile_legacy_dialogue
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / 'content/projects/project-mang'
-SQL = ROOT / 'content/src/sql'
+SQL = PROJECT / 'server/source/tables'
 
 
 def read_table(name):
@@ -27,8 +27,8 @@ class ProjectMangTests(unittest.TestCase):
         source = read_table('MonsterKillQuestInfo')
         seed_rows = parse_seed_rows(DEFAULT_SEED.read_text(encoding='utf-8'), 'MonsterKillQuestInfo')
         original = [{column: row[i] for i, column in enumerate(source['columns'])} for row in seed_rows]
-        self.assertEqual(source['rows'][:len(original)], original)
-        self.assertEqual(len(source['rows']) - len(original), 3)
+        self.assertTrue({row['QuestID'] for row in original}.isdisjoint(row['QuestID'] for row in source['rows']))
+        self.assertEqual(len(source['rows']), 3)
 
     def test_mang_uses_unique_server_identity_and_zone_spawns(self):
         monster = next(row for row in read_table('MonsterInfo')['rows'] if row['MType'] == 13361)

@@ -16,7 +16,7 @@ Mang Hollow is a new 64×64 SlayerPK-derived zone (zone 8002). It has 332 placed
 - `client/output/Data/`: six deployable Windows files (`Info/Creature.inf`, `Info/NPC.inf`, `Info/QuestInfo.inf`, `Info/Zone.inf`, `Map/MangHollow.map`, `Map/MangHollow.mip`). `Creature.inf` maps MangKeeper's NPCID 8002 to the existing NPC sprite 44 and Mang's MType 13361 to the reused Golemer animation 40. `NPC.inf` maps MangKeeper to the existing NPC-face sprite association used by working NPC 108.
 - `server/source/treasure/`: race-specific loot JSON. `server/output/data/` contains the three compiled Mang loot binaries and map collision resources.
 - `server/source/sql/` and `server/output/sql/`: dedicated NPC/trigger SQL, deterministic generated content SQL, and selective Project Mang rollback SQL.
-- `../../src/sql/*.json`: additive SQL source rows for monster, zone, quest, reward, and dialogue script data.
+- `server/source/tables/*.json`: project-owned additive SQL source rows for monster, zone, quest, reward, and dialogue script data.
 - `SHA256SUMS`: hashes for every deployable output file.
 
 ## Rebuild and verify

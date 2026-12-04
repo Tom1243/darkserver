@@ -1,0 +1,73 @@
+{
+  "format": "darkeden-sql-additions",
+  "version": 1,
+  "database": "DARKEDEN",
+  "table": "MonsterKillQuestInfo",
+  "primary_key": [
+    "QuestID"
+  ],
+  "deployable": true,
+  "upsert_key": [
+    "QuestID"
+  ],
+  "seed_sha256": "c54ffa19cf17b059547424ec234fb80eee56cf3b568ed8d548517aa24e964b52",
+  "columns": [
+    "QuestID",
+    "NPC",
+    "TargetSType",
+    "IsChief",
+    "Goal",
+    "TimeLimitSec",
+    "Race",
+    "MinGrade",
+    "MaxGrade",
+    "RewardClass",
+    "EventQuest",
+    "QuestLevel"
+  ],
+  "rows": [
+    {
+      "QuestID": 109,
+      "NPC": "MangKeeper",
+      "TargetSType": 249,
+      "IsChief": 0,
+      "Goal": 5,
+      "TimeLimitSec": 3600,
+      "Race": 0,
+      "MinGrade": 1,
+      "MaxGrade": 255,
+      "RewardClass": 109,
+      "EventQuest": 0,
+      "QuestLevel": 0
+    },
+    {
+      "QuestID": 110,
+      "NPC": "MangKeeper",
+      "TargetSType": 249,
+      "IsChief": 0,
+      "Goal": 5,
+      "TimeLimitSec": 3600,
+      "Race": 1,
+      "MinGrade": 1,
+      "MaxGrade": 255,
+      "RewardClass": 110,
+      "EventQuest": 0,
+      "QuestLevel": 0
+    },
+    {
+      "QuestID": 111,
+      "NPC": "MangKeeper",
+      "TargetSType": 249,
+      "IsChief": 0,
+      "Goal": 5,
+      "TimeLimitSec": 3600,
+      "Race": 2,
+      "MinGrade": 1,
+      "MaxGrade": 255,
+      "RewardClass": 111,
+      "EventQuest": 0,
+      "QuestLevel": 0
+    }
+  ],
+  "delete": []
+}

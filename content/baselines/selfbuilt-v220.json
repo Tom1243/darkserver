@@ -1,0 +1,207 @@
+{
+  "client_files": {
+    "Data/Info/Creature.inf": {
+      "pre_mang_reference_sha256": "be0b4db0bdb4912574622d509a2d472d90a050f39c7a87c622418099f5194168"
+    },
+    "Data/Info/CreatureSprite.inf": {
+      "pre_mang_reference_sha256": "bf6c74d61d5a8a0f0db47780c3eb6d30e95e20a2ad393ce32e8ffcd81d239240"
+    },
+    "Data/Info/Help.inf": {
+      "english_packages": {
+        "DarkEden-English-Client-07.zip": "fcd4e77d6a8383e33fc0d8716a377c4e9ded199ca1a7052f87c1256b55b67d42",
+        "DarkEden-Windows-English-02.zip": "f053699bd4a70cb52b3ffe0fb519108a04b8ee4c90bfa79bb2c375893a6c48e1"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "e78379964b6404cc3a688ec3e3b2252aff2ac333b7b30e698aa1ce18c5f99e13"
+    },
+    "Data/Info/NPC.inf": {
+      "english_packages": {
+        "DarkEden-English-Client-07.zip": "ee29070de4f4cccdac482b50e29eec7367b91984de74b6b4bb363d7fbfb0bfab",
+        "DarkEden-Windows-English-02.zip": "dc0811aa44a63c992f9103cc843a1159f6709a26a9aa78ea5658d8d593ebbb19"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "c08b04d75239cdd8bfd381d7d77631b8af8ef6871f9e4f3139ee4111ceb8331a",
+      "pre_mang_reference_sha256": "ee29070de4f4cccdac482b50e29eec7367b91984de74b6b4bb363d7fbfb0bfab"
+    },
+    "Data/Info/NPCScript.inf": {
+      "english_packages": {
+        "DarkEden-English-Client-07.zip": "eb6a66819973a543f098193849d77d44eccb2cb17acf105562cfe3816d80f7bf",
+        "DarkEden-English-Client-Hotfix-05.zip": "96ea07634afc9d28ad8b13022bcc91729fbb57cc0e0afc7395986f8f660d5e51",
+        "DarkEden-Windows-English-02.zip": "83bbdbd56e9a497bb9a52a4428f41359cb6e98fc814cb26d71e1b3da9705831a"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "0bd70e78cbf038442c7852a9b435a86bf597b4adc26606e8a7563ee7f69d9e4e"
+    },
+    "Data/Info/QuestInfo.inf": {
+      "pre_mang_reference_sha256": "44922ee99b4f6ea481f49c2405c7e307eb63580878fb584f91d60d199a74f805"
+    },
+    "Data/Info/Zone.inf": {
+      "pre_mang_reference_sha256": "78da7dbfa2df11f9fe7f1af991fbd4e83a17ea3294d666a29fe1eec1539839b0"
+    },
+    "Data/Ui/spk/GameMenuOusters.spk": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "5e10e958f8c7fd929388f06f189ada79810044a7d05a8bd70ddb96279ac5f654"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "b83f273a020ee0c0cac5000230947413d806767dab4a1dd26d23d97e372ca7bd"
+    },
+    "Data/Ui/spk/GameMenuOusters.spki": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "de0fbb8a87ef8ae9fa27c1e9a2b3382da76fab44d5d2810dc989877f96a40908"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "de0fbb8a87ef8ae9fa27c1e9a2b3382da76fab44d5d2810dc989877f96a40908"
+    },
+    "Data/Ui/spk/GameMenuSlayer.spk": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "f24c2fb9077a20d06b818053a5b72050063d454346d53e61dd019925559d8bcd"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "52249182d96f2bc39bb5d0815d119801df3cfae67240624e67f4db67fc9b51b5"
+    },
+    "Data/Ui/spk/GameMenuSlayer.spki": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "6353c2fc633eb2b1e3685beb8ab99a56faa8d8fa7a52f2d543e7e1179982f66b"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "6353c2fc633eb2b1e3685beb8ab99a56faa8d8fa7a52f2d543e7e1179982f66b"
+    },
+    "Data/Ui/spk/GameMenuVampire.spk": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "f9d794c13c2947eb76f5604e8e0c023ef5ceaff413f77267493a950327c0f9e7"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "fb5791ec827f2ab65c54d9a059097030c8141a8712b56911544fbab1a20a1ff8"
+    },
+    "Data/Ui/spk/GameMenuVampire.spki": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "4d30a0964781380e0c819effbc9df23ad325fee3afd19e62327cf79b096cd225"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "4d30a0964781380e0c819effbc9df23ad325fee3afd19e62327cf79b096cd225"
+    },
+    "Data/Ui/spk/OptionOusters.spk": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "9f31cb267a76eb9100e3ec5c03f2b2a6803e18f9dbc903607dc9f164e89d6c4f"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "1ec04ef87b84bdd3b90d51311f77375e1f4b3c080daa8f1f5cb8bf5a23db19ee"
+    },
+    "Data/Ui/spk/OptionOusters.spki": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "698c270680f68477ee9e812953e313cea29352ef27d68c9a77a7297421509d6b"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "698c270680f68477ee9e812953e313cea29352ef27d68c9a77a7297421509d6b"
+    },
+    "Data/Ui/spk/OptionSlayer.spk": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "98853464af975a1f27ddce155aef933eb7fda10ced95701afdeefa976c204bc6"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "34207b9030d22ca35a88d0792dba169d593f0c90dfa23c114c3e30836f219899"
+    },
+    "Data/Ui/spk/OptionSlayer.spki": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "50a4ff1f9eeffb502d181219ee48fc5cd5442ea7106e8c219b31d9ea811cdf4f"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "50a4ff1f9eeffb502d181219ee48fc5cd5442ea7106e8c219b31d9ea811cdf4f"
+    },
+    "Data/Ui/spk/OptionVampire.spk": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "9c2eed319f40b1907c69ede004f9a6af7d1e1c4b3141dad603849fb45e50c424"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "f49b88da07a75ce1823a94347fdc41dd76395dbc6180c87c900471a3e0daf14a"
+    },
+    "Data/Ui/spk/OptionVampire.spki": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "167f443d48dbb6000e2806dd0c9c33e15b5327fd9c7f540f5205f1e8b59b7fe0"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "167f443d48dbb6000e2806dd0c9c33e15b5327fd9c7f540f5205f1e8b59b7fe0"
+    },
+    "Data/Ui/spk/ServerSelect.spk": {
+      "english_packages": {
+        "DarkEden-Windows-English-02.zip": "d00c58332614aac6f24f5b7b898e530e0782a3ffa0b61f9ef83b1949653af2bf"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "318fde5188b7b43eb60245288ac57c6e3c0f7083dbcde7453dd4d417df93ce10"
+    },
+    "Data/Ui/txt/Book.rpk": {
+      "english_packages": {
+        "DarkEden-English-Client-07.zip": "97d99644a5f0f151650a4b0670d01c6ad226ef785558090d44d68601aac5ebaa",
+        "DarkEden-English-Client-Hotfix-05.zip": "97d99644a5f0f151650a4b0670d01c6ad226ef785558090d44d68601aac5ebaa",
+        "DarkEden-Windows-English-02.zip": "d2b75417c5fd927e680542dda71aaa123180e7c5edfbac995364d27b919a0629"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "aa47c5888a785e503cf85a197326f028f5629ccf00c995f259e4cb73728de3e4"
+    },
+    "Data/Ui/txt/Help.rpk": {
+      "english_packages": {
+        "DarkEden-English-Client-07.zip": "90f742f9035817df6ba87512e7b60026dd67dd5fd9cbd05f80489091fbed2aa0",
+        "DarkEden-English-Client-Hotfix-05.zip": "f7800ca729dc8d3837f0a4bbd8fe9c31128a64e3ae6f0dd42160d6b73ea938d4",
+        "DarkEden-Windows-English-02.zip": "881e75998790650537d205d2e9100b48f405994b05f62eb4765455be29dba0c1"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "034b4dc4942cc0ac24684c9ec640e78761ff7e46af67b44bdb53e0a8df851d8c"
+    },
+    "Data/Ui/txt/TutorialEtc.rpk": {
+      "english_packages": {
+        "DarkEden-English-Client-07.zip": "49cadbc6b7790157b25d483672f4c00c146d9ff9dc451759c864fddaad89e15a",
+        "DarkEden-English-Client-Hotfix-05.zip": "c5e15237fc57c6f9885b9d588ddf039ab3050e87db460228efef21bd0d4cfefd",
+        "DarkEden-Windows-English-02.zip": "977e8181e00b8fc8acf7ce5b3767cc2ced15d80805a2c43a6b43a8bec6808c6f"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "659cead0726c67a26f2a49df69fec28a932283ed5017e93e1b9849d61d2cbe43"
+    },
+    "Data/Ui/txt/item.rpk": {
+      "english_packages": {
+        "DarkEden-English-Client-07.zip": "f258b48d232cc951305e3ba8a13c4166bdbddd16c18746770478a2393607e6e8",
+        "DarkEden-English-Client-Hotfix-05.zip": "4e00ff50be89c87e62720dfc5cdec76fc62d92f20aec605c2a493338fee0b3b4",
+        "DarkEden-Windows-English-02.zip": "c87b4b0fabce59d21bca5e349454c07fe587aede318fb9be35f30e5e9e17dda3"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "ac023b87c29ab1a7668d9696aa513bf3f839b706956b8f34cd6e6eacd28abec1"
+    },
+    "Data/Ui/txt/progress.rpk": {
+      "english_packages": {
+        "DarkEden-English-Client-07.zip": "a029f50834615a63393b17c99b4ea316a6bf0be797ea17fa38ad576e261384c3",
+        "DarkEden-English-Client-Hotfix-05.zip": "1badb623ff3d779121bea0f8e6548a49e2b30a4b440eaeb51dfb331a6f374017",
+        "DarkEden-Windows-English-02.zip": "4798378e0ca9182989a448e3c02249e109d2f0a10e4fd30ec8dda65b46357e70"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "5f499ba7e777c3ef3ba0cadd2affc05ef014b5a993354db8259a32f7bb85a96d"
+    },
+    "Data/Ui/txt/skill.rpk": {
+      "english_packages": {
+        "DarkEden-English-Client-07.zip": "e5a978b681d2bca82804080179d93af9d4535062e029674bc7b650b467aa6d93",
+        "DarkEden-English-Client-Hotfix-05.zip": "42295b3965cb2d716a25764e7c6d23bbd23170a1a7c040c18472bee4432cc3b5",
+        "DarkEden-Windows-English-02.zip": "a662cbab71097e2a297fad170c97919fb15b6666a8f0645038c1ec5ee1510aed"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "2a2a0d1774e75c9485be6ce08979f50a343260cde8681a805283285dbf725521"
+    },
+    "Data/Ui/txt/title.rpk": {
+      "english_packages": {
+        "DarkEden-English-Client-07.zip": "5410978d7060750853982cd6a8f6bfdbc4f71169c9a34bbf7400ac2b3f7bf190",
+        "DarkEden-Windows-English-02.zip": "a92d2579695359035c2dae4501b2517e2bdd791f7e1dedd066323b321f9b0321"
+      },
+      "evidence": "English-02 guarded installer",
+      "original_sha256": "2f546635bf59cf5f2653b3562014a1f8ab9f0f2aaea70d2612562f14bf68f214"
+    }
+  },
+  "client_inventory_complete": false,
+  "engine_reference_revision": "079051276fc46ae215dec6287c7007c8aa6257ee",
+  "engine_source_tree": "42806fd8adea8a4ba0ef603c20ed20501fd2b599",
+  "format": "darkeden-compatibility-baseline",
+  "game_content_revision": "7d3d0e20c4a0dab376ebbb9b79054129b6040633",
+  "id": "selfbuilt-v220-pre-mang",
+  "server_content": {
+    "content/src/sql": "a05b44983fd116e5759c35c2b6beee0294dd4d42",
+    "data": "8442c22f26e3d7770de1def17f32f8f1e81a6719",
+    "initdb/DARKEDEN.sql": "b33899a251c19d3714ea92dee926d92f82a6fb9c"
+  },
+  "version": 1
+}

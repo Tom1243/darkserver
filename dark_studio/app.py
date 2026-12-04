@@ -42,6 +42,7 @@ from content_tools.story_links import matches_translation
 from content_tools.maps import save_map_document_source
 from content_tools.visual import decode_offset_index
 from content_tools.resources import write_resource_catalog
+from content_tools.update_store import compile_checkpoint, export_checkpoint, read_checkpoint
 from content_tools.maps import export_map_source
 from content_tools.text_encoding import decode_legacy_text
 
@@ -1893,7 +1894,7 @@ class MainWindow(QMainWindow):
     def _save_settings(self):
         target = app_settings_path()
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps({"catalog": str(self.catalog_path),
+        target.write_text(json.dumps({**self.settings, "catalog": str(self.catalog_path),
                                       "client_root": str(self.client_root) if self.client_root else "",
                                       "resource_roots": {key: str(path) for key, path in self.resource_roots.items()},
                                       "projects_root": str(self.projects_root),
@@ -2097,6 +2098,9 @@ class MainWindow(QMainWindow):
         project_menu = self.menuBar().addMenu("Project")
         root_action = QAction("Set projects folder…", self); root_action.triggered.connect(self.choose_projects_root)
         project_menu.addAction(root_action)
+        project_menu.addAction("Set clean client for compilation…", self.choose_compile_client)
+        project_menu.addAction("Compile saved project…", self.compile_saved_project)
+        project_menu.addAction("Export compiled update…", self.export_compiled_update)
         edit_menu = self.menuBar().addMenu("Edit")
         edit_menu.addAction(self.undo_stack.createUndoAction(self, "Undo"))
         edit_menu.addAction(self.undo_stack.createRedoAction(self, "Redo"))
@@ -2351,11 +2355,12 @@ class MainWindow(QMainWindow):
         if path is None or path.suffix.casefold() != ".json":
             self.save_map_source_as(); return
         try:
-            source_file = path.name[:-5] if path.name.casefold().endswith(".json") else path.name + ".map"
+            source_file = json.loads(path.read_text(encoding="utf-8"))["source_file"]
             save_map_document_source(canvas.map_doc, path, source_file)
             paired_path = getattr(self.maps, "current_paired_path", None)
             if paired_path and canvas.paired_collision_doc is not None:
-                save_map_document_source(canvas.paired_collision_doc, paired_path, paired_path.name[:-5])
+                paired_name = json.loads(paired_path.read_text(encoding="utf-8"))["source_file"]
+                save_map_document_source(canvas.paired_collision_doc, paired_path, paired_name)
             self.undo_stack.setClean()
             saved = f"Saved editable source: {path}"
             if paired_path and canvas.paired_collision_doc is not None:
@@ -3133,6 +3138,80 @@ class MainWindow(QMainWindow):
             self.show_map(Path(path), doc)
         except Exception as exc:
             QMessageBox.critical(self, "Map load failed", str(exc))
+
+    def choose_compile_client(self):
+        current = self.settings.get("compile_client") or self.client_root or Path.home()
+        path = QFileDialog.getExistingDirectory(self, "Select clean game client (contains Data)", str(current))
+        if path:
+            self.settings["compile_client"] = path
+            self._save_settings()
+        return path
+
+    def compile_saved_project(self):
+        projects = [p for p in self.projects if p.get("update_recipe")]
+        if not projects:
+            QMessageBox.information(self, "Compile project", "No project declares an update recipe.")
+            return
+        if not self.undo_stack.isClean() or not self._confirm_pending_project_changes("compiling"):
+            self.statusBar().showMessage("Save your project and map edits before compiling.")
+            return
+        project = projects[0]
+        if len(projects) > 1:
+            ids = [p["project_id"] for p in projects]
+            choice, ok = QInputDialog.getItem(self, "Compile saved project", "Project", ids, 0, False)
+            if not ok:
+                return
+            project = projects[ids.index(choice)]
+        client = self.settings.get("compile_client") or self.choose_compile_client()
+        if not client:
+            return
+        try:
+            store = self.resource_workspace / "compiled-updates"
+            seed = self.resource_roots.get("server", ROOT) / "initdb/DARKEDEN.sql"
+            key, reused = compile_checkpoint(project["project_root"], Path(client), store, seed)
+            self.settings["export_checkpoint"] = key
+            self._save_settings()
+            message = ("Reused" if reused else "Compiled") + f" {project['name']} · {key}"
+            self.build_output.setPlainText(message + "\nReady for Project → Export compiled update.")
+            self.statusBar().showMessage(message)
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            QMessageBox.warning(self, "Project compilation failed", str(exc))
+
+    def export_compiled_update(self):
+        store = self.resource_workspace / "compiled-updates"
+        checkpoints = {}
+        try:
+            for path in sorted((store / "checkpoints").glob("*.json")):
+                row = read_checkpoint(store, path.stem)["update"]
+                checkpoints[f"{row['project']} {row['project_version']} · {path.stem[:16]}"] = path.stem
+            if not checkpoints:
+                QMessageBox.information(self, "Export update", "Compile a saved project first.")
+                return
+            names = list(checkpoints)
+            preferred = self.settings.get("export_checkpoint")
+            index = next((i for i, name in enumerate(names) if checkpoints[name] == preferred), 0)
+            choice, ok = QInputDialog.getItem(self, "Export compiled update", "Checkpoint", names, index, False)
+            if not ok:
+                return
+            parent = QFileDialog.getExistingDirectory(self, "Select parent folder for exported update")
+            if not parent:
+                return
+            key = checkpoints[choice]
+            destination = Path(parent) / ("update-" + key[:16])
+            for root in (self.settings.get("compile_client"), self.client_root,
+                         self.resource_roots.get("server"), self.projects_root):
+                if root and Path(root).resolve() in destination.resolve().parents:
+                    raise ValueError("Choose an export folder outside your installations and project sources.")
+            sequence, ok = QInputDialog.getInt(self, "Launcher package",
+                "Publication sequence (0 for drag-and-drop only)", 0, 0, 2147483647)
+            if not ok:
+                return
+            result = export_checkpoint(store, key, destination, sequence=sequence)
+            message = f"Exported {len(result['files'])} changed files to {destination}"
+            self.build_output.setPlainText(message)
+            self.statusBar().showMessage(message)
+        except (ValueError, OSError, KeyError) as exc:
+            QMessageBox.warning(self, "Update export failed", str(exc))
 
     def choose_projects_root(self):
         path = QFileDialog.getExistingDirectory(self, "Choose projects folder", str(self.projects_root))

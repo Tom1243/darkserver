@@ -12,10 +12,11 @@
     "client_map": {"source": "maps/source/client"},
     "server_maps": {"source": "maps/source/server"},
     "client_zone_registration": {"source": "client/source/Zone.inf.json"},
-    "server_sql": {"source": "../../src/sql"},
+    "server_sql": {"source": "server/source/tables"},
     "treasure": {"source": "server/source/treasure"},
     "studio_resources": {"source": "studio/source/resources.json"}
   },
+  "update_recipe": "update.json",
   "artifacts": [
     {"kind": "client", "source": "client/source", "output": "client/output", "build_info": "SHA256SUMS"},
     {"kind": "server", "source": "server/source", "output": "server/output", "build_info": "SHA256SUMS"}

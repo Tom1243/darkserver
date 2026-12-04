@@ -83,7 +83,7 @@ RUN mkdir -p /build-provenance \
     } > /build-provenance/build-info.txt
 
 ARG UBUNTU_BASE_IMAGE=ubuntu:20.04
-FROM ${UBUNTU_BASE_IMAGE} AS runtime
+FROM ${UBUNTU_BASE_IMAGE} AS base-content
 
 ARG SOURCE_REVISION=unknown
 ARG SOURCE_TREE_SHA256=unknown
@@ -118,9 +118,6 @@ COPY data/ /home/darkeden/vs/data/
 COPY --from=content-builder /compiled/data/ /home/darkeden/vs/data/
 COPY --from=content-builder /compiled/content-build-info.txt \
     /usr/share/darkeden-build/content-build-info.txt
-# Project-specific generated maps and Mang race loot tables are reviewed,
-# reproducible binary outputs kept with the authored project sources.
-COPY content/projects/project-mang/server/output/data/ /home/darkeden/vs/data/
 COPY docker/conf/ /home/darkeden/vs/conf/
 COPY standalone/start.sh /opt/darkeden-start.sh
 
@@ -151,3 +148,8 @@ HEALTHCHECK --interval=5s --timeout=3s --retries=60 \
     CMD bash -c 'echo > /dev/tcp/127.0.0.1/9998' || exit 1
 
 ENTRYPOINT ["bash", "/opt/darkeden-start.sh"]
+
+# Keep the historical default image for existing installations.
+# Content composition starts from --target base-content.
+FROM base-content AS runtime
+COPY content/projects/project-mang/server/output/data/ /home/darkeden/vs/data/
