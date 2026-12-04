@@ -21,7 +21,7 @@ class StoryCanvas(QGraphicsView):
         self.board.clear()
         self.cards.clear()
 
-    def draw(self, nodes):
+    def draw(self, nodes, sequential=False):
         self.clear()
         if not nodes:
             return
@@ -31,7 +31,8 @@ class StoryCanvas(QGraphicsView):
         for i, (parent, text, field) in enumerate(nodes):
             button = QPushButton()
             button.setCheckable(True)
-            button.setFixedWidth(195)
+            width = 320 if sequential else 195
+            button.setFixedWidth(width)
             button.setStyleSheet("QPushButton{background:#263746;border:1px solid #59778d;border-radius:14px;}"
                                  "QPushButton:hover,QPushButton:checked{border:2px solid #e5ba70;}")
             layout = QVBoxLayout(button)
@@ -39,10 +40,10 @@ class StoryCanvas(QGraphicsView):
             label.setTextFormat(Qt.TextFormat.PlainText)
             label.setStyleSheet("background:transparent")
             label.setWordWrap(True)
-            label.setFixedWidth(167)
+            label.setFixedWidth(width - 28)
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             layout.addWidget(label)
-            height = max(50, label.heightForWidth(167) + 24)
+            height = max(50, label.heightForWidth(width - 28) + 24)
             button.setFixedHeight(height)
             button.setAccessibleName(text)
             button.clicked.connect(lambda checked=False, key=field, btn=button: self._select(btn, key))
@@ -51,6 +52,15 @@ class StoryCanvas(QGraphicsView):
             heights.append(height)
             if parent is not None:
                 children[parent].append(i)
+        if sequential:
+            y = 12
+            for widget, height in zip(widgets, heights):
+                widget.setPos(12, y)
+                if y > 12:
+                    self.board.addLine(172, y - 12, 172, y, QPen(QColor("#86a9bf"), 2))
+                y += height + 12
+            self.board.setSceneRect(self.board.itemsBoundingRect().adjusted(-12, -12, 12, 12))
+            return
         spans = heights.copy()
         for i in reversed(range(len(nodes))):
             spans[i] = max(spans[i], sum(spans[c] + 14 for c in children[i]) - 14)

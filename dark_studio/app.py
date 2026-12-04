@@ -1234,16 +1234,18 @@ class CatalogPage(QWidget):
 
 
 def mission_flow(title, giver, eligibility, objective, reward, target_field="target", count=None):
-    nodes = [(None, title or "Quest", "title_edit"),
-             (0, "Quest giver · " + (giver or "Unspecified"), "npc"),
-             (1, "Requirements to start · " + eligibility, "race"),
-             (2, "Quest dialogue · NPC quest selection", "start_dialogue"),
-             (0, "Requirements to complete · " + objective, target_field),
-             (4, "Completion dialogue · No quest-specific script linked", "end_dialogue"),
-             (0, "Reward · " + reward, "reward_item")]
+    steps = [(title or "Quest", "title_edit"),
+             ("Talk to " + (giver or "quest giver"), "npc"),
+             ("Check eligibility · " + eligibility, "race"),
+             ("Offer mission · player selects quest", "start_dialogue"),
+             ("Complete objective · " + objective, target_field)]
     if count is not None:
-        nodes.append((4, f"Required count · {count}", "goal"))
-    return nodes
+        steps.append((f"Required count · {count}", "goal"))
+    steps.extend([("Turn in · check active quest is complete", "turn_in"),
+                  ("Grant reward · " + reward, "reward_item")])
+    return [(i - 1 if i else None, label, field) for i, (label, field) in enumerate(steps)]
+
+
 
 
 class StoryPage(CatalogPage):
@@ -1280,7 +1282,13 @@ class StoryPage(CatalogPage):
         layout.addWidget(self.heading)
         self.flow = StoryCanvas()
         self.editor = None
+        self.saving = False
+        self.filter_text = self.search.text()
         layout.addWidget(self.flow)
+        self.step_note = QLabel()
+        self.step_note.setWordWrap(True)
+        self.step_note.hide()
+        layout.addWidget(self.step_note)
         self.action = QPushButton("Edit selected step")
         layout.addWidget(self.action)
         self.selection = None
@@ -1290,14 +1298,44 @@ class StoryPage(CatalogPage):
         self.resource_selected.connect(self.describe)
         self.listing.currentItemChanged.connect(self._clear_flow_if_empty)
 
+    def leave_editor(self):
+        if not self.editor or self.saving:
+            return True
+        if self.editor_dirty and QMessageBox.question(self, "Unsaved draft",
+                "Discard your changes to this draft and continue?",
+                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel) != QMessageBox.StandardButton.Discard:
+            return False
+        self.editor.reject()
+        return True
+
+    def _selected(self, current, previous):
+        if current != previous and self.editor and not self.leave_editor():
+            blocked = self.listing.blockSignals(True)
+            self.listing.setCurrentItem(previous)
+            self.listing.blockSignals(blocked)
+            return
+        super()._selected(current, previous)
+
+    def populate(self):
+        if getattr(self, "editor", None) and not self.leave_editor():
+            blocked = self.search.blockSignals(True)
+            self.search.setText(self.filter_text)
+            self.search.blockSignals(blocked)
+            return
+        self.filter_text = self.search.text()
+        super().populate()
+
     def _clear_flow_if_empty(self, current, previous):
         if current is None:
             self.selection = None
+            self.step_note.hide()
             self.heading.setText("Select a resource")
             self.flow.clear()
             self.action.setEnabled(False)
 
     def describe(self, rid, entity):
+        self.step_note.hide()
         self.selection = (rid, entity)
         self.action.setEnabled(True)
         self.heading.setText(catalog_entity_label(self.catalog, rid, entity, self.display_language))
@@ -1380,16 +1418,18 @@ class StoryPage(CatalogPage):
                 reward = node(start, "Reward", "reward_item")
                 if "RewardClass" in data:
                     node(reward, f"Reward group   {data['RewardClass']}", "reward_item")
-        self.flow.draw(nodes)
+        self.flow.draw(nodes, sequential=self.title == "Quests" and model.get("format") == "database_mission_quest")
         self.action.setText("Edit properties" if entity.get("_studio_resource") else "Copy to project and edit")
 
     def edit_step(self, field=""):
         field = field if isinstance(field, str) else ""
-        if field in {"start_dialogue", "end_dialogue"}:
-            QMessageBox.information(self, "Mission dialogue", (
-                "This mission family uses the NPC's quest selection interface. The client supplies its introduction."
-                if field == "start_dialogue" else
-                "This mission record has no completion dialogue field. NPC scripts and reward triggers are separate resources."))
+        notes = {
+            "start_dialogue": "The client shows this NPC’s eligible missions. Selecting one requests acceptance. The server checks that the player can start another mission.",
+            "turn_in": "The reward interaction checks the player’s active mission and its success condition. This mission definition has no separate turn-in text field.",
+        }
+        self.step_note.setText(notes.get(field, ""))
+        self.step_note.setVisible(field in notes)
+        if field in notes:
             return
         if self.editor:
             self.focus_field(self.editor, field)
@@ -1427,19 +1467,23 @@ class StoryPage(CatalogPage):
                     dialog.goal.value() if "Goal" in dialog.original["data"] else None)
             else:
                 return
-            self.flow.draw(nodes)
+            self.flow.draw(nodes, sequential=isinstance(dialog, MissionQuestEditorDialog))
             self.heading.setText(dialog.windowTitle())
         timer.timeout.connect(redraw)
-        for cls, signal in ((QLineEdit, "textChanged"), (QComboBox, "currentTextChanged"),
-                            (QSpinBox, "valueChanged"), (QPlainTextEdit, "textChanged"),
-                            (QTableWidget, "cellChanged")):
+        self.editor_dirty = False
+        def changed(*_):
+            self.editor_dirty = True
+            timer.start(150)
+        for cls, signal in ((QLineEdit, "textChanged"), (QPlainTextEdit, "textChanged"),
+                            (QComboBox, "currentTextChanged"), (QSpinBox, "valueChanged"),
+                            (QCheckBox, "toggled"), (QTableWidget, "cellChanged")):
             for widget in dialog.findChildren(cls):
-                getattr(widget, signal).connect(lambda *_: timer.start(150))
+                getattr(widget, signal).connect(changed)
         if hasattr(dialog, "choices"):
-            dialog.choices.model().rowsRemoved.connect(lambda *_: timer.start(150))
-            dialog.choices.model().rowsInserted.connect(lambda *_: timer.start(150))
+            dialog.choices.model().rowsInserted.connect(changed)
+            dialog.choices.model().rowsRemoved.connect(changed)
         timer.start(0)
-        self.shelf.setEnabled(False)
+        self.create_button.setEnabled(False)
         dialog.setWindowFlags(Qt.WindowType.Widget)
         self.properties.setWidget(dialog)
         self.properties.show()
@@ -1450,13 +1494,20 @@ class StoryPage(CatalogPage):
             self.editor = None
             self.properties.takeWidget()
             dialog.deleteLater()
-            self.shelf.setEnabled(True)
+            self.create_button.setEnabled(True)
             self.show_properties()
             if self.selection:
                 self.describe(*self.selection)
             else:
                 self._clear_flow_if_empty(None, None)
-        buttons.accepted.connect(lambda: finish() if save() else None)
+        def commit():
+            self.saving = True
+            try:
+                if save():
+                    finish()
+            finally:
+                self.saving = False
+        buttons.accepted.connect(commit)
         dialog.rejected.connect(finish)
         dialog.show()
         self.focus_field(dialog, field)

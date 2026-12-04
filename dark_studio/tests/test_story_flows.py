@@ -51,12 +51,54 @@ class StoryFlowTests(unittest.TestCase):
         self.assertNotIn("action", record)
         self.assertEqual(trigger["Conditions"], record["conditions"])
 
-    def test_quest_item_and_three_branches(self):
+    def test_quest_item_and_mission_sequence(self):
         item = quest_item_names(self.catalog)["53:11"]
         self.assertEqual("Yellow Zimott · 53:11", item)
         nodes = mission_flow("Gather", "Quest giver", "Slayer", item, "Group 10", count=8)
         by_field = {field: (i, parent) for i, (parent, _, field) in enumerate(nodes)}
         for child, parent in (("npc", "title_edit"), ("race", "npc"), ("start_dialogue", "race"),
-                              ("target", "title_edit"), ("end_dialogue", "target"),
-                              ("goal", "target"), ("reward_item", "title_edit")):
+                              ("target", "start_dialogue"), ("turn_in", "goal"),
+                              ("goal", "target"), ("reward_item", "turn_in")):
             self.assertEqual(by_field[parent][0], by_field[child][1])
+
+    def test_switch_after_inspecting_or_editing_a_card(self):
+        from unittest.mock import patch
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QMessageBox
+        from app import MainWindow
+
+        window = MainWindow()
+        window.show()
+        for title in ("Quests", "Dialogue"):
+            page = next(window.tabs.widget(i) for i in range(window.tabs.count())
+                        if window.tabs.tabText(i) == title)
+            window.tabs.setCurrentWidget(page)
+            page.listing.setCurrentRow(0)
+            self.app.processEvents()
+            if title == "Quests":
+                with patch.object(QMessageBox, "information") as popup:
+                    page.flow.cards[3].click()
+                    self.assertTrue(page.step_note.isVisible())
+                    popup.assert_not_called()
+            page.flow.cards[0].click()
+            self.app.processEvents()
+            def select_row(row):
+                pos = page.listing.visualItemRect(page.listing.item(row)).center()
+                QTest.mouseClick(page.listing.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+            with patch.object(QMessageBox, "question") as confirm:
+                select_row(1)
+                confirm.assert_not_called()
+            self.assertEqual(1, page.listing.currentRow())
+            self.assertIsNone(page.editor)
+            page.flow.cards[0].click()
+            page.editor.title_edit.setText("Unsaved test title")
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Cancel):
+                select_row(0)
+            self.assertEqual(1, page.listing.currentRow())
+            self.assertEqual("Unsaved test title", page.editor.title_edit.text())
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Discard):
+                select_row(0)
+            self.assertEqual(0, page.listing.currentRow())
+            self.assertIsNone(page.editor)
+        window.deleteLater()
