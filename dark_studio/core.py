@@ -7,9 +7,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from content_tools.story_links import catalog_reply_index, script_branches
 from content_tools.maps import (compile_map_sources, load_map_resource,
                                 verify_client_server_collision_pair)
-from content_tools.resources import load_authored_sql_records, load_resource_catalog
+from content_tools.resources import _item_tables_from_records, load_authored_sql_records, load_resource_catalog
 from content_tools.sql_content import parse_literal_insert_rows
 from content_tools.client_dependencies import resolve_creature_visual_dependencies
 from content_tools.client_npc import npc_info_entries
@@ -239,6 +240,29 @@ def categorized_entities(catalog: dict[str, Any], kind: str,
     return sorted(rows, key=lambda item: item[0])
 
 
+def dialogue_branches(catalog, entity):
+    if "_reply_index" not in catalog:
+        catalog["_reply_index"] = catalog_reply_index(catalog.get("entities", {}))
+    return script_branches(catalog["_reply_index"], entity)
+
+
+def quest_item_names(catalog):
+    if "_quest_items" not in catalog:
+        records = {}
+        for entity in catalog.get("entities", {}).values():
+            table, row = entity.get("table"), entity.get("data", {})
+            if table == "ItemClass" and "ItemClass" in row or "ItemType" in row:
+                records.setdefault(table, []).append(row)
+        names = {}
+        for class_id, table in _item_tables_from_records(records).items():
+            for row in records.get(table, []):
+                key = f"{class_id}:{row['ItemType']}"
+                name = decode_legacy_text(row.get("EName") or row.get("Name"))
+                names[key] = f"{name} · {key}" if name else key
+        catalog["_quest_items"] = names
+    return catalog["_quest_items"]
+
+
 def catalog_entity_label(catalog: dict[str, Any], resource_id: str,
                          entity: dict[str, Any], display_language: str = "English") -> str:
     """Return a readable catalog label without changing the authored data."""
@@ -256,7 +280,8 @@ def catalog_entity_label(catalog: dict[str, Any], resource_id: str,
         if objective.get("type") == "kill_monster":
             task = f"Hunt SType {objective.get('target_sprite_type', '?')} ×{objective.get('count', '?')}"
         elif objective.get("type") == "gather_item":
-            task = f"Gather IClass {objective.get('item_class', '?')} ×{objective.get('count', '?')}"
+            key = f"{objective.get('item_class', '?')}:{objective.get('item_type', '?')}"
+            task = f"Gather {quest_item_names(catalog).get(key, key)} ×{objective.get('count', '?')}"
         elif objective.get("type") == "meet_npc":
             task = f"Meet NPC {objective.get('target_npc_id', '?')}"
         else:
@@ -282,6 +307,7 @@ def catalog_entity_label(catalog: dict[str, Any], resource_id: str,
             related = [edge for edge in outgoing if edge.get("from") == resource_id]
             candidate = next((catalog.get("entities", {}).get(str(edge.get("to", "")), {}).get("data", {}).get("english")
                               for edge in related if edge.get("relation") == "has_script_translation_candidate"
+                              and catalog.get("entities", {}).get(str(edge.get("to", "")), {}).get("record_kind") != "NPCChoice"
                               and catalog.get("entities", {}).get(str(edge.get("to", "")), {}).get("data", {}).get("english")), None)
             owner_edge = next((edge for edge in related if edge.get("relation") == "dialogue_for_npc"
                                and edge.get("status", "verified") == "verified"), None)

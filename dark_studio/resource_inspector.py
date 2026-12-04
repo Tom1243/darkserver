@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox,
                                QTableWidgetItem, QHeaderView, QTreeWidget,
                                QTreeWidgetItem)
 
+from content_tools.story_links import matches_translation
 from content_tools.text_encoding import decode_legacy_text
 from content_tools.visual import rasterize_indexed_sprite
 from content_tools.dialogue_text import compile_legacy_dialogue
@@ -945,8 +946,13 @@ class MissionQuestEditorDialog(QDialog):
         index = combo.findData(str(value))
         if index >= 0: combo.setCurrentIndex(index)
         else:
-            combo.setCurrentIndex(-1)
-            combo.setEditText(str(value))
+            readable = decode_legacy_text(value)
+            if readable != str(value):
+                combo.addItem(readable, str(value))
+                combo.setCurrentIndex(combo.count() - 1)
+            else:
+                combo.setCurrentIndex(-1)
+                combo.setEditText(str(value))
 
     @staticmethod
     def _suggest_title(data, objective):
@@ -1026,7 +1032,14 @@ class MissionQuestEditorDialog(QDialog):
 
 class DynamicDialogueEditorDialog(QDialog):
     """Author the game's Script prompt/choice array and trigger branches."""
-    ACTIONS = ("No follow-up", "AskDynamic", "SelectQuest", "QuestReward")
+    ACTIONS = ("No follow-up", "Ask", "AskDynamic", "Sell", "Buy", "SelectQuest", "QuestReward")
+
+    @staticmethod
+    def action_label(action, target=""):
+        return {"Sell": "Shop · player buys from NPC", "Buy": "Shop · player sells to NPC",
+                "Ask": f"Open client script {target}", "AskDynamic": f"Open dynamic script {target}",
+                "SelectQuest": "Show eligible quests", "QuestReward": "Claim completed reward",
+                "No follow-up": "No follow-up configured"}.get(action, action)
 
     def __init__(self, title: str, entity: dict[str, Any], *, npc_choices,
                  quest_choices, script_choices=None, english_candidates=None, parent=None):
@@ -1057,7 +1070,7 @@ class DynamicDialogueEditorDialog(QDialog):
             original = decode_legacy_text(raw)
             for row in rows:
                 if (str(row.get(key)) == str(index) and row.get("english")
-                        and original.strip() == str(row.get("source", "")).strip()):
+                        and matches_translation(original, row.get("source"))):
                     return str(row["english"])
             return original
 
@@ -1068,7 +1081,12 @@ class DynamicDialogueEditorDialog(QDialog):
         self.prompt.setToolTip("Original text: " + decode_legacy_text(raw_prompt))
         self.prompt.setPlaceholderText("NPC prompt; use normal paragraphs and line breaks")
         self.prompt.setMaximumHeight(110)
-        root.addWidget(QLabel("NPC prompt · edits become project text")); root.addWidget(self.prompt)
+        prompt_label = "NPC greeting"
+        if self.display_prompt != decode_legacy_text(raw_prompt):
+            prompt_label += " · English"
+        elif raw_prompt and not self.display_prompt.isascii():
+            prompt_label += " · original text (no matching English greeting)"
+        root.addWidget(QLabel(prompt_label)); root.addWidget(self.prompt)
         root.addWidget(QLabel("Player choices and their AnsweredBy trigger destinations (maximum 15)"))
         self.choices = QTableWidget(0, 4)
         self.choices.setHorizontalHeaderLabels(["Answer ID", "Player choice", "Native action", "Target"])
@@ -1090,6 +1108,11 @@ class DynamicDialogueEditorDialog(QDialog):
         self.preview_format = QLabel(); self.preview_format.setWordWrap(True)
         preview_layout.addWidget(self.preview_prompt); preview_layout.addWidget(self.preview_choices)
         preview_layout.addWidget(self.preview_format); root.addWidget(preview_box)
+        self.trigger_details = QLabel()
+        self.trigger_details.setWordWrap(True)
+        self.trigger_details.setTextFormat(Qt.TextFormat.PlainText)
+        root.insertWidget(root.indexOf(self.choices) + 1, self.trigger_details)
+        self.choices.currentCellChanged.connect(self._show_trigger_details)
         self.translation = QLabel()
         lines = []
         for value in english_candidates or []:
@@ -1121,9 +1144,14 @@ class DynamicDialogueEditorDialog(QDialog):
             cell = self.choices.item(index, 1)
             cell.setData(Qt.ItemDataRole.UserRole, (shown, str(choice)))
             cell.setToolTip("Original text: " + decode_legacy_text(choice))
+            evidence = branch.get("source_triggers", [])
+            if evidence:
+                cell.setData(Qt.ItemDataRole.UserRole + 1, evidence)
+                self.choices.cellWidget(index, 2).setToolTip("\n".join(
+                    f"{entry['trigger']}\n{entry['conditions']}\n{entry['actions']}" for entry in evidence))
         self._update_associated_quests()
         self._update_preview()
-        footer = QLabel("Native mechanics: Script.Subject is the prompt; Script.Content is up to 15 `**`-separated choices. Trigger rows use AnsweredBy + ScriptID + AnswerID. SelectQuest opens eligible quests configured for this NPC; QuestReward uses this NPC's completed reward manager; neither accepts a quest ID. Only AskDynamic takes a ScriptID. The client-generated quest introduction has no per-script text field.")
+        footer = QLabel("Native mechanics: Script.Subject is the prompt; Script.Content is up to 15 `**`-separated choices. Trigger rows use AnsweredBy + ScriptID + AnswerID. SelectQuest opens eligible quests configured for this NPC; QuestReward uses this NPC's completed reward manager; neither accepts a quest ID. Ask opens a client script. AskDynamic opens a server-authored script. The client-generated quest introduction has no per-script text field.")
         footer.setWordWrap(True); root.addWidget(footer)
         dialog_buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
         dialog_buttons.accepted.connect(self.accept); dialog_buttons.rejected.connect(self.reject); root.addWidget(dialog_buttons)
@@ -1152,6 +1180,8 @@ class DynamicDialogueEditorDialog(QDialog):
         number = QTableWidgetItem(str(row + 1)); number.setFlags(number.flags() & ~Qt.ItemFlag.ItemIsEditable)
         self.choices.setItem(row, 0, number); self.choices.setItem(row, 1, QTableWidgetItem(text))
         action_box = QComboBox(); action_box.addItems(self.ACTIONS)
+        if action in {"Inspect native triggers", "No mapped trigger"}:
+            action_box.addItem(action)
         index = action_box.findText(action)
         if index >= 0: action_box.setCurrentIndex(index)
         target_box = QComboBox(); target_box.setEditable(False)
@@ -1162,6 +1192,14 @@ class DynamicDialogueEditorDialog(QDialog):
         self.choices.blockSignals(False)
         self._update_preview()
 
+    def _show_trigger_details(self, row, *_):
+        cell = self.choices.item(row, 1)
+        evidence = cell.data(Qt.ItemDataRole.UserRole + 1) if cell else []
+        lines = []
+        for match in evidence or []:
+            lines.append(f"{match['trigger']} · {match['conditions']} → {match['actions']}")
+        self.trigger_details.setText("\n".join(lines))
+
     def _branch_action_changed(self, row):
         if row < 0 or row >= self.choices.rowCount(): return
         self._set_branch_target(row, "")
@@ -1171,7 +1209,7 @@ class DynamicDialogueEditorDialog(QDialog):
         combo = self.choices.cellWidget(row, 3)
         action = self.choices.cellWidget(row, 2).currentText()
         combo.blockSignals(True); combo.clear()
-        if action == "AskDynamic":
+        if action in {"Ask", "AskDynamic"}:
             combo.setEditable(True)
             combo.addItem("Select a script…", "")
             for value, label in self.script_choices: combo.addItem(str(label), str(value))
@@ -1187,7 +1225,7 @@ class DynamicDialogueEditorDialog(QDialog):
             elif action == "QuestReward":
                 combo.addItem("Completed rewards for this NPC", "npc_reward_manager")
             else:
-                combo.addItem("No native follow-up action", "")
+                combo.addItem(self.action_label(action), "")
             if old_target:
                 index = combo.findData(str(old_target))
                 if index >= 0: combo.setCurrentIndex(index)
@@ -1239,20 +1277,23 @@ class DynamicDialogueEditorDialog(QDialog):
             target = target_box.currentData() if target_box.currentData() is not None else target_box.currentText().strip()
             answer_id = len(choices)
             action = self.choices.cellWidget(row, 2).currentText()
-            if action == "AskDynamic":
+            if action in {"Ask", "AskDynamic"}:
                 target_text = str(target).strip()
                 if not target_text.isdigit():
-                    raise ValueError(f"Answer {answer_id} uses AskDynamic and must select a valid ScriptID")
+                    raise ValueError(f"Answer {answer_id} uses {action} and must select a valid ScriptID")
                 target = int(target_text)
             branch = {"answer_id": answer_id, "action": action, "target": target,
                       "native_condition": {"ConditionType": "AnsweredBy", "ScriptID": self.script_id.value(),
                                            "AnswerID": answer_id}}
-            if action == "AskDynamic":
-                branch["native_action"] = {"ActionType": "AskDynamic", "ScriptID": target}
-            elif action in {"SelectQuest", "QuestReward"}:
+            if action in {"Ask", "AskDynamic"}:
+                branch["native_action"] = {"ActionType": action, "ScriptID": target}
+            elif action in {"SelectQuest", "QuestReward", "Buy", "Sell"}:
                 branch["native_action"] = {"ActionType": action}
             else:
                 branch["native_action"] = None
+            evidence = text_item.data(Qt.ItemDataRole.UserRole + 1)
+            if evidence:
+                branch["source_triggers"] = evidence
             branches.append(branch)
         if len(choices) > 15: raise ValueError("The native client/server Script limit is 15 response choices")
         if self.prompt.toPlainText() != self.display_prompt or "Subject" not in data:

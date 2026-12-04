@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDockWidget, QFileDialog
     QVBoxLayout, QWidget, QComboBox, QInputDialog, QPushButton, QProgressBar,
     QPlainTextEdit, QTableWidget, QScrollArea, QFormLayout, QGroupBox, QSpinBox, QDialog, QStackedWidget, QDialogButtonBox)
 
-from core import (categorized_entities, discover_projects, load_catalog, load_map,
+from core import (dialogue_branches, quest_item_names, categorized_entities, discover_projects, load_catalog, load_map,
                   resolve_catalog_asset_path,
                   resolve_catalog_resource_path,
                   resource_neighbors, match_map_catalog_entity, resolve_map_visual_resources,
@@ -38,6 +38,7 @@ from rendering import AnimationFrameSource, IndexedSpriteSource, sprite_rgba, pr
 from resource_inspector import (ProjectResourceDialog, ResourceDetailsPanel,
                                 MissionQuestEditorDialog, DynamicDialogueEditorDialog)
 from content_tools.visual import rasterize_indexed_sprite
+from content_tools.story_links import matches_translation
 from content_tools.maps import save_map_document_source
 from content_tools.visual import decode_offset_index
 from content_tools.resources import write_resource_catalog
@@ -1232,6 +1233,19 @@ class CatalogPage(QWidget):
             self._load_index()
 
 
+def mission_flow(title, giver, eligibility, objective, reward, target_field="target", count=None):
+    nodes = [(None, title or "Quest", "title_edit"),
+             (0, "Quest giver · " + (giver or "Unspecified"), "npc"),
+             (1, "Requirements to start · " + eligibility, "race"),
+             (2, "Quest dialogue · NPC quest selection", "start_dialogue"),
+             (0, "Requirements to complete · " + objective, target_field),
+             (4, "Completion dialogue · No quest-specific script linked", "end_dialogue"),
+             (0, "Reward · " + reward, "reward_item")]
+    if count is not None:
+        nodes.append((4, f"Required count · {count}", "goal"))
+    return nodes
+
+
 class StoryPage(CatalogPage):
     """Searchable shelf with a flow outline and an in-place project editor."""
     open_step = Signal(str, str, dict, str)
@@ -1310,18 +1324,18 @@ class StoryPage(CatalogPage):
                 native = decode_legacy_text(raw)
                 candidate = self.english.get((key, str(index)), {})
                 if self.display_language == "English" and candidate and (
-                        not entity.get("_studio_resource") or native.strip() == str(candidate.get("source")).strip()):
-                    exact = native.strip() == str(candidate.get("source")).strip()
+                        not entity.get("_studio_resource") or matches_translation(native, candidate.get("source"))):
+                    exact = matches_translation(native, candidate.get("source"))
                     return candidate["english"] + ("" if exact else "  (English candidate)")
                 return native
             parts = model.get("subject_segments") or [data.get("Subject") or ""]
             prompt = node(self.flow, "\n".join(caption(t, "dialogue_index", i) for i,t in enumerate(parts)) or "NPC greeting", "prompt")
-            branches = entity.get("studio_dialogue", {}).get("branches", [])
+            branches = dialogue_branches(self.catalog, entity)
             for index, choice in enumerate(model.get("content_segments", [])):
                 answer = node(prompt, caption(choice, "choice_index", index), f"answer_{index}")
                 if index < len(branches):
                     branch = branches[index]
-                    node(answer, branch.get("action", "") + "  " + str(branch.get("target", "")), f"answer_{index}")
+                    node(answer, DynamicDialogueEditorDialog.action_label(branch.get("action", ""), branch.get("target", "")), f"action_{index}")
             node(prompt, "+ Add response", "add_choice")
         else:
             model = entity.get("quest_model", {})
@@ -1331,28 +1345,52 @@ class StoryPage(CatalogPage):
             owner_id = giver.get("entity_id") if isinstance(giver, dict) else None
             if owner_id in self.catalog.get("entities", {}):
                 owner_label = catalog_entity_label(self.catalog, owner_id, self.catalog["entities"][owner_id], self.display_language)
-            start = node(self.flow, "Quest giver   ·   " + (owner_label or "Unspecified"), "npc")
-            eligibility = model.get("eligibility", {})
-            if isinstance(eligibility, dict) and "Race" in eligibility:
-                race = {"0": "Slayer", "1": "Vampire", "2": "Ousters"}.get(str(eligibility["Race"]), "Unknown race")
-                node(start, f"{race}  ·  Grades {eligibility.get('MinGrade', '?')}–{eligibility.get('MaxGrade', '?')}", "race")
-            for step in model.get("objectives", []):
-                if isinstance(step, dict):
-                    objective = step.get("type", step.get("tag", "Objective"))
-                    title = {"kill_monster": "Hunt monsters", "gather_item": "Gather items",
-                             "meet_npc": "Meet an NPC", "mini_game": "Play a mini-game"}.get(objective, objective)
-                    card = node(start, title, "target")
-                    for key, value in step.items():
-                        if key not in {"type", "tag"} and value is not None:
-                            node(card, f"{key.replace('_', ' ').capitalize()}   {value}", "goal" if key == "count" else "target")
-            reward = node(start, "Reward", "reward_item")
-            if "RewardClass" in data:
-                node(reward, f"Reward group   {data['RewardClass']}", "reward_item")
+            if model.get("format") == "database_mission_quest":
+                objective = (model.get("objectives") or [{}])[0]
+                target = objective.get("type", "Objective").replace("_", " ").capitalize()
+                if objective.get("type") == "gather_item":
+                    key = f"{data.get('TargetIClass')}:{data.get('TargetIType')}"
+                    target = "Gather " + quest_item_names(self.catalog).get(key, key)
+                elif objective.get("type") == "kill_monster":
+                    target = f"Hunt monster appearance {data.get('TargetSType')}"
+                elif objective.get("type") == "meet_npc":
+                    target = f"Meet NPC {data.get('TargetNPCID')}"
+                race = {"0": "Slayer", "1": "Vampire", "2": "Ousters"}.get(str(data.get("Race")), "Unknown race")
+                reward = entity.get("related_records", {}).get("item_reward", {})
+                key = f"{reward.get('IClass')}:{reward.get('IType')}"
+                nodes = mission_flow(self.heading.text(), owner_label,
+                    f"{race} · Grades {data.get('MinGrade', '?')}–{data.get('MaxGrade', '?')}",
+                    target, quest_item_names(self.catalog).get(key, f"Reward group {data.get('RewardClass', '?')}"),
+                    count=data.get("Goal"))
+            else:
+                start = node(self.flow, "Quest giver   ·   " + (owner_label or "Unspecified"), "npc")
+                eligibility = model.get("eligibility", {})
+                if isinstance(eligibility, dict) and "Race" in eligibility:
+                    race = {"0": "Slayer", "1": "Vampire", "2": "Ousters"}.get(str(eligibility["Race"]), "Unknown race")
+                    node(start, f"{race}  ·  Grades {eligibility.get('MinGrade', '?')}–{eligibility.get('MaxGrade', '?')}", "race")
+                for step in model.get("objectives", []):
+                    if isinstance(step, dict):
+                        objective = step.get("type", step.get("tag", "Objective"))
+                        title = {"kill_monster": "Hunt monsters", "gather_item": "Gather items",
+                                 "meet_npc": "Meet an NPC", "mini_game": "Play a mini-game"}.get(objective, objective)
+                        card = node(start, title, "target")
+                        for key, value in step.items():
+                            if key not in {"type", "tag"} and value is not None:
+                                node(card, f"{key.replace('_', ' ').capitalize()}   {value}", "goal" if key == "count" else "target")
+                reward = node(start, "Reward", "reward_item")
+                if "RewardClass" in data:
+                    node(reward, f"Reward group   {data['RewardClass']}", "reward_item")
         self.flow.draw(nodes)
         self.action.setText("Edit properties" if entity.get("_studio_resource") else "Copy to project and edit")
 
     def edit_step(self, field=""):
         field = field if isinstance(field, str) else ""
+        if field in {"start_dialogue", "end_dialogue"}:
+            QMessageBox.information(self, "Mission dialogue", (
+                "This mission family uses the NPC's quest selection interface. The client supplies its introduction."
+                if field == "start_dialogue" else
+                "This mission record has no completion dialogue field. NPC scripts and reward triggers are separate resources."))
+            return
         if self.editor:
             self.focus_field(self.editor, field)
         elif self.selection:
@@ -1377,17 +1415,16 @@ class StoryPage(CatalogPage):
                         field = f"answer_{row}"
                         branch = len(nodes)
                         nodes.append((0, choice.text() or "New response", field))
-                        nodes.append((branch, target.currentText() or action.currentText(), field))
+                        caption = dialog.action_label(action.currentText(), target.currentData() or target.currentText())
+                        nodes.append((branch, caption, f"action_{row}"))
                 nodes.append((0, "+ Add response", "add_choice"))
             elif isinstance(dialog, MissionQuestEditorDialog):
-                nodes = [(None, dialog.title_edit.text() or "New quest", "title_edit"),
-                         (0, dialog.npc.currentText() or "Choose a quest giver", "npc"),
-                         (0, f"{dialog.race.currentText()} · Grades {dialog.min_grade.value()}–{dialog.max_grade.value()}", "race")]
-                objective = dialog.target.currentText() if dialog.target else "Mini-game"
-                nodes.append((0, objective or "Choose an objective", "target" if dialog.target else "game_type"))
-                if "Goal" in dialog.original["data"]:
-                    nodes.append((3, f"Required count · {dialog.goal.value()}", "goal"))
-                nodes.append((3, dialog.reward_item.currentText() or "Choose a reward", "reward_item"))
+                objective = dialog.target.currentText() if dialog.target else f"Mini-game {dialog.game_type.value()}"
+                nodes = mission_flow(dialog.title_edit.text(), dialog.npc.currentText(),
+                    f"{dialog.race.currentText()} · Grades {dialog.min_grade.value()}–{dialog.max_grade.value()}",
+                    objective or "Choose an objective", dialog.reward_item.currentText() or f"Reward group {dialog.reward_class.value()}",
+                    "target" if dialog.target else "game_type",
+                    dialog.goal.value() if "Goal" in dialog.original["data"] else None)
             else:
                 return
             self.flow.draw(nodes)
@@ -1425,6 +1462,13 @@ class StoryPage(CatalogPage):
         self.focus_field(dialog, field)
 
     def focus_field(self, dialog, field):
+        if field.startswith("action_") and hasattr(dialog, "choices"):
+            row = int(field.split("_")[1])
+            if 0 <= row < dialog.choices.rowCount():
+                dialog.choices.setCurrentCell(row, 2)
+                action = dialog.choices.cellWidget(row, 2)
+                action.setFocus()
+                self.properties.ensureWidgetVisible(dialog.choices)
         if field.startswith("answer_") and hasattr(dialog, "choices"):
             row = int(field.split("_")[1])
             dialog.choices.setCurrentCell(row, 1)
@@ -1897,6 +1941,8 @@ class MainWindow(QMainWindow):
         if isinstance(page, CatalogPage):
             page.ensure_loaded()
             if isinstance(page, StoryPage) and page.editor:
+                if page.selection:
+                    self.show_resource(*page.selection)
                 return
             if page.listing.count():
                 if page.listing.currentRow() < 0:
@@ -2480,7 +2526,7 @@ class MainWindow(QMainWindow):
 
     def _quest_editor_choices(self):
         records = list(self.catalog.get("entities", {}).items()) + getattr(self, "project_authored_resources", [])
-        npcs, monsters, items, npc_ids = {}, {}, {}, {}
+        npcs, monsters, items, npc_ids = {}, {}, dict(quest_item_names(self.catalog)), {}
         for rid, entity in records:
             data = entity.get("data", {}) if isinstance(entity.get("data"), dict) else {}
             table = str(entity.get("table", ""))
@@ -2500,7 +2546,7 @@ class MainWindow(QMainWindow):
                 except (TypeError, ValueError): continue
                 name = decode_legacy_text(str(data.get('EName') or data.get('HName') or data.get('Name') or 'Monster'))
                 monsters.setdefault(stype, []).append(f"{name} (MType {data.get('MType', '?')}){suffix}")
-            if entity.get("kind") in {"item", "item_class"} or "Item" in table:
+            if entity.get("kind") == "item" and project:
                 if data.get("IClass") is not None and data.get("IType") is not None:
                     key = f"{data['IClass']}:{data['IType']}"
                     items[key] = f"{decode_legacy_text(str(data.get('EName') or data.get('Name') or key))} · {key}{suffix}"
@@ -2578,6 +2624,8 @@ class MainWindow(QMainWindow):
             target_entity = self.catalog.get("entities", {}).get(reward_edge.get("to"), {}) if reward_edge else {}
             if isinstance(target_entity.get("data"), dict):
                 resource.setdefault("related_records", {})["item_reward"] = copy.deepcopy(target_entity["data"])
+        if kind == "dialogue" and table == "Script" and not create and source_id:
+            resource.setdefault("studio_dialogue", {}).setdefault("branches", dialogue_branches(self.catalog, entity))
         if duplicate or create or not existing_resource_id:
             if identity_field:
                 data = resource["data"]
