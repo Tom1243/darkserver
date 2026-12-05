@@ -85,13 +85,7 @@ the JSON diff, generated binary diff, and catalog changes before packaging.
 
 ## Docker build and cache behavior
 
-The selfbuilt image has an independent `content-builder` stage. It copies only
-the toolkit, JSON, schema, and reference catalog, validates and compiles them,
-then the runtime stage overlays those generated treasure files on the original
-`data/` directory. Other resources are copied from `data/` unchanged. The
-content stage never supplies input to the C++ compilation stage, so changing
-treasure JSON rebuilds content and the final image while Docker can reuse the
-cached loginserver/sharedserver/gameserver build layers.
+The default selfbuilt image copies the native resources in data/ directly. Use the content compiler above when authoring a change, then distribute its outputs with the project. Runtime treasure loading and rate adjustment use the native files and existing engine code.
 
 Build the test deployment with the existing Compose file:
 

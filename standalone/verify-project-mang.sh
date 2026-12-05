@@ -103,7 +103,7 @@ cmp "$PROJECT/server/source/sql/Triggers.sql" "$PROJECT/server/output/sql/Trigge
 printf 'PROJECT MANG ARTIFACTS OK\n'
 
 if [[ "$IMAGE" == true ]]; then
-  image=${DARKEDEN_IMAGE:-darkeden-selfbuilt:local}
+  image=${DARKEDEN_IMAGE:?Set DARKEDEN_IMAGE to a separately prepared Mang image for --image}
   for file in Mang.ousters.bin Mang.slayer.bin Mang.vampire.bin manghollow.smp manghollow.ssi; do
     docker run --rm --entrypoint cat "$image" "/home/darkeden/vs/data/$file" > "$TMP/$file"
     cmp "$TMP/$file" "$PROJECT/server/output/data/$file"

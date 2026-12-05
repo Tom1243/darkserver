@@ -2,9 +2,11 @@
 
 This is an opt-in build and test path. It does not change `compose.yaml`, the existing `darkeden` Compose project, or its `world` database volume. The self-built stack uses a different Compose project and the explicit `darkeden_selfbuilt_world` volume.
 
-The image compiles `loginserver`, `sharedserver`, and `gameserver` from the checkout with the existing C++11 setting. It uses Ubuntu 20.04 for the engine build/runtime and Python 3.12.8-slim-bookworm for the separate content build stage. It retains the current MySQL 5.7 configuration, resources, server configs, and startup order. It publishes the configured client ports: 9999/TCP, 9998/TCP, 9996/UDP, and 9997/UDP. `sharedserver` TCP 9977 stays internal: the game config connects to `127.0.0.1:9977` because all three server processes share one container network namespace.
+The image compiles `loginserver`, `sharedserver`, and `gameserver` from the checkout with the existing C++11 setting. It uses Ubuntu 20.04 for the engine build/runtime with precompiled vanilla game data. It retains the current MySQL 5.7 configuration, resources, server configs, and startup order. It publishes the configured client ports: 9999/TCP, 9998/TCP, 9996/UDP, and 9997/UDP. `sharedserver` TCP 9977 stays internal: the game config connects to `127.0.0.1:9977` because all three server processes share one container network namespace.
 
-Treasure loot is authored as JSON and compiled into the existing binary resource format in an isolated Docker build stage. See [`content/README.md`](../content/README.md) for the content-only workflow, ID validation, fixture checks, and JSON editing steps. Content changes do not invalidate the cached C++ compilation stage.
+The default image copies the stock resources in data/ directly. Install custom content using a separate Studio export. The database initializer seeds the stock definitions. Existing worlds keep their current database. Replacing an old Mang-bearing image with the new default image requires keeping its matching Mang data overlay. Stage that upgrade separately before switching images.
+
+[Optional server English and Default restoration](../localization/server/README.md) · [Studio update installation](../dark_studio/PROJECT_UPDATES.md) · [Treasure authoring](../content/README.md)
 
 The final SQL authoring verification workflow, including identity-guarded
 checkpoints, fresh-seed checks, repeat-safe composite-index migration, and
@@ -89,3 +91,7 @@ Do not use `down -v` against the production project. The existing external-image
 - Missing shared library: the Docker build checks each executable with `ldd` and fails with the unresolved library name.
 - Client cannot connect: confirm `DARKEDEN_IP`, `DARKEDEN_BIND`, host firewall/router rules, and that the original game container is stopped so the shared client ports are available.
 - Do not publish TCP 9977 for this combined-container setup; it is the private gameserver-to-sharedserver link.
+
+## Isolated fresh-install check
+
+Run `bash standalone/verify-default-distribution.sh` on a Docker development host. It builds a separately tagged image, compares its shipped data with the native resources, initializes a temporary MySQL 5.7 database, checks that Mang's identities are absent, and starts the game on a private network without host ports. It removes its temporary containers and network on exit.

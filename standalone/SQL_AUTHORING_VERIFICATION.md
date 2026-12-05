@@ -26,8 +26,8 @@ sources and 7,046 records validate; baseline compile has zero DML.
 
 ## Combined server/client resource catalog comparison
 
-This comparison uses the established Python 3.12.8 container image used by the
-content-builder stage. It needs no host Python, server rebuild, database access,
+This comparison uses the established Python 3.12.8 container image for
+offline content authoring. It needs no host Python, server rebuild, database access,
 or installed-client writes. The old catalog generator is checked out from the
 pre-consolidation commit while both runs use the same Tower client source and
 installed-client directories. Outputs go under a separate review directory.

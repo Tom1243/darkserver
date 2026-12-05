@@ -1,6 +1,7 @@
 #include "EffectGDRLairClose.h"
 
-#include <cstdio>
+#include "GDRLairMessages.h"
+#include "Properties.h"
 
 #include "GCSystemMessage.h"
 #include "GDRLairManager.h"
@@ -9,10 +10,9 @@
 void EffectGDRLairClose::affect() {
     setNextTime(600);
 
-    char msg[200];
-    sprintf(msg, "GDR Lair closes in %d min.", m_MinutesCount);
+    const GDRLairMessages messages = GDRLairMessages::load(g_pConfig->getProperty("HomePath"));
     GCSystemMessage gcSM;
-    gcSM.setMessage(msg);
+    gcSM.setMessage(messages.countdown(m_MinutesCount));
     g_pZoneGroupManager->broadcast(&gcSM);
     m_MinutesCount--;
 }
@@ -20,11 +20,12 @@ void EffectGDRLairClose::affect() {
 void EffectGDRLairClose::unaffect() {
     __BEGIN_TRY
 
-    cout << "Closing the Gilles de Rais lair." << endl;
+    const GDRLairMessages messages = GDRLairMessages::load(g_pConfig->getProperty("HomePath"));
+    cout << messages.console << endl;
     GDRLairManager::Instance().close();
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("GDR Lair closed.");
+    gcSM.setMessage(messages.closed);
     g_pZoneGroupManager->broadcast(&gcSM);
 
     __END_CATCH

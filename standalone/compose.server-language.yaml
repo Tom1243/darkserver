@@ -1,0 +1,10 @@
+# Optional persistent operator-owned language directory for the selfbuilt game.
+services:
+  game:
+    volumes:
+      - type: bind
+        source: ${DARKEDEN_SERVER_LANGUAGE_DIR:?Select the prepared server language directory}
+        target: /home/darkeden/vs/data/language
+        read_only: true
+        bind:
+          create_host_path: false

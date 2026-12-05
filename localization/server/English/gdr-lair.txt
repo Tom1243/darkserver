@@ -1,0 +1,3 @@
+GDR Lair closes in %d min.
+Closing the Gilles de Rais lair.
+GDR Lair closed.
