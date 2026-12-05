@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "base": "selfbuilt-v220-pre-mang",
+  "base": "vanilla",
   "client_inputs": {
     "Creature.inf": "be0b4db0bdb4912574622d509a2d472d90a050f39c7a87c622418099f5194168",
     "NPC.inf": "c08b04d75239cdd8bfd381d7d77631b8af8ef6871f9e4f3139ee4111ceb8331a",

@@ -1,7 +1,6 @@
 """Compile a project's native resources to isolated Client and Server trees."""
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import shutil
@@ -9,13 +8,14 @@ import struct
 import tempfile
 from pathlib import Path
 
-from .baseline import PROFILE, digest
+from .baseline import digest
+from .catalog import make_catalog
 from .client_creature import append_creature, append_quest_info, replace_reserved_creature
 from .client_npc import append_npc_info
 from .client_zone import compile_client_zone_source
 from .maps import compile_map_sources, decode_client_map, verify_client_server_collision_pair
-from .sql_content import DEFAULT_SCHEMA, DEFAULT_SEED, compile_sources, parse_literal_insert_rows
-from .treasure import compile_directory, load_catalog
+from .sql_content import DEFAULT_SCHEMA, DEFAULT_SEED, compile_sources, parse_literal_insert_rows, _sql_value
+from .treasure import compile_directory
 
 REFERENCE_ITEMS = DEFAULT_SCHEMA.parents[1] / "catalogs/treasure-reference-ids.json"
 
@@ -89,15 +89,24 @@ def compile_payload(root, client_root, output, seed=DEFAULT_SEED):
     if "client_zone_registration" in resources:
         compile_client_zone_source(resources["client_zone_registration"], info / "Zone.inf")
     if "treasure" in resources:
-        compile_directory(resources["treasure"], data, load_catalog(REFERENCE_ITEMS))
+        compile_directory(resources["treasure"], data, make_catalog(seed))
         (data / "content-treasure-files.json").unlink()
     if "server_sql" in resources:
         compile_sources(resources["server_sql"], DEFAULT_SCHEMA, sql / "01-definitions.sql", seed)
     definitions, migration = [], []
     for relative in recipe.get("server_definitions", []):
         source = within(root, relative).read_text(encoding="utf-8")
-        definitions.extend(parse_literal_insert_rows(source))
-        migration.append(source)
+        rows = parse_literal_insert_rows(source)
+        if not rows or any(row["table"] not in {"NPC", "Triggers"} for row in rows):
+            raise ValueError(f"Unsupported NPC definition file: {relative}")
+        definitions.extend(rows)
+        # Only serialize the decoded content definitions. Never ship raw project SQL.
+        for row in rows:
+            columns = [name for name in row if name != "table"]
+            if any(not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name) for name in columns):
+                raise ValueError(f"Invalid definition column in {relative}")
+            values = ", ".join(_sql_value(row[name]) for name in columns)
+            migration.append(f"INSERT INTO {row['table']} ({', '.join(columns)}) VALUES ({values});")
     authored = document(resources["studio_resources"])["resources"] if "studio_resources" in resources else []
     records = {item["resource_id"]: item for item in authored}
     if len(records) != len(authored):
@@ -144,24 +153,16 @@ def build_update(root, client_root, destination, seed=DEFAULT_SEED, *, foundatio
                                    for base in (root, client_root)):
         raise ValueError("choose a new output folder outside the project and client")
     manifest = document(root / "studio-project.json")
-    profile = document(PROFILE)
     recipe = document(within(root, manifest["update_recipe"]))
-    if recipe["base"] != (foundation or profile["id"]):
+    if foundation is not None and recipe["base"] != foundation:
         raise ValueError("project requires a different compiled foundation")
-    raw = seed.read_bytes()
-    fingerprint = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
-    if fingerprint != profile["server_content"]["initdb/DARKEDEN.sql"]:
-        # Git for Windows can check out a text blob with CRLF.
-        raw = raw.replace(b"\r\n", b"\n")
-        if hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() != profile["server_content"]["initdb/DARKEDEN.sql"]:
-            raise ValueError("server seed differs from the pinned compatibility foundation")
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         payload = Path(tmp) / "update"
         compile_payload(root, client_root, payload, seed)
         report = {"format": "darkeden-incremental-update", "version": 1,
                   "project": manifest["project_id"], "project_version": manifest["project_version"],
-                  "base": recipe["base"], "base_revision": profile["game_content_revision"],
+                  "base": recipe["base"], "server_seed_sha256": digest(seed),
                   "client_inputs": recipe.get("client_inputs", {}),
                   "files": {p.relative_to(payload).as_posix(): digest(p)
                             for p in sorted(payload.rglob("*")) if p.is_file()}}

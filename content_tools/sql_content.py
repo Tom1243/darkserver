@@ -485,7 +485,11 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
             raise SqlContentError(f"{table}: source primary key does not match the registered schema")
         if doc.get("upsert_key") != upsert_key:
             raise SqlContentError(f"{table}: source upsert identity does not match a registered unique key")
-        if doc.get("seed_sha256") not in baseline_fingerprints:
+        if additions and doc.get("seed_sha256") not in baseline_fingerprints:
+            actual = parse_schema(seed_sql)["tables"].get(table, {})
+            if any(actual.get(field) != meta.get(field) for field in ("columns", "primary_key", "indexes", "engine")):
+                raise SqlContentError(f"{table}: foundation schema differs from the registered schema")
+        elif doc.get("seed_sha256") not in baseline_fingerprints:
             raise SqlContentError(f"{table}: source baseline hash differs from {baseline_seed}; re-export/rebase before compiling")
         can_deploy = table in DEPLOYABLE_TABLES and bool(doc.get("deployable")) and bool(meta.get("deployable"))
         if can_deploy and not upsert_key:

@@ -2,7 +2,7 @@
 
 Studio reads the shared unified catalog, discovers project manifests, and opens readable MAP sources plus installed binary MAP resources through shared map codecs. With an installed-client catalog it renders active Tile and ImageObject resources. Tiles, pixel anchors, occupied cells, and collision bytes use separate coordinate/property views. Sprite hit-testing uses the sprite transparency mask; the canvas draws the selected sprite bounds and occupied-cell footprint separately. The map toolbar supports a tile grid, hover coordinates, object move/place/duplicate/delete, terrain painting, collision painting/erasing, undo/redo, readable-source saving, and isolated staging compilation. When a project has a same-named SMP source, collision strokes edit both grids as one undoable change and saving writes both readable sources.
 
-The checked-in catalog snapshot may not contain the installed-client visual edges. Generate a combined catalog from the installed root and launch with both `--catalog` and `--client-root`; Studio follows the shared catalog edges rather than maintaining pack filenames. It defers decoding until a sprite is needed. The canvas displays the first frame of an animation set; timed playback is not implemented.
+For setup, foundation selection, project compilation, and standalone installation, see [Studio projects and distributable updates](PROJECT_UPDATES.md).
 
 ## Stock entities and display language
 
@@ -29,38 +29,15 @@ The deliverable is `dist\DarkEdenStudio\DarkEdenStudio.exe` (one-folder bundle).
 
 ## Load the installed client and render its resources
 
-Run these commands in PowerShell from the checkout root. Replace the client path with the folder containing `Data/`:
-
-```powershell
-$client = 'C:\DarkEden\DARKEDEN'
-py -3.11 -m venv .venv-studio
-.\.venv-studio\Scripts\python.exe -m pip install -r dark_studio\requirements.txt
-New-Item -ItemType Directory -Force dark_studio\workspace | Out-Null
-.\.venv-studio\Scripts\python.exe -m content_tools resource-catalog --client-root $client --defer-client-visual-decode --output dark_studio\workspace\resource-catalog.json.gz
-.\.venv-studio\Scripts\python.exe dark_studio\app.py --catalog dark_studio\workspace\resource-catalog.json.gz --client-root $client
-```
-
-The catalog command scans and fingerprints the installed Data tree, follows exact active FileDef paths, and adds map-to-active-pack relationships. `--defer-client-visual-decode` leaves full summaries of installed visual packs out of the catalog-generation pass; MAP, Zone.inf, FileDef.inf, and animation-set references are still inspected, and the viewer validates each sprite it reads. It uses shared MAP, SPK, SPKI, and AFrame codecs; RGB565 Tile and ImageObject sprites render directly. Creature stand previews use the active frame and sprite packs and apply the color sets selected by server definitions.
+Choose your vanilla folders at startup. Studio builds a combined catalog for the selected configuration and follows the active FileDef resource paths.
 
 In the installed Data set supplied for this proof of concept, Mang Hollow's eight animated MAP objects reference frame IDs 341–450 while the active `AnimationObject.afpk` contains five sets. Studio reports these compatibility warnings and omits those eight animation images; terrain and static object artwork render. This is specific to the supplied client resources and should be compared with the exact Windows client build before being treated as a general client limitation.
 
 For the supplied installed packs, MAP static object type 3 uses `ImageObject.spk` RGB565 records and type 4 uses `ImageObject.sspk` shadow masks. Both sample packs were checked record-by-record against `guild_army_1F.map` and `castle_octavus.map`. Studio now rasterizes SSPK rows with the shared shadow-mask codec instead of misclassifying them as RGB565; the shadow alpha is only a preview choice. The warning for the cited sprites was therefore a viewer interpretation defect, not malformed installed artwork. Catalog browsers keep resource IDs unchanged in their selected identity and tooltip while showing decoded/translated text as the primary label.
 
-On Windows, SQL source compilation accepts either the exact baseline hash or the same UTF-8 SQL after line-ending/BOM normalization. Any content change still fails baseline validation and requires a deliberate re-export/rebase; Studio does not overwrite authored SQL. This also allows project server overlays to load authored rows, including Mang's configured monster population, on Windows checkouts with CRLF endings.
-
-Server and client-source resources have separate logical roots too. Configure them when you want the dependency inspector to resolve those catalog paths:
-
-```powershell
-.\\.venv-studio\\Scripts\\python.exe dark_studio\\app.py --catalog dark_studio\\workspace\\resource-catalog.json.gz --client-root $client --server-root 'C:\\src\\darkserver' --client-source-root 'C:\\src\\darkclient'
-```
-
-## Workspace setup
-
-On first launch Studio loads `content\catalogs\resource-catalog.json.gz` and discovers manifests under `content\projects`. Use **Tools → Set resource catalog** for an installed-client combined catalog. Use **Tools → Set installed client root** to record a local root containing `Data`; resource filenames stay relative to that configured root. User settings live in `%APPDATA%\DarkEdenStudio\settings.json`.
-
 ## Stage 1: performance and resource workspace
 
-In **Tools → Prepare resource workspace**, choose a directory outside the original client/server folders. Studio remembers that workspace and builds a persistent `resource-catalog.json.gz`, a flushed, batched `cache\client-inventory.jsonl`, and `cache\decoded-map-models.jsonl`. The catalog is built by the shared `content_tools.resources` builder with visual-pack deep decoding deferred. It keeps catalog identities root-relative and uses the configured server, client source, and installed client roots. The worker runs off the UI thread and reports the current phase, scanned-file count, and reused hashes. After a successful preparation it activates the combined catalog and decoded resources immediately. On later launches, Studio opens the prepared catalog first and incrementally refreshes it in the background.
+In **Tools → Prepare resource workspace**, refresh the current configuration. Studio builds a persistent `resource-catalog.json.gz`, a flushed, batched `cache\client-inventory.jsonl`, and `cache\decoded-map-models.jsonl`. The catalog is built by the shared `content_tools.resources` builder with visual-pack deep decoding deferred. It keeps catalog identities root-relative and uses the selected configuration’s server and client roots. The worker runs off the UI thread and reports the current phase, scanned-file count, and reused hashes. After a successful preparation it activates the combined catalog and decoded resources immediately. On later launches, Studio opens the prepared catalog first and incrementally refreshes it in the background.
 
 When the inventory is prepared again, unchanged files reuse their previous SHA-256 when their path, size, and modification time match. Changed or new files are hashed again. The hash itself remains the stored content fingerprint; timestamps are only a local cache invalidation hint. If a client root moves, its local checkpoint is conservatively invalidated and rebuilt.
 

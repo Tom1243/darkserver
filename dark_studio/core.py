@@ -57,6 +57,8 @@ def load_project(path: Path) -> dict[str, Any]:
         if "source" not in item:
             raise ValueError(f"resource group {kind} is missing source")
         candidate = (root / item["source"]).resolve()
+        if not candidate.is_relative_to(root):
+            raise ValueError(f"project source escapes its project: {candidate}")
         if not candidate.exists():
             raise ValueError(f"project source does not exist: {candidate}")
         resolved[kind] = candidate

@@ -1845,10 +1845,15 @@ class MainWindow(QMainWindow):
                                                server_root=None, projects_root=None)
         self.resource_workspace = Path(self.settings.get(
             "resource_workspace", Path.home() / "DarkEdenStudioWorkspace")).expanduser()
+        self.configuration = options if getattr(options, "managed", False) else None
+        self.restart_configuration = False
+        self.resume_configuration = None
+        if self.configuration:
+            self.resource_workspace = options.workspace / "prepared-configurations" / options.foundation / options.key
         prepared_catalog = self.resource_workspace / "resource-catalog.json.gz"
         default_catalog = (prepared_catalog if prepared_catalog.is_file()
                            else self.settings.get("catalog", DEFAULT_CATALOG))
-        self.catalog_path = Path(options.catalog or default_catalog).expanduser()
+        self.catalog_path = Path(prepared_catalog if self.configuration else options.catalog or default_catalog).expanduser()
         saved_roots = self.settings.get("resource_roots", {})
         install_value = options.client_root or saved_roots.get("client-install") or self.settings.get("client_root")
         source_value = options.client_source_root or saved_roots.get("client-source")
@@ -1857,16 +1862,23 @@ class MainWindow(QMainWindow):
         self.resource_roots = {key: Path(value).expanduser() for key, value in
                                (("server", server_value), ("client-source", source_value),
                                 ("client-install", install_value), ("localization", localization_value)) if value}
+        if self.configuration:
+            self.resource_roots = {"server": options.server_root, "client-install": options.client_root}
+            if (ROOT / "localization").is_dir():
+                self.resource_roots["localization"] = ROOT / "localization"
         self.client_root = self.resource_roots.get("client-install")
         self.projects_root = Path(options.projects_root or self.settings.get("projects_root", PROJECT_ROOT)).expanduser()
         self.prepared_maps_enabled = bool(self.settings.get("prepared_maps", True))
         self.pending_project_edits: dict[str, dict[str, Any]] = {}
         try:
-            self.catalog = load_catalog(self.catalog_path)
+            self.catalog = ({"entities": {}, "dependencies": [], "unresolved_references": []}
+                            if self.configuration and not prepared_catalog.exists() else load_catalog(self.catalog_path))
         except Exception as exc:
             QMessageBox.critical(self, "Catalog load failed", f"{self.catalog_path}\n\n{exc}")
             self.catalog = {"entities": {}, "dependencies": [], "unresolved_references": []}
         self.projects = discover_projects(self.projects_root)
+        if self.configuration:
+            self.projects = [p for p in self.projects if p["project_id"] == options.active]
         try:
             self.project_authored_resources = load_project_authored_resources(self.projects)
             self.project_resource_errors = []
@@ -1881,7 +1893,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self.statusBar().showMessage(f"Catalog: {len(self.catalog['entities']):,} resources · {len(self.projects)} project(s) loaded")
         self._select_default_map()
-        if not options.catalog and prepared_catalog.is_file() and self.resource_roots.get("server", ROOT).is_dir():
+        if not options.catalog and (self.configuration or prepared_catalog.is_file()) and self.resource_roots.get("server", ROOT).is_dir():
             QTimer.singleShot(0, lambda: self._start_preparation(
                 export_maps=self.prepared_maps_enabled, force_rebuild=False, automatic=True))
 
@@ -1894,6 +1906,11 @@ class MainWindow(QMainWindow):
     def _save_settings(self):
         target = app_settings_path()
         target.parent.mkdir(parents=True, exist_ok=True)
+        if self.configuration:
+            fields = {k: self.settings[k] for k in ("studio_locations", "export_checkpoint") if k in self.settings}
+            fields["prepared_maps"] = self.prepared_maps_enabled
+            target.write_text(json.dumps(fields, indent=2), encoding="utf-8")
+            return
         target.write_text(json.dumps({**self.settings, "catalog": str(self.catalog_path),
                                       "client_root": str(self.client_root) if self.client_root else "",
                                       "resource_roots": {key: str(path) for key, path in self.resource_roots.items()},
@@ -2097,8 +2114,11 @@ class MainWindow(QMainWindow):
         file_menu.addAction(exit_action)
         project_menu = self.menuBar().addMenu("Project")
         root_action = QAction("Set projects folder…", self); root_action.triggered.connect(self.choose_projects_root)
-        project_menu.addAction(root_action)
-        project_menu.addAction("Set clean client for compilation…", self.choose_compile_client)
+        if self.configuration:
+            project_menu.addAction("Open foundation or project…", self.reopen_configuration)
+        else:
+            project_menu.addAction(root_action)
+            project_menu.addAction("Set clean client for compilation…", self.choose_compile_client)
         project_menu.addAction("Compile saved project…", self.compile_saved_project)
         project_menu.addAction("Export compiled update…", self.export_compiled_update)
         edit_menu = self.menuBar().addMenu("Edit")
@@ -2117,8 +2137,9 @@ class MainWindow(QMainWindow):
         self.prepare_action = prepare_action
         extract_action = QAction("Extract RPK archive…", self)
         extract_action.triggered.connect(self.extract_rpk_archive)
-        tools_menu.addAction(catalog_action); tools_menu.addAction(client_action)
-        tools_menu.addAction(source_action); tools_menu.addAction(localization_action); tools_menu.addAction(server_action)
+        if not self.configuration:
+            for action in (catalog_action, client_action, source_action, localization_action, server_action):
+                tools_menu.addAction(action)
         tools_menu.addSeparator()
         tools_menu.addAction(prepare_action)
         tools_menu.addAction(extract_action)
@@ -2352,12 +2373,15 @@ class MainWindow(QMainWindow):
         if canvas.map_doc is None:
             return
         path = self.current_map_path
-        if path is None or path.suffix.casefold() != ".json":
+        if path is None or path.suffix.casefold() != ".json" or (self.configuration and
+                not any(path.resolve().is_relative_to(p["project_root"]) for p in self.projects)):
             self.save_map_source_as(); return
         try:
             source_file = json.loads(path.read_text(encoding="utf-8"))["source_file"]
-            save_map_document_source(canvas.map_doc, path, source_file)
             paired_path = getattr(self.maps, "current_paired_path", None)
+            if self.configuration and paired_path and not any(Path(paired_path).resolve().is_relative_to(p["project_root"]) for p in self.projects):
+                raise ValueError("The collision source must belong to the active project.")
+            save_map_document_source(canvas.map_doc, path, source_file)
             if paired_path and canvas.paired_collision_doc is not None:
                 paired_name = json.loads(paired_path.read_text(encoding="utf-8"))["source_file"]
                 save_map_document_source(canvas.paired_collision_doc, paired_path, paired_name)
@@ -2374,7 +2398,10 @@ class MainWindow(QMainWindow):
         if canvas.map_doc is None:
             return
         default = f"{self.current_map_path.stem if self.current_map_path else 'map'}.map.json"
-        filename, _ = QFileDialog.getSaveFileName(self, "Save readable map source", str(PROJECT_ROOT / default),
+        if self.configuration and not self.projects:
+            QMessageBox.information(self, "Save map", "Open or create a map project first.")
+            return
+        filename, _ = QFileDialog.getSaveFileName(self, "Save readable map source", str((self.projects[0]["project_root"] if self.projects else self.projects_root) / default),
                                                   "Map source (*.map.json)")
         if not filename:
             return
@@ -2382,6 +2409,8 @@ class MainWindow(QMainWindow):
         if not path.name.casefold().endswith(".map.json"):
             path = path.with_name(path.name + ".map.json")
         try:
+            if self.configuration and not any(path.resolve().is_relative_to(p["project_root"]) for p in self.projects):
+                raise ValueError("Save the readable map inside the active project.")
             save_map_document_source(canvas.map_doc, path, path.name[:-5])
             self.current_map_path = path
             self.maps.current_paired_path = None
@@ -2412,6 +2441,7 @@ class MainWindow(QMainWindow):
             return
         try:
             output_path = Path(output)
+            self.check_output_folder(output_path)
             if output_path.exists() and any(output_path.iterdir()):
                 raise ValueError("Choose an empty staging folder so existing files cannot be overwritten.")
             source_root = self.maps.current_source_root or source.parent
@@ -3130,7 +3160,7 @@ class MainWindow(QMainWindow):
         return "\n".join(part for part in parts if part)
 
     def open_map(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Open client MAP source", str(PROJECT_ROOT), "Map source (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, "Open client MAP source", str(self.projects_root), "Map source (*.json)")
         if not path:
             return
         try:
@@ -3138,6 +3168,16 @@ class MainWindow(QMainWindow):
             self.show_map(Path(path), doc)
         except Exception as exc:
             QMessageBox.critical(self, "Map load failed", str(exc))
+
+    def check_output_folder(self, folder):
+        if not self.configuration:
+            return
+        target = Path(folder).resolve()
+        originals = [Path(p).resolve() for p in self.settings["studio_locations"][:2]]
+        protected = originals + [self.configuration.workspace / name for name in
+                                 ("foundation", "views", "updates", "projects", "prepared-configurations")]
+        if any(target.is_relative_to(root) for root in protected):
+            raise ValueError("Choose a separate output folder outside the originals and Studio-managed data.")
 
     def choose_compile_client(self):
         current = self.settings.get("compile_client") or self.client_root or Path.home()
@@ -3162,23 +3202,29 @@ class MainWindow(QMainWindow):
             if not ok:
                 return
             project = projects[ids.index(choice)]
-        client = self.settings.get("compile_client") or self.choose_compile_client()
+        client = self.client_root if self.configuration else self.settings.get("compile_client") or self.choose_compile_client()
         if not client:
             return
         try:
-            store = self.resource_workspace / "compiled-updates"
+            store = self.configuration.store if self.configuration else self.resource_workspace / "compiled-updates"
             seed = self.resource_roots.get("server", ROOT) / "initdb/DARKEDEN.sql"
-            key, reused = compile_checkpoint(project["project_root"], Path(client), store, seed)
+            key, reused = compile_checkpoint(project["project_root"], Path(client), store, seed,
+                                             vanilla_id=self.configuration.foundation if self.configuration else None,
+                                             vanilla_files=self.configuration.files if self.configuration else None)
+            if self.configuration:
+                self.resume_configuration = (key, None)
             self.settings["export_checkpoint"] = key
             self._save_settings()
             message = ("Reused" if reused else "Compiled") + f" {project['name']} · {key}"
             self.build_output.setPlainText(message + "\nReady for Project → Export compiled update.")
             self.statusBar().showMessage(message)
+            if self.configuration:
+                self.reopen_configuration()
         except (ValueError, OSError, KeyError, TypeError) as exc:
             QMessageBox.warning(self, "Project compilation failed", str(exc))
 
     def export_compiled_update(self):
-        store = self.resource_workspace / "compiled-updates"
+        store = self.configuration.store if self.configuration else self.resource_workspace / "compiled-updates"
         checkpoints = {}
         try:
             for path in sorted((store / "checkpoints").glob("*.json")):
@@ -3198,15 +3244,17 @@ class MainWindow(QMainWindow):
                 return
             key = checkpoints[choice]
             destination = Path(parent) / ("update-" + key[:16])
-            for root in (self.settings.get("compile_client"), self.client_root,
+            for root in (*self.settings.get("studio_locations", [])[:2], self.settings.get("compile_client"), self.client_root,
                          self.resource_roots.get("server"), self.projects_root):
                 if root and Path(root).resolve() in destination.resolve().parents:
                     raise ValueError("Choose an export folder outside your installations and project sources.")
+            self.check_output_folder(destination)
             sequence, ok = QInputDialog.getInt(self, "Launcher package",
                 "Publication sequence (0 for drag-and-drop only)", 0, 0, 2147483647)
             if not ok:
                 return
-            result = export_checkpoint(store, key, destination, sequence=sequence)
+            result = export_checkpoint(store, key, destination, sequence=sequence,
+                                       vanilla_files=self.configuration.files if self.configuration else None)
             message = f"Exported {len(result['files'])} changed files to {destination}"
             self.build_output.setPlainText(message)
             self.statusBar().showMessage(message)
@@ -3256,7 +3304,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Server root", "Server root saved for resolving file:server catalog resources.")
 
     def prepare_resource_workspace(self):
-        path = QFileDialog.getExistingDirectory(self, "Choose resource workspace directory",
+        path = self.resource_workspace if self.configuration else QFileDialog.getExistingDirectory(self, "Choose resource workspace directory",
                                                 str(self.resource_workspace))
         if not path:
             return
@@ -3361,6 +3409,11 @@ class MainWindow(QMainWindow):
                                                        str(self.resource_workspace / "extracted"))
         if not destination:
             return
+        try:
+            self.check_output_folder(destination)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Extraction folder", str(exc))
+            return
         self.preparation_status.setText(f"Extracting {Path(archive).name}…")
         self.preparation_bar.setRange(0, 0)
         self.preparation_bar.show()
@@ -3386,7 +3439,24 @@ class MainWindow(QMainWindow):
     def about(self):
         QMessageBox.information(self, "Dark Eden Studio", "Initial development milestone\n\nLoads real map sources and the unified resource catalog through shared content_tools codecs. Map texture preview requires active client asset relationships in the selected catalog.")
 
+    def reopen_configuration(self):
+        worker = getattr(self, "resource_preparation_worker", None)
+        if worker and worker.isRunning():
+            self.statusBar().showMessage("Opening configuration after resource preparation finishes…")
+            worker.finished.connect(self.reopen_configuration)
+        elif self.close():
+            self.restart_configuration = True
+
     def closeEvent(self, event):
+        worker = getattr(self, "resource_preparation_worker", None)
+        if worker and worker.isRunning():
+            self.statusBar().showMessage("Finish preparing the current configuration before closing.")
+            event.ignore()
+            return
+        if not self.undo_stack.isClean() and QMessageBox.question(self, "Unsaved map",
+                "Discard unsaved map changes?") != QMessageBox.StandardButton.Yes:
+            event.ignore()
+            return
         for index in range(self.tabs.count()):
             page = self.tabs.widget(index)
             if isinstance(page, StoryPage) and page.editor is not None:
@@ -3403,11 +3473,10 @@ class MainWindow(QMainWindow):
 
 def main():
     parser = argparse.ArgumentParser(description="Dark Eden Studio")
-    parser.add_argument("--catalog", help="unified resource catalog JSON or gzip JSON")
+    parser.add_argument("--configure", action="store_true", help="Change the three Studio folders")
+    parser.add_argument("--workspace", help="Initial Studio workspace folder")
     parser.add_argument("--client-root", help="installed client root containing Data/")
-    parser.add_argument("--client-source-root", help="client source checkout root")
     parser.add_argument("--server-root", help="server checkout root")
-    parser.add_argument("--projects-root", help="content project manifests root")
     options, qt_args = parser.parse_known_args()
     app = QApplication([sys.argv[0], *qt_args])
     app.setStyle("Fusion")
@@ -3421,8 +3490,26 @@ def main():
         QDockWidget::title { background: #303945; padding: 6px; }
         QCheckBox { spacing: 5px; }
     """)
-    window = MainWindow(options); window.show()
-    sys.exit(app.exec())
+    from startup import configure
+    resume = None
+    while True:
+        try:
+            config = configure(app_settings_path(), PROJECT_ROOT, options, resume)
+        except (OSError, ValueError, KeyError) as exc:
+            QMessageBox.warning(None, "Studio workspace", str(exc))
+            options.configure = True
+            resume = None
+            continue
+        if not config:
+            break
+        options.configure = False
+        window = MainWindow(config)
+        window.show()
+        app.exec()
+        if not window.restart_configuration:
+            break
+        resume = window.resume_configuration
+        window.deleteLater()
 
 if __name__ == "__main__":
     main()
