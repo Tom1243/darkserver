@@ -1,0 +1,2 @@
+# These message values include significant trailing spaces and one empty translation.
+notices.tsv text eol=lf whitespace=-blank-at-eol

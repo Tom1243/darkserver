@@ -1,3 +1,4 @@
+#include "ServerLanguage.h"
 #include "GQuestGiveItemElement.h"
 
 #include "GCCreateItem.h"
@@ -46,7 +47,7 @@ GQuestElement::ResultType GQuestGiveItemElement::checkCondition(PlayerCreature* 
     }
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("삿돤膠틔.");
+    gcSM.setMessage(ServerLanguage::text("GQuestGiveItemElement.you_received_a_ring", "삿돤膠틔."));
     pPC->getPlayer()->sendPacket(&gcSM);
 
     return OK;

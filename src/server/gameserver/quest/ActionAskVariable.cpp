@@ -4,6 +4,7 @@
 // Description :
 ////////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "ActionAskVariable.h"
 
 #include <stdio.h>
@@ -602,7 +603,7 @@ void ActionAskVariable::execute(Creature* pCreature1, Creature* pCreature2)
 
             if (level < 40) {
                 GCSystemMessage gcSM;
-                gcSM.setMessage("뎠품된섬轟랬쏵契녘膠훨蛟.");
+                gcSM.setMessage(ServerLanguage::text("ActionAskVariable.you_must_be_level_40_or_higher_to_trade_for_this_item", "뎠품된섬轟랬쏵契녘膠훨蛟."));
                 pCreature2->getPlayer()->sendPacket(&gcSM);
                 GCNPCResponse gcNPCR;
                 gcNPCR.setCode(NPC_RESPONSE_QUIT_DIALOGUE);

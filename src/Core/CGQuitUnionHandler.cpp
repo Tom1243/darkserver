@@ -4,6 +4,7 @@
 // Description :
 //////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "CGQuitUnion.h"
 
 #ifdef __GAME_SERVER__
@@ -45,7 +46,7 @@ void CGQuitUnionHandler::execute(CGQuitUnion* pPacket, Player* pPlayer)
 
 #ifdef __OLD_GUILD_WAR__
     GCSystemMessage gcSM;
-    gcSM.setMessage("뻘청唐역렴늪묘콘.");
+    gcSM.setMessage(ServerLanguage::text("CGQuitUnionHandler.leaving_the_alliance_is_not_currently_supported", "뻘청唐역렴늪묘콘."));
     pGamePlayer->sendPacket(&gcSM);
     return;
 #endif

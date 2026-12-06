@@ -8,6 +8,7 @@
 // 포함시키는 것이 좋을 것이다.
 ////////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "CreatureUtil.h"
 
 #include <cstdio>
@@ -2118,7 +2119,7 @@ void giveGoldMedal(PlayerCreature* pPC) {
         addSimpleCreatureEffect(pPC, Effect::EFFECT_CLASS_GOLD_MEDAL, 10, true);
 
         GCSystemMessage gcSM;
-        gcSM.setMessage("삿돤錤듕쏜탬寧철.");
+        gcSM.setMessage(ServerLanguage::text("CreatureUtil.you_received_the_athens_gold_medal_visit_the_event_page_for_details", "삿돤錤듕쏜탬寧철."));
         pGamePlayer->sendPacket(&gcSM);
         /*		pStmt->executeQuery("UPDATE GoldMedalCount SET GoldMedalCount=GoldMedalCount+1 WHERE PlayerID='%s'",
                         pGamePlayer->getID().c_str());
@@ -2162,7 +2163,7 @@ void giveLotto(PlayerCreature* pPC, BYTE type, uint num) {
                 addSimpleCreatureEffect(pPC, Effect::EFFECT_CLASS_GOLD_MEDAL, 10);
 
                 GCSystemMessage gcSM;
-                gcSM.setMessage( "아테네 금메달을 1개 획득했습니다. 넷마블 이벤트 페이지에서 상품을 확인하세요." );
+                gcSM.setMessage( ServerLanguage::text("CreatureUtil.you_received_one_athens_gold_medal_visit_the_event_page_to_claim_your_reward", "아테네 금메달을 1개 획득했습니다. 넷마블 이벤트 페이지에서 상품을 확인하세요.") );
                 pGamePlayer->sendPacket( &gcSM );*/
         pStmt->executeQuery("UPDATE EventLotto SET count=count+%u WHERE PlayerID='%s' AND Type=%u", num,
                             pGamePlayer->getID().c_str(), type);
@@ -2177,7 +2178,7 @@ void giveLotto(PlayerCreature* pPC, BYTE type, uint num) {
 
         if (pResult->next()) {
             char buffer[256];
-            sprintf(buffer, "삶땡꽈튿鑒綠댐돕%d몸.圈玖코휭헝꽝옘바렘寮女.", pResult->getInt(1));
+            snprintf(buffer, sizeof(buffer), ServerLanguage::text("CreatureUtil.you_have_d_lottery_tickets_visit_the_website_for_details", "삶땡꽈튿鑒綠댐돕%d몸.圈玖코휭헝꽝옘바렘寮女."), pResult->getInt(1));
             GCSystemMessage gcSM;
             gcSM.setMessage(buffer);
             pGamePlayer->sendPacket(&gcSM);

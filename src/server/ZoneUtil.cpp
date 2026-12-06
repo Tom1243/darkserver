@@ -6,6 +6,7 @@
 // 존 파일이 너무 커지는 경향이 있어서, 존 파일 외부로 꺼낸 함수들이다.
 //////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "ZoneUtil.h"
 
 #include "Assert.h"
@@ -2040,7 +2041,7 @@ void transportCreature(Creature* pCreature, ZoneID_t TargetZoneID, ZoneCoord_t T
             Item* pItem = pPC->getInventory()->findItem(Item::ITEM_CLASS_MONEY, fitItem);
             GCSystemMessage gcSystemMessage1;
             if (pItem == NULL) {
-                gcSystemMessage1.setMessage("쏵흙맡뒈인극矜撻唐陵귑!");
+                gcSystemMessage1.setMessage(ServerLanguage::text("ZoneUtil.you_need_a_valid_entry_item_to_enter_this_area", "쏵흙맡뒈인극矜撻唐陵귑!"));
                 pGamePlayer->sendPacket(&gcSystemMessage1);
                 return;
             }
@@ -2056,7 +2057,7 @@ void transportCreature(Creature* pCreature, ZoneID_t TargetZoneID, ZoneCoord_t T
             }
         }
         GCSystemMessage gcSystemMessage1;
-        gcSystemMessage1.setMessage("뻑短윱돕'각薑쟁갰댔괜뒈인'，句寡댕소떼댔돕봤돨괜膠！");
+        gcSystemMessage1.setMessage(ServerLanguage::text("ZoneUtil.you_have_entered_a_paid_area_entry_costs_have_been_charged", "뻑短윱돕'각薑쟁갰댔괜뒈인'，句寡댕소떼댔돕봤돨괜膠！"));
         pGamePlayer->sendPacket(&gcSystemMessage1);
     }
     // end by sonic

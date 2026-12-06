@@ -1,3 +1,4 @@
+#include "ServerLanguage.h"
 #include "GDRLairAbstractStates.h"
 
 #include "CreatureUtil.h"
@@ -70,7 +71,7 @@ Turn_t GDRScene::ActionSay::execute() {
 
     GCGlobalChat gcGC;
     gcGC.setColor(0x00ffffff);
-    gcGC.setMessage("질드레 " + g_pStringPool->getString(m_strID));
+    gcGC.setMessage(ServerLanguage::text("GDRLairAbstractStates.gdr_lair", "질드레 ") + g_pStringPool->getString(m_strID));
     gcGC.setRace(RACE_VAMPIRE);
 
     getTarget()->getZone()->broadcastPacket(&gcGC);

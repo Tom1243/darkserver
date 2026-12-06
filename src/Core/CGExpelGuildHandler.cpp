@@ -4,6 +4,7 @@
 // Description :
 //////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "CGExpelGuild.h"
 
 #ifdef __GAME_SERVER__
@@ -47,7 +48,7 @@ void CGExpelGuildHandler::execute(CGExpelGuild* pPacket, Player* pPlayer)
 
 #ifdef __OLD_GUILD_WAR__
     GCSystemMessage gcSM;
-    gcSM.setMessage("아직 지원되지 않는 기능입니다.");
+    gcSM.setMessage(ServerLanguage::text("CGExpelGuildHandler.this_feature_is_not_currently_supported", "아직 지원되지 않는 기능입니다."));
     pGamePlayer->sendPacket(&gcSM);
     return;
 #endif

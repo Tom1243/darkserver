@@ -1,3 +1,4 @@
+#include "ServerLanguage.h"
 #include "GQuestGiveVampireExpElement.h"
 
 #include "GCModifyInformation.h"
@@ -17,7 +18,7 @@ GQuestElement::ResultType GQuestGiveVampireExpElement::checkCondition(PlayerCrea
     pVampire->getPlayer()->sendPacket(&gcMI);
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("삿돤쒔駱令.");
+    gcSM.setMessage(ServerLanguage::text("GQuestGiveVampireExpElement.you_received_quest_experience", "삿돤쒔駱令."));
     pPC->getPlayer()->sendPacket(&gcSM);
 
     return OK;

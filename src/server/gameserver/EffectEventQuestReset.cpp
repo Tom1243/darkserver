@@ -4,6 +4,7 @@
 // Description :
 //////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "EffectEventQuestReset.h"
 
 #include <cstdio>
@@ -59,7 +60,7 @@ void EffectEventQuestReset::affect(Creature* pCreature)
     int lastMins = (lastSec % 3600) / 60;
 
     char buffer[256];
-    sprintf(buffer, "ÀëÈÎÎñ¹æ¶¨Ê±¼ä»¹Ê£ÏÂ%dÐ¡Ê±%d·Ö.", lastHours, lastMins);
+    snprintf(buffer, sizeof(buffer), ServerLanguage::text("EffectEventQuestReset.quest_reset_available_in_d_hours_and_d_minutes", "ÀëÈÎÎñ¹æ¶¨Ê±¼ä»¹Ê£ÏÂ%dÐ¡Ê±%d·Ö."), lastHours, lastMins);
     GCSystemMessage gcSM;
     gcSM.setMessage(buffer);
     pPC->getPlayer()->sendPacket(&gcSM);
@@ -104,7 +105,7 @@ void EffectEventQuestReset::unaffect(Creature* pCreature)
     pPC->getGQuestManager()->refreshQuest();
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("ÒÑ¹ý12Ð¡Ê±µÄ¹æ¶¨Ê±¼ä.¿ÉÒÔÖØÐÂÉêÇëAµÈ¼¶ÈÎÎñ.");
+    gcSM.setMessage(ServerLanguage::text("EffectEventQuestReset.the_12_hour_waiting_period_has_ended_you_may_apply_for_the_a_rank_quest_again", "ÒÑ¹ý12Ð¡Ê±µÄ¹æ¶¨Ê±¼ä.¿ÉÒÔÖØÐÂÉêÇëAµÈ¼¶ÈÎÎñ."));
     pPC->getPlayer()->sendPacket(&gcSM);
 
     __END_CATCH

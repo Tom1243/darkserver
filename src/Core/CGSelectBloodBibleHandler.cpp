@@ -4,6 +4,7 @@
 // Description :
 //////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "CGSelectBloodBible.h"
 
 #ifdef __GAME_SERVER__
@@ -46,7 +47,7 @@ void CGSelectBloodBibleHandler::execute(CGSelectBloodBible* pPacket, Player* pPl
 
     if (pPC->getRace() != pBonus->getRace()) {
         GCSystemMessage gcSM;
-        gcSM.setMessage("轟랬賈痰돨加蝎.");
+        gcSM.setMessage(ServerLanguage::text("CGSelectBloodBibleHandler.you_cannot_select_a_relic_belonging_to_another_race", "轟랬賈痰돨加蝎."));
         pGamePlayer->sendPacket(&gcSM);
         return;
     }
@@ -54,20 +55,20 @@ void CGSelectBloodBibleHandler::execute(CGSelectBloodBible* pPacket, Player* pPl
     BloodBibleSignInfo* pInfo = pPC->getBloodBibleSign();
     if (pInfo->getOpenNum() <= pInfo->getList().size()) {
         GCSystemMessage gcSM;
-        gcSM.setMessage("청唐왕岱꾼.");
+        gcSM.setMessage(ServerLanguage::text("CGSelectBloodBibleHandler.no_more_relics_can_be_registered", "청唐왕岱꾼."));
         pGamePlayer->sendPacket(&gcSM);
         return;
     }
 
     if (find(pInfo->getList().begin(), pInfo->getList().end(), pPacket->getBloodBibleID()) != pInfo->getList().end()) {
         GCSystemMessage gcSM;
-        gcSM.setMessage("綠陋구돨加蝎.");
+        gcSM.setMessage(ServerLanguage::text("CGSelectBloodBibleHandler.that_relic_is_already_registered", "綠陋구돨加蝎."));
         pGamePlayer->sendPacket(&gcSM);
         return;
     }
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("綠陋구沂裂加蝎.");
+    gcSM.setMessage(ServerLanguage::text("CGSelectBloodBibleHandler.the_relic_could_not_be_registered", "綠陋구沂裂加蝎."));
     pGamePlayer->sendPacket(&gcSM);
 
     pInfo->getList().push_back(pPacket->getBloodBibleID());

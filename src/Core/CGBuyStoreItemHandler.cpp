@@ -4,6 +4,7 @@
 // Description :
 //////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "CGBuyStoreItem.h"
 
 #ifdef __GAME_SERVER__
@@ -113,7 +114,7 @@ void CGBuyStoreItemHandler::execute(CGBuyStoreItem* pPacket, Player* pPlayer)
         //		errorMsg.setMessage("ÆÇ¸ÅÀÚ°¡ ³Ê¹« ¸¹Àº µ·À» °¡Áö°í ÀÖ¾î¼­ ±¸ÀÔÇÒ ¼ö ¾ø½À´Ï´Ù.");
         errorNotice.setCode(NOTICE_EVENT_TOO_MUCH_MONEY);
         pGamePlayer->sendPacket(&errorNotice);
-        errorMsg.setMessage("ÉíÉÏ½ð±ÒÌ«¶à,ÎÞ·¨½øÐÐ½»Ò×.");
+        errorMsg.setMessage(ServerLanguage::text("CGBuyStoreItemHandler.the_seller_has_too_much_gold_to_complete_this_trade", "ÉíÉÏ½ð±ÒÌ«¶à,ÎÞ·¨½øÐÐ½»Ò×."));
         pStorePC->getPlayer()->sendPacket(&errorMsg);
         pGamePlayer->sendPacket(&errorMsg);
         return;
@@ -133,7 +134,7 @@ void CGBuyStoreItemHandler::execute(CGBuyStoreItem* pPacket, Player* pPlayer)
         filelog("Store.log", "[%s:%s] (%s:%u) (%p!=%p) ÆÇ¸ÅÀÚ°¡ ¾ÆÀÌÅÛÀ» ¾È°®°í ÀÖ°Å³ª ÀÌ»óÇÑ ¾ÆÀÌÅÛÀÔ´Ï´Ù.",
                 pGamePlayer->getID().c_str(), pPC->getName().c_str(), pStorePC->getName().c_str(), pPacket->getIndex(),
                 pStoreItem, pItem);
-        errorMsg.setMessage("µÀ¾ßÀ¸ÄÚÃ»ÓÐ¿É³öÊÛµÄµÀ¾ß.");
+        errorMsg.setMessage(ServerLanguage::text("CGBuyStoreItemHandler.there_is_no_sellable_item_in_that_slot", "µÀ¾ßÀ¸ÄÚÃ»ÓÐ¿É³öÊÛµÄµÀ¾ß."));
         pStorePC->getPlayer()->sendPacket(&errorMsg);
         return;
     }

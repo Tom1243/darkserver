@@ -1,39 +1,62 @@
 #!/usr/bin/env bash
-# Usage: language.sh install-english|restore-default /path/to/active/language
+# Switch the GDR announcements and the server notice/string-pool overlay.
 set -euo pipefail
 [[ $# == 2 && ( $1 == install-english || $1 == restore-default ) ]] || {
     echo "Usage: $0 install-english|restore-default /path/to/data/language" >&2; exit 2;
 }
-package=$(cd -- "$(dirname -- "$0")" && pwd)
+package=$(cd -- "$(dirname -- "$0")/English" && pwd)
 cd -- "$2"
-active=gdr-lair.txt
-backup=Default/$active
-english=$package/English/$active
 die() { echo "$*" >&2; exit 1; }
-[[ -f $active && ! -L $active && ! -L Default && ! -L $backup ]] || die "Expected a regular active language file and backup path."
-# Serialize switches without a stale lock file after an interrupted process.
 exec 9<.
 flock -x 9
-if [[ $1 == install-english ]]; then
-    [[ -f $english ]] || die "Missing English language package."
-    if [[ ! -e $backup ]]; then
-        cmp -s "$english" "$active" && die "Already English without a Default backup. Supply the original before installing."
-        mkdir -p Default
-        temp=$(mktemp Default/.original.XXXXXX)
-        trap 'rm -f -- "$temp"' EXIT
-        cp -p -- "$active" "$temp"
-        mv -T -- "$temp" "$backup"
+[[ ! -L Default && -f gdr-lair.txt ]] || die "Invalid Default folder or missing active GDR resource."
+files=(gdr-lair.txt notices.tsv)
+for file in "${files[@]}"; do
+    backup=Default/$file
+    [[ -f $package/$file && ! -L $file && ! -L $backup && ! -L $backup.absent ]] || die "Invalid language path: $file"
+    for path in "$file" "$backup" "$backup.absent"; do
+        [[ ! -e $path || -f $path ]] || die "Expected a regular file: $path"
+    done
+    if [[ -e $backup || -e $backup.absent ]]; then
+        [[ ! -e $backup || ! -e $backup.absent ]] || die "Conflicting Default records for $file"
+        # The published source patch installed the same notices without literal aliases.
+        # Recognize that exact release only when its Default backup already exists.
+        if [[ $file == notices.tsv && -f $file ]] &&
+           [[ $(sha256sum "$file") == 'd239a86a25b6506f57c83489e98d03986542896b828d04012aad2dc12e66a4a3  notices.tsv' ]]; then
+            continue
+        fi
+        if ! cmp -s "$file" "$package/$file" && ! cmp -s "$file" "$backup"; then
+            [[ ! -e $file && -e $backup.absent ]] || die "Active $file was edited independently; compare it with Default."
+        fi
+    elif [[ $1 == restore-default ]]; then
+        # An existing GDR-only installation has never touched notices.tsv.
+        [[ $file == notices.tsv && -f Default/gdr-lair.txt ]] || die "No Default backup for $file"
+    elif cmp -s "$file" "$package/$file"; then
+        die "Already English without a Default backup for $file"
     fi
-    source=$english
+done
+
+atomic_copy() {
+    temp=$(mktemp "$(dirname "$2")/.language.XXXXXX")
+    cp -p -- "$1" "$temp"
+    mv -T -- "$temp" "$2"
+}
+temp=
+trap '[[ -z $temp ]] || rm -f -- "$temp"' EXIT
+if [[ $1 == install-english ]]; then
+    mkdir -p Default
+    for file in "${files[@]}"; do
+        backup=Default/$file
+        if [[ ! -e $backup && ! -e $backup.absent ]]; then
+            if [[ -f $file ]]; then atomic_copy "$file" "$backup"; else touch "$backup.absent"; fi
+        fi
+        atomic_copy "$package/$file" "$file"
+    done
 else
-    [[ -f $backup ]] || die "No Default backup found."
-    source=$backup
+    for file in "${files[@]}"; do
+        if [[ -e Default/$file ]]; then atomic_copy "Default/$file" "$file"
+        elif [[ -e Default/$file.absent ]]; then rm -f -- "$file"
+        fi
+    done
 fi
-if cmp -s "$active" "$source"; then echo "Already selected."; exit 0; fi
-cmp -s "$active" "$english" || cmp -s "$active" "$backup" || die "Active text was edited independently; compare it with Default before switching."
-temp=$(mktemp .language.XXXXXX)
-trap 'rm -f -- "$temp"' EXIT
-cp -- "$source" "$temp"
-chmod --reference="$active" "$temp"
-mv -T -- "$temp" "$active"
-echo "Selected $1. Original retained at $PWD/$backup."
+echo "Selected $1. Restart gameserver and sharedserver to reload notices. Backups: $PWD/Default"

@@ -7,6 +7,11 @@
 
 // include files
 #include "GCSystemMessage.h"
+#include "ServerLanguage.h"
+
+void GCSystemMessage::setLiteralMessage(const char* message) {
+    m_Message = ServerLanguage::literal(message);
+}
 
 
 //////////////////////////////////////////////////////////////////////

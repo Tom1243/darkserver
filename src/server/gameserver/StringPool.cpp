@@ -5,6 +5,8 @@
 #include "StringPool.h"
 
 #include "DB.h"
+#include "Properties.h"
+#include "ServerLanguage.h"
 
 StringPool::StringPool()
 
@@ -38,6 +40,7 @@ void StringPool::load()
     __BEGIN_TRY
 
     clear();
+    ServerLanguage::load(g_pConfig->getProperty("HomePath"));
 
     Statement* pStmt = NULL;
 
@@ -52,7 +55,8 @@ void StringPool::load()
             uint strID = pResult->getInt(++i);
             string str = pResult->getString(++i);
 
-            addString(strID, str);
+            const char* display = ServerLanguage::text("GS." + std::to_string(strID), str.c_str());
+            addString(strID, display == str.c_str() ? str : std::string(display));
         }
     }
     END_DB(pStmt)

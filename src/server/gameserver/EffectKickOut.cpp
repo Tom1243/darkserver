@@ -1,3 +1,4 @@
+#include "ServerLanguage.h"
 #include "EffectKickOut.h"
 
 #include <cstdio>
@@ -12,7 +13,7 @@ void EffectKickOut::affect() {
     m_MinutesCount--;
 
     char msg[200];
-    sprintf(msg, "잼방땍珂쇌뻘假苟%d롸.", m_MinutesCount);
+    snprintf(msg, sizeof(msg), ServerLanguage::text("EffectKickOut.this_area_will_close_in_d_minutes", "잼방땍珂쇌뻘假苟%d롸."), m_MinutesCount);
     GCSystemMessage gcSM;
     gcSM.setMessage(msg);
     m_pZone->broadcastPacket(&gcSM);
@@ -22,7 +23,7 @@ void EffectKickOut::unaffect() {
     __BEGIN_TRY
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("綠법방땍珂쇌. 10취빈盧땡돕릿삶뒈듐.");
+    gcSM.setMessage(ServerLanguage::text("EffectKickOut.this_area_is_closing_you_will_be_returned_to_the_entrance_in_10_minutes", "綠법방땍珂쇌. 10취빈盧땡돕릿삶뒈듐."));
     m_pZone->broadcastPacket(&gcSM);
 
     if (m_pZone != NULL)

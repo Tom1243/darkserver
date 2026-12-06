@@ -74,6 +74,15 @@ public:
         m_Message = msg;
     }
 
+    // Fixed native announcements may have a language-pack alias. Keep dynamic
+    // strings and mutable formatting buffers on the ordinary message path.
+    template <size_t N> void setMessage(const char (&literal)[N]) {
+        setLiteralMessage(literal);
+    }
+    template <size_t N> void setMessage(char (&buffer)[N]) {
+        m_Message = buffer;
+    }
+
     // get/set text color
     uint getColor() const {
         return m_Color;
@@ -98,6 +107,7 @@ public:
     }
 
 private:
+    void setLiteralMessage(const char* message);
     // chatting message
     string m_Message;
 

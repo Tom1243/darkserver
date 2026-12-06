@@ -4,6 +4,7 @@
 // Description :
 //////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "SkillUtil.h"
 
 #include "Monster.h"
@@ -6804,7 +6805,7 @@ bool useSkillCrad(Creature* pCreature) {
         Item* pItem = pPC->getInventory()->findItem(Item::ITEM_CLASS_MOON_CARD, fitItem, InvenX, InvenY);
         if (pItem == NULL) {
             GCSystemMessage gcSystemMessage1;
-            gcSystemMessage1.setMessage("Ê¹ÓÃ¸Ã¼¼ÄÜÐèÒª¼¼ÄÜ¿¨!");
+            gcSystemMessage1.setMessage(ServerLanguage::text("SkillUtil.you_need_the_skill_card_to_use_this_skill", "Ê¹ÓÃ¸Ã¼¼ÄÜÐèÒª¼¼ÄÜ¿¨!"));
             gcSystemMessage1.setType(SYSTEM_MESSAGE_OPERATOR);
             pGamePlayer->sendPacket(&gcSystemMessage1);
             return false;
@@ -6822,7 +6823,7 @@ bool useSkillCrad(Creature* pCreature) {
 
     } else {
         GCSystemMessage gcSystemMessage1;
-        gcSystemMessage1.setMessage("Ê¹ÓÃ¸Ã¼¼ÄÜÐèÒª¼¼ÄÜ¿¨!");
+        gcSystemMessage1.setMessage(ServerLanguage::text("SkillUtil.you_need_the_skill_card_to_use_this_skill", "Ê¹ÓÃ¸Ã¼¼ÄÜÐèÒª¼¼ÄÜ¿¨!"));
         gcSystemMessage1.setType(SYSTEM_MESSAGE_OPERATOR);
         pGamePlayer->sendPacket(&gcSystemMessage1);
         return false;

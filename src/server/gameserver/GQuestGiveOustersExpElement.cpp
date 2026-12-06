@@ -1,3 +1,4 @@
+#include "ServerLanguage.h"
 #include "GQuestGiveOustersExpElement.h"
 
 #include "GCModifyInformation.h"
@@ -18,7 +19,7 @@ GQuestElement::ResultType GQuestGiveOustersExpElement::checkCondition(PlayerCrea
     pOusters->getPlayer()->sendPacket(&gcMI);
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("삿돤쒔駱令.");
+    gcSM.setMessage(ServerLanguage::text("GQuestGiveOustersExpElement.you_received_quest_experience", "삿돤쒔駱令."));
     pOusters->getPlayer()->sendPacket(&gcSM);
 
     return OK;

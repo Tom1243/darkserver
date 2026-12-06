@@ -3,6 +3,7 @@
 // Written By  : 장홍창
 // Description :
 ////////////////////////////////////////////////////////////////////////////////
+#include "ServerLanguage.h"
 #include "ActionTradeGQuestEventItem.h"
 
 #include <stdio.h>
@@ -85,7 +86,7 @@ void ActionTradeGQuestEventItem::execute(Creature* pCreature1, Creature* pCreatu
 
     if (count[0] < 5 || count[1] < 5 || count[2] < 5) {
         GCSystemMessage gcSM;
-        gcSM.setMessage("矜狼15몸훨蛟돛야.");
+        gcSM.setMessage(ServerLanguage::text("ActionTradeGQuestEventItem.you_need_at_least_15_quest_items_five_of_each_type", "矜狼15몸훨蛟돛야."));
         pPC->getPlayer()->sendPacket(&gcSM);
         return;
     }
@@ -93,7 +94,7 @@ void ActionTradeGQuestEventItem::execute(Creature* pCreature1, Creature* pCreatu
     _TPOINT tp;
     if (!pPC->getInventory()->getEmptySlot(1, 1, tp)) {
         GCSystemMessage gcSM;
-        gcSM.setMessage("돛야으왕쇌꼇璃.");
+        gcSM.setMessage(ServerLanguage::text("ActionTradeGQuestEventItem.there_is_not_enough_room_in_your_inventory", "돛야으왕쇌꼇璃."));
         pPC->getPlayer()->sendPacket(&gcSM);
         return;
     }
@@ -177,7 +178,7 @@ void ActionTradeGQuestEventItem::execute(Creature* pCreature1, Creature* pCreatu
     pPlayer->sendPacket(&response);
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("쉽틔綠랙렴.");
+    gcSM.setMessage(ServerLanguage::text("ActionTradeGQuestEventItem.the_exchange_is_complete", "쉽틔綠랙렴."));
     pPC->getPlayer()->sendPacket(&gcSM);
 
     __END_CATCH

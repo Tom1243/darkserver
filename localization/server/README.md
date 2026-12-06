@@ -7,7 +7,13 @@ Distribute this directory independently. On a Linux server running the updated e
     bash language.sh install-english "$SERVER_HOME/data/language"
     bash language.sh restore-default "$SERVER_HOME/data/language"
 
-Installation saves the affected file under Default/gdr-lair.txt before the first replacement. Reinstalling leaves that backup intact. Restore copies it back byte-for-byte. A switch works on the next announcement. If the resource is missing or malformed, the engine uses its original built-in strings. This package affects only the GDR messages and can be installed before or after a Studio content update.
+Installation saves the affected file under Default/gdr-lair.txt before the first replacement. Reinstalling leaves that backup intact. Restore copies it back byte-for-byte. A switch works on the next announcement. If the resource is missing or malformed, the engine uses its original built-in strings. Normal selfbuilt builds include Hotfix 04 language support. The historical patch in downloads is unnecessary. The English folder also includes Hotfix 04. Its notices.tsv supplies the translated notices from the other 34 source files and the translations for 338 GSStringPool and 10 SSStringPool identities. Restart gameserver and sharedserver after switching for these messages. The GDR lair-close messages continue to switch on the next announcement.
+
+In English/notices.tsv the first two tab-separated columns are the stable key and its translation. Fixed admin announcements also carry their original literal in a third column for lookup by the system-message packet. Dynamic message strings retain their supplied text.
+
+Both processes apply the string translations while loading the existing database rows. The installer never writes to MySQL. Default restores the original active files (including the absence of notices.tsv on a fresh installation) and uses the database text again. A database previously translated by the historical SQL installer will still supply that text under Default. The old World Admin installer and image rebuild are unnecessary on an engine containing this change. Existing Studio exports are independent.
+
+The English wording of several formatted notices was adjusted to match the order of arguments supplied by the engine. IDs 234, 236 and 237 retain the historical English placeholder for unavailable event details.
 
 ## Optional persistent Docker mount
 

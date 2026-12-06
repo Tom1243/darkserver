@@ -1,3 +1,4 @@
+#include "ServerLanguage.h"
 #include "GDRLairManager.h"
 
 #include <cmath>
@@ -170,7 +171,7 @@ void GDRLairEntrance::start() {
     TimerState::start();
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("�ȴ����й��ѿ���.");
+    gcSM.setMessage(ServerLanguage::text("GDRLairManager.the_gdr_lair_is_already_open", "�ȴ����й��ѿ���."));
     g_pZoneGroupManager->broadcast(&gcSM);
 
     cout << "Starting GDR Lair Enter State" << endl;
@@ -629,7 +630,7 @@ void GDRLairIcepole::start() {
 
     // �Ϸ��������̿����� ���� �ѾƳ�������.
     GCSystemMessage gcSM;
-    gcSM.setMessage("û��ͨ���þ�֮·.10����ƶ�������ص�.");
+    gcSM.setMessage(ServerLanguage::text("GDRLairManager.you_did_not_complete_the_path_of_illusion_you_will_be_returned_to_the_entrance_in_10_minutes", "û��ͨ���þ�֮·.10����ƶ�������ص�."));
 
     pIllusionsWay1->getPCManager()->transportAllCreatures(0xffff);
     pIllusionsWay1->deleteEffect_LOCKING(0);
@@ -1461,7 +1462,7 @@ void GDRLairKillAll::start() {
     cout << "���ְŽ�~@!" << endl;
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("���巹 ���� ������ �����߽��ϴ�. 10�� �Ŀ� ��Ȱ ��ġ�� �̵��˴ϴ�.");
+    gcSM.setMessage(ServerLanguage::text("GDRLairManager.the_gdr_lair_event_has_ended_you_will_be_moved_to_your_resurrection_point_in_10_minutes", "���巹 ���� ������ �����߽��ϴ�. 10�� �Ŀ� ��Ȱ ��ġ�� �̵��˴ϴ�."));
 
     for (int i = GDRLairManager::ILLUSIONS_WAY_1; i < GDRLairManager::GDR_LAIR_MAX; ++i) {
         Zone* pZone = GDRLairManager::Instance().getZone(i);

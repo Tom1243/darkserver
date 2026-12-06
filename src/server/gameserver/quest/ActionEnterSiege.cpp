@@ -4,6 +4,7 @@
 // Description :
 ////////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "ActionEnterSiege.h"
 
 #include <stdio.h>
@@ -60,7 +61,7 @@ void ActionEnterSiege::execute(Creature* pNPC, Creature* pCreature)
     GamePlayer* pGamePlayer = dynamic_cast<GamePlayer*>(pCreature->getPlayer());
     if (!g_pWarSystem->hasCastleActiveWar(m_ZoneID)) {
         GCSystemMessage gcSM;
-        gcSM.setMessage("Ö»ÄÜÔÚ½øÐÐ¹¥³ÇÕ½ÖÐ½øÈë.");
+        gcSM.setMessage(ServerLanguage::text("ActionEnterSiege.you_can_only_enter_during_an_active_castle_siege", "Ö»ÄÜÔÚ½øÐÐ¹¥³ÇÕ½ÖÐ½øÈë."));
         pGamePlayer->sendPacket(&gcSM);
         return;
     }
@@ -87,7 +88,7 @@ void ActionEnterSiege::execute(Creature* pNPC, Creature* pCreature)
     SiegeWar* pSiegeWar = dynamic_cast<SiegeWar*>(g_pWarSystem->getActiveWar(m_ZoneID));
     if (pSiegeWar == NULL) {
         GCSystemMessage gcSM;
-        gcSM.setMessage("µÚ1¸ö·þÎñÆ÷·¢Éú¹ÊÕÏ£¬ÇëÓëÔËÓªÉÌÁªÏµ.");
+        gcSM.setMessage(ServerLanguage::text("ActionEnterSiege.the_first_game_server_is_unavailable_please_contact_the_server_operator", "µÚ1¸ö·þÎñÆ÷·¢Éú¹ÊÕÏ£¬ÇëÓëÔËÓªÉÌÁªÏµ."));
         pGamePlayer->sendPacket(&gcSM);
         return;
     }
@@ -95,14 +96,14 @@ void ActionEnterSiege::execute(Creature* pNPC, Creature* pCreature)
     int side = pSiegeWar->getGuildSide(pPC->getGuildID());
     if (side == 0) {
         GCSystemMessage gcSM;
-        gcSM.setMessage("²»ÊÇÉêÇëÕ½¶·µÄÐÐ»á.");
+        gcSM.setMessage(ServerLanguage::text("ActionEnterSiege.your_guild_has_not_registered_for_this_siege", "²»ÊÇÉêÇëÕ½¶·µÄÐÐ»á."));
         pGamePlayer->sendPacket(&gcSM);
         return;
     }
 
     if (!g_pGuildManager->isGuildMaster(pPC->getGuildID(), pPC)) {
         GCSystemMessage gcSM;
-        gcSM.setMessage("Ö»ÓÐÐÐ»á»á³¤,²Å¿ÉÒÔ½øÐÐÉêÇë.");
+        gcSM.setMessage(ServerLanguage::text("ActionEnterSiege.only_a_guild_leader_can_submit_this_application", "Ö»ÓÐÐÐ»á»á³¤,²Å¿ÉÒÔ½øÐÐÉêÇë."));
         pGamePlayer->sendPacket(&gcSM);
         return;
     }

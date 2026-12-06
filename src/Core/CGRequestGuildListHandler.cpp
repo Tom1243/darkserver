@@ -4,6 +4,7 @@
 // Description :
 //////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "CGRequestGuildList.h"
 #include "Creature.h"
 #include "GCActiveGuildList.h"
@@ -46,7 +47,7 @@ void CGRequestGuildListHandler::execute(CGRequestGuildList* pPacket, Player* pPl
 
 #ifdef __OLD_GUILD_WAR__
     GCSystemMessage gcSM;
-    gcSM.setMessage("아직 지원되지 않는 기능입니다.");
+    gcSM.setMessage(ServerLanguage::text("CGRequestGuildListHandler.this_feature_is_not_currently_supported", "아직 지원되지 않는 기능입니다."));
     pGamePlayer->sendPacket(&gcSM);
     return;
 #endif

@@ -1,3 +1,4 @@
+#include "ServerLanguage.h"
 #include "GQuestGiveDomainExpElement.h"
 
 #include "GCModifyInformation.h"
@@ -17,7 +18,7 @@ GQuestElement::ResultType GQuestGiveDomainExpElement::checkCondition(PlayerCreat
     pSlayer->getPlayer()->sendPacket(&gcMI);
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("삿돤맡혐堵돨쒔駱令.");
+    gcSM.setMessage(ServerLanguage::text("GQuestGiveDomainExpElement.you_received_domain_quest_experience", "삿돤맡혐堵돨쒔駱令."));
     pSlayer->getPlayer()->sendPacket(&gcSM);
 
     return OK;

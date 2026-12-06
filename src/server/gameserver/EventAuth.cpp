@@ -4,6 +4,7 @@
 // Description :
 //////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "EventAuth.h"
 
 #include "Creature.h"
@@ -49,7 +50,7 @@ void EventAuth::activate()
             filelog("CSAuth.log", "[%s] 인증 시간 제한을 초과했습니다.", m_pGamePlayer->getID().c_str());
 
             GCSystemMessage gcSystemMessage;
-            gcSystemMessage.setMessage("nProtect GameGuard 훰聯呵겨.獵契匡숭댄轎샀GameGuard匡숭愆뻐.");
+            gcSystemMessage.setMessage(ServerLanguage::text("EventAuth.nprotect_gameguard_verification_failed_check_the_gameguard_installation_and_try_again", "nProtect GameGuard 훰聯呵겨.獵契匡숭댄轎샀GameGuard匡숭愆뻐."));
             m_pGamePlayer->sendPacket(&gcSystemMessage);
 
             EventKick* pKick = new EventKick(m_pGamePlayer);

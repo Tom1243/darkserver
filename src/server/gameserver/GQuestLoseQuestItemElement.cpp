@@ -1,3 +1,4 @@
+#include "ServerLanguage.h"
 #include "GQuestLoseQuestItemElement.h"
 
 #include "GCSystemMessage.h"
@@ -16,7 +17,7 @@ GQuestElement::ResultType GQuestLoseQuestItemElement::checkCondition(PlayerCreat
     pPC->getPlayer()->sendPacket(inventory.getInventoryPacket());
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("삿돤훨蛟돛야.");
+    gcSM.setMessage(ServerLanguage::text("GQuestLoseQuestItemElement.you_received_the_quest_item", "삿돤훨蛟돛야."));
     pPC->getPlayer()->sendPacket(&gcSM);
 
     return OK;

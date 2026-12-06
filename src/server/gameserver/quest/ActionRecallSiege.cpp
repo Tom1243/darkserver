@@ -4,6 +4,7 @@
 // Description :
 ////////////////////////////////////////////////////////////////////////////////
 
+#include "ServerLanguage.h"
 #include "ActionRecallSiege.h"
 
 #include <stdio.h>
@@ -98,7 +99,7 @@ void ActionRecallSiege::execute(Creature* pNPC, Creature* pCreature)
 
     if (!g_pGuildManager->isGuildMaster(pPC->getGuildID(), pPC)) {
         GCSystemMessage gcSM;
-        gcSM.setMessage("Ö»ÓÐÐÐ»á»á³¤,²Å¿ÉÒÔ½øÐÐÉêÇë.");
+        gcSM.setMessage(ServerLanguage::text("ActionRecallSiege.only_a_guild_leader_can_submit_this_application", "Ö»ÓÐÐÐ»á»á³¤,²Å¿ÉÒÔ½øÐÐÉêÇë."));
         pGamePlayer->sendPacket(&gcSM);
         return;
     }

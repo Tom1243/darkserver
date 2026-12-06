@@ -1,3 +1,4 @@
+#include "ServerLanguage.h"
 #include "GQuestGiveQuestItemElement.h"
 
 #include "DB.h"
@@ -12,7 +13,7 @@ GQuestElement::ResultType GQuestGiveQuestItemElement::checkCondition(PlayerCreat
     pPC->getPlayer()->sendPacket(inventory.getInventoryPacket());
 
     GCSystemMessage gcSM;
-    gcSM.setMessage("삿돤훨蛟돛야.");
+    gcSM.setMessage(ServerLanguage::text("GQuestGiveQuestItemElement.you_received_the_quest_item", "삿돤훨蛟돛야."));
     pPC->getPlayer()->sendPacket(&gcSM);
 
     if (m_bSave) {
