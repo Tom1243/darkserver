@@ -1,0 +1,1779 @@
+diff --git a/content_tools/tests/test_server_english.py b/content_tools/tests/test_server_english.py
+new file mode 100644
+index 0000000..2f64402
+--- /dev/null
++++ b/content_tools/tests/test_server_english.py
+@@ -0,0 +1,47 @@
++"""Read the packaged overlay with the same C++ loader used by the two servers."""
++from pathlib import Path
++import shutil
++import subprocess
++import tempfile
++import unittest
++
++from content_tools.sql_content import DEFAULT_SEED, parse_seed_rows
++
++ROOT = Path(__file__).resolve().parents[2]
++PACKAGE = ROOT / "localization/server"
++
++
++@unittest.skipUnless(shutil.which("g++") and shutil.which("flock"), "requires Linux build tools")
++class ServerEnglishTests(unittest.TestCase):
++    def test_installed_and_restored_pool(self):
++        records = dict(line.split("\t", 1) for line in (PACKAGE / "English/notices.tsv").read_text().splitlines())
++        seed = DEFAULT_SEED.read_text()
++        originals = {f"{pool}.{n}": text for pool in ("GS", "SS")
++                     for n, text in parse_seed_rows(seed, pool + "StringPool")}
++        ids = sorted(records.keys() & originals.keys())
++        self.assertEqual(len(ids), 348)
++        self.assertEqual(len(records) - len(ids), 75)
++        ids.append("CGSayHandler.the_paid_zone_is_now_open")
++        originals[ids[-1]] = "stock notice"
++        with tempfile.TemporaryDirectory() as tmp:
++            root = Path(tmp)
++            active = root / "data/language"
++            shutil.copytree(ROOT / "data/language", active)
++            cpp = root / "read.cpp"
++            cpp.write_text('#include "ServerLanguage.h"\n#include <iostream>\n'
++                           'int main(int argc,char** argv) { ServerLanguage::load(argv[1]);'
++                           'std::string key,src; while(std::getline(std::cin,key) && std::getline(std::cin,src))'
++                           'std::cout << ServerLanguage::text(key,src.c_str()) << "\\n"; }')
++            exe = root / "read"
++            subprocess.run(["g++", "-std=c++11", "-I", ROOT / "src/Core", cpp, "-o", exe], check=True)
++            def verify(expected):
++                data = "".join(k + "\n" + originals[k] + "\n" for k in ids)
++                result = subprocess.check_output([exe, root], input=data, text=True)
++                self.assertEqual(result.splitlines(), [expected[k] for k in ids])
++            verify(originals)
++            for _ in range(2):
++                subprocess.run(["bash", PACKAGE / "language.sh", "install-english", active], check=True)
++                verify(records)
++            subprocess.run(["bash", PACKAGE / "language.sh", "restore-default", active], check=True)
++            self.assertFalse((active / "notices.tsv").exists())
++            verify(originals)
+diff --git a/localization/server/English/.gitattributes b/localization/server/English/.gitattributes
+new file mode 100644
+index 0000000..201a8e8
+--- /dev/null
++++ b/localization/server/English/.gitattributes
+@@ -0,0 +1,2 @@
++# These message values include significant trailing spaces and one empty translation.
++notices.tsv text eol=lf whitespace=-blank-at-eol
+diff --git a/localization/server/English/notices.tsv b/localization/server/English/notices.tsv
+new file mode 100644
+index 0000000..12131f6
+--- /dev/null
++++ b/localization/server/English/notices.tsv
+@@ -0,0 +1,423 @@
++ActionAskVariable.you_must_be_level_40_or_higher_to_trade_for_this_item	You must be level 40 or higher to trade for this item.
++ActionEnterSiege.only_a_guild_leader_can_submit_this_application	Only a guild leader can submit this application.
++ActionEnterSiege.the_first_game_server_is_unavailable_please_contact_the_server_operator	The first game server is unavailable. Please contact the server operator.
++ActionEnterSiege.you_can_only_enter_during_an_active_castle_siege	You can only enter during an active castle siege.
++ActionEnterSiege.your_guild_has_not_registered_for_this_siege	Your guild has not registered for this siege.
++ActionRecallSiege.only_a_guild_leader_can_submit_this_application	Only a guild leader can submit this application.
++ActionTradeGQuestEventItem.the_exchange_is_complete	The exchange is complete.
++ActionTradeGQuestEventItem.there_is_not_enough_room_in_your_inventory	There is not enough room in your inventory.
++ActionTradeGQuestEventItem.you_need_at_least_15_quest_items_five_of_each_type	You need at least 15 quest items (five of each type).
++CGAcceptUnionHandler.this_feature_is_not_currently_supported	This feature is not currently supported.
++CGAppointSubmasterHandler.this_feature_is_not_currently_supported	This feature is not currently supported.
++CGBuyStoreItemHandler.the_seller_has_too_much_gold_to_complete_this_trade	The seller has too much gold to complete this trade.
++CGBuyStoreItemHandler.there_is_no_sellable_item_in_that_slot	There is no sellable item in that slot.
++CGDenyUnionHandler.this_feature_is_not_currently_supported	This feature is not currently supported.
++CGExpelGuildHandler.this_feature_is_not_currently_supported	This feature is not currently supported.
++CGModifyTaxRatioHandler.this_feature_is_not_currently_supported	This feature is not currently supported.
++CGQuitUnionAcceptHandler.leaving_the_alliance_is_not_currently_supported	Leaving the alliance is not currently supported.
++CGQuitUnionDenyHandler.leaving_the_alliance_is_not_currently_supported	Leaving the alliance is not currently supported.
++CGQuitUnionHandler.leaving_the_alliance_is_not_currently_supported	Leaving the alliance is not currently supported.
++CGRequestGuildListHandler.this_feature_is_not_currently_supported	This feature is not currently supported.
++CGRequestUnionHandler.this_feature_is_not_currently_supported	This feature is not currently supported.
++CGRequestUnionInfoHandler.this_feature_is_not_currently_supported	This feature is not currently supported.
++CGSayHandler.castle_defender_reinforcements_have_started_a_round	Castle defender reinforcements have started a round.
++CGSayHandler.castle_siege_round_1_has_started	Castle siege round 1 has started.
++CGSayHandler.event_closed	Event closed.
++CGSayHandler.event_information_loaded	Event information loaded.
++CGSayHandler.event_map_loaded	Event map loaded.
++CGSayHandler.event_started	Event started.
++CGSayHandler.gdr_lair_closed	GDR Lair closed.
++CGSayHandler.gdr_lair_event_started	GDR Lair event started.
++CGSayHandler.gdr_lair_opened	GDR Lair opened.
++CGSayHandler.no_forced_mode_is_active_to_remove	No forced mode is active to remove.
++CGSayHandler.operation_completed	Operation completed.
++CGSayHandler.players_were_moved_to_the_event_map	Players were moved to the event map.
++CGSayHandler.the_activity_map_is_loading	The activity map is loading.
++CGSayHandler.the_castle_defender_has_started_a_round	The castle defender has started a round.
++CGSayHandler.the_character_could_not_be_found_on_this_map	The character could not be found on this map.
++CGSayHandler.the_event_cannot_be_initialized	The event cannot be initialized.
++CGSayHandler.the_event_is_already_running	The event is already running.
++CGSayHandler.the_map_has_been_closed	The map has been closed.
++CGSayHandler.the_mini_game_is_already_active	The mini-game is already active.
++CGSayHandler.the_paid_zone_is_now_closed	The paid zone is now closed.
++CGSayHandler.the_paid_zone_is_now_open	The paid zone is now open.
++CGSayHandler.there_is_no_active_event	There is no active event.
++CGSayHandler.this_command_is_only_available_to_slayers	This command is only available to Slayers.
++CGSayHandler.this_is_an_event_map	This is an event map.
++CGSayHandler.this_map_cannot_be_loaded	This map cannot be loaded.
++CGSelectBloodBibleHandler.no_more_relics_can_be_registered	No more relics can be registered.
++CGSelectBloodBibleHandler.that_relic_is_already_registered	That relic is already registered.
++CGSelectBloodBibleHandler.the_relic_could_not_be_registered	The relic could not be registered.
++CGSelectBloodBibleHandler.you_cannot_select_a_relic_belonging_to_another_race	You cannot select a relic belonging to another race.
++ConditionCanEnterGDRLair.the_area_is_full_you_cannot_enter_right_now	The area is full. You cannot enter right now.
++ConditionCanEnterGDRLair.the_gdr_lair_is_currently_closed	The GDR Lair is currently closed.
++ConditionCanEnterGDRLair.you_do_not_have_permission_to_enter_the_gdr_lair	You do not have permission to enter the GDR Lair.
++CreatureUtil.you_have_d_lottery_tickets_visit_the_website_for_details	You have %d lottery tickets. Visit the website for details.
++CreatureUtil.you_received_one_athens_gold_medal_visit_the_event_page_to_claim_your_reward	You received one Athens gold medal. Visit the event page to claim your reward.
++CreatureUtil.you_received_the_athens_gold_medal_visit_the_event_page_for_details	You received the Athens gold medal. Visit the event page for details.
++EffectEventQuestReset.quest_reset_available_in_d_hours_and_d_minutes	Quest reset available in %d hours and %d minutes.
++EffectEventQuestReset.the_12_hour_waiting_period_has_ended_you_may_apply_for_the_a_rank_quest_again	The 12-hour waiting period has ended. You may apply for the A-rank quest again.
++EffectKickOut.this_area_is_closing_you_will_be_returned_to_the_entrance_in_10_minutes	This area is closing. You will be returned to the entrance in 10 minutes.
++EffectKickOut.this_area_will_close_in_d_minutes	This area will close in %d minutes.
++EventAuth.nprotect_gameguard_verification_failed_check_the_gameguard_installation_and_try_again	nProtect GameGuard verification failed. Check the GameGuard installation and try again.
++GDRLairAbstractStates.gdr_lair	GDR Lair: 
++GDRLairManager.the_gdr_lair_event_has_ended_you_will_be_moved_to_your_resurrection_point_in_10_minutes	The GDR Lair event has ended. You will be moved to your resurrection point in 10 minutes.
++GDRLairManager.the_gdr_lair_is_already_open	The GDR Lair is already open.
++GDRLairManager.you_did_not_complete_the_path_of_illusion_you_will_be_returned_to_the_entrance_in_10_minutes	You did not complete the Path of Illusion. You will be returned to the entrance in 10 minutes.
++GQuestGiveDomainExpElement.you_received_domain_quest_experience	You received domain quest experience.
++GQuestGiveItemElement.you_received_a_ring	You received a ring.
++GQuestGiveOustersExpElement.you_received_quest_experience	You received quest experience.
++GQuestGiveQuestItemElement.you_received_the_quest_item	You received the quest item.
++GQuestGiveVampireExpElement.you_received_quest_experience	You received quest experience.
++GQuestLoseQuestItemElement.you_received_the_quest_item	You received the quest item.
++GS.0	Slayer
++GS.1	Vampire
++GS.10	The server will shut down in %d seconds. Please reconnect later.
++GS.100	You joined the guild.
++GS.101	Your party join request was sent.
++GS.102	Your guild join request was sent.
++GS.103	%s joined the party.
++GS.104	%s joined the guild.
++GS.105	%s requested to join the party.
++GS.106	%s requested to join the guild.
++GS.107	Party registration completed.
++GS.108	Guild registration completed.
++GS.109	%s canceled the party join request.
++GS.11	The server is shutting down.
++GS.110	%s canceled the guild join request.
++GS.111	%s party join request was canceled.
++GS.112	%s guild join request was canceled.
++GS.113	You were removed from the party.
++GS.114	You were removed from the guild.
++GS.115	%s was removed from the party.
++GS.116	%s was removed from the guild.
++GS.117	%s was allowed to join the party.
++GS.118	%s was allowed to join the guild.
++GS.119	Party permissions have changed.
++GS.12	%s has taken the Slayer relic.
++GS.120	Guild permissions have changed.
++GS.121	%s party permissions have changed.
++GS.122	%s guild permissions have changed.
++GS.123	You left the party.
++GS.124	You left the guild.
++GS.125	%s left the party.
++GS.126	%s left the guild.
++GS.127	%s does not have enough gold.
++GS.128	There is not enough room to exchange these items. Check your inventory and try again.
++GS.129	The item is not in temporary storage.
++GS.13	%s has taken the Vampire relic.
++GS.130	Converted to reward points based on level.
++GS.131	STR cannot be reduced below 20.
++GS.132	DEX cannot be reduced below 20.
++GS.133	INT cannot be reduced below 20.
++GS.134	The resurrection location has already been set.
++GS.135	This NPC is unavailable. Please contact support.
++GS.136	You do not have the required quest item.
++GS.137	The item could not be created due to a server error.
++GS.138	Trade completed successfully.
++GS.139	You must register to enter the race war.
++GS.14	In %d seconds you will move to %s.
++GS.140	Only members of the ruling guild may enter.
++GS.141	Previously learned war skills are not currently supported.
++GS.142	Loading war schedule information.
++GS.143	The current war skill is disabled.
++GS.144	Loading Blood Bible owner information.
++GS.145	Loading the race-war player limit.
++GS.146	Invalid tax rate.
++GS.147	This character does not belong to the association.
++GS.148	Character not found.
++GS.149	This area is not a castle.
++GS.15	You will be disconnected in %d seconds.
++GS.150	War skills are disabled. Enable the war state first.
++GS.151	The race war has begun.
++GS.152	A war is already in progress, or a server error occurred.
++GS.153	War %d has been canceled.
++GS.154	No active war found for %d.
++GS.155	The race war has been canceled.
++GS.156	There is no active race war.
++GS.157	Blood Bible owner information was saved to the database.
++GS.158	All players have been defeated.
++GS.159	%s association leadership changed from %s to %s.
++GS.16	Quest map %s has opened.
++GS.160	%s is now a shared Slayer castle.
++GS.161	%s is now a shared Vampire castle.
++GS.162	%s guild has captured %s.
++GS.163	%s guild has captured %s.
++GS.164	Castle symbol %s returned to guardian altar %s.
++GS.165	%s (%s) is in %s (%d, %d) carrying castle symbol %s.
++GS.166	The altar in %s (%d, %d) holds castle symbol %s.
++GS.167	The castle symbol has dropped in %s (%d, %d).
++GS.168	%d wars are being prepared at castle %d.
++GS.169	The specified area is not a castle.
++GS.17	Quest map %s has closed.
++GS.170	Area not found.
++GS.171	Blood Bible %s has appeared.
++GS.172	Castle symbol %s has appeared.
++GS.173	Blood Bible %s returned to the %s guardian altar (%s).
++GS.174	The service period has ended.
++GS.175	Not enough gold for the entry fee. Required: %d gold.
++GS.176	%s has started.
++GS.177	%s has ended.
++GS.178	There is no active war.
++GS.179	%s will continue until %s.
++GS.18	Entry and exit for %s close in %d minutes.
++GS.180	You cannot be expelled during a war.
++GS.181	Joining is no longer allowed.
++GS.182	You cannot join during a war.
++GS.183	%s did not join the relic battle event.
++GS.184	%s already has the relic battle item.
++GS.185	Not enough soccer balls. Collect some more.
++GS.186	Event reward granted: STR +4 jacket and STR +4 casual pants.
++GS.187	Event reward granted: STR +5 vest and STR +5 pants.
++GS.188	Event reward granted: STR +1 outfit and STR +1 leggings.
++GS.189	Event reward granted: STR +2 outfit and STR +2 leggings.
++GS.19	Santa Claus
++GS.190	Event reward granted: STR +3 outfit and STR +3 leggings.
++GS.191	Event reward granted: STR +4 jacket and STR +4 casual pants.
++GS.192	Event reward granted: STR +5 vest and STR +5 pants.
++GS.193	Event reward granted: STR +1 outfit and STR +1 leggings.
++GS.194	Event reward granted: STR +2 outfit and STR +2 leggings.
++GS.195	Event reward granted: STR +3 outfit and STR +3 leggings.
++GS.196	Event reward granted: STR +4 bodysuit and STR +4 necklace.
++GS.197	Event reward granted: STR +4 jumpsuit and STR +4 necklace.
++GS.198	Event reward granted: STR +5 jumpsuit and STR +4 idol pendant.
++GS.199	Event reward granted: STR +5 jumpsuit and STR +4 Anti-Cross pendant.
++GS.2	Slayer combat rewards are now enabled.
++GS.20	Wolf
++GS.200	Event reward granted: STR +5 jumpsuit and STR +4 Death-Star pendant.
++GS.201	Event reward granted: STR +4 swing coat and STR +4 necklace.
++GS.202	Event reward granted: STR +4 frock coat and STR +4 necklace.
++GS.203	Event reward granted: STR +5 frock coat and STR +4 idol pendant.
++GS.204	Event reward granted: STR +5 frock coat and STR +4 Anti-Cross pendant.
++GS.205	Event reward granted: STR +5 frock coat and STR +4 Death-Star pendant.
++GS.206	The updated settlement information has been applied.
++GS.207	%s submitted a breakup request.
++GS.208	%s submitted a marriage proposal.
++GS.209	There are currently %u players in this area.
++GS.21	Slayer Relic Shrine
++GS.210	The PK area is full. You cannot enter.
++GS.211	This area is reserved for newly joined Slayers.
++GS.212	Loading event information.
++GS.213	Your paid play time has ended.
++GS.214	Leave immediately. You entered without permission!
++GS.215	I do not want to speak with humans. Please leave.
++GS.216	I prefer vampires to you. Go away!
++GS.217	Being a soldier does not give you the right to cause trouble.
++GS.218	Loading inventory information.
++GS.219	Half-vampires... pathetic creatures.
++GS.22	Vampire Relic Shrine
++GS.220	Your ancestors were human too.
++GS.221	Remember, nature is always your friend.
++GS.222	It is time to wake up from your greed.
++GS.223	Your paid play time has ended.
++GS.224	Skills already learned.
++GS.225	You received %d lottery ticket(s). Check the website.
++GS.226	Lottery distribution is complete. Check the website.
++GS.227	Flagpole
++GS.228	You do not meet the entry requirement (total stats must be below 150).
++GS.229	You do not meet the entry requirement (level must be below 30).
++GS.23	You cannot enter right now.
++GS.230	Ousters
++GS.231	
++GS.232	Your level is above the entry limit. You cannot enter.
++GS.233	Free accounts cannot move to this area.
++GS.234	Legacy event message (details unavailable).
++GS.235	Resonance scanner %s was picked up by %s (%s).
++GS.236	Legacy event message (details unavailable).
++GS.237	Legacy event message (details unavailable).
++GS.238	Holy Water
++GS.239	Kali Dungeon level %d is free to enter at %d:%d.
++GS.24	This is a paid area. Entry is unavailable.
++GS.240	Free entry to Kali Dungeon has ended.
++GS.241	Players without paid time will be sent to %s in one minute. Thank you.
++GS.242	You cannot register for a war yet.
++GS.243	Only Slayers on this quest may enter.
++GS.244	Only Vampires on this quest may enter.
++GS.245	Only Ousters on this quest may enter.
++GS.246	Mineral Crystal
++GS.247	Your partner is %s.
++GS.248	You are not married.
++GS.249	Free
++GS.25	[Internet cafe] %d minutes of play time remain.
++GS.250	Copper Coin
++GS.251	Silver Coin
++GS.252	Zard
++GS.253	Entry unavailable.
++GS.254	Shared by Slayers
++GS.255	Shared by Vampires
++GS.256	Shared by Ousters
++GS.257	Unclaimed castle
++GS.258	Guild
++GS.259	Guild
++GS.26	[Personal account] %d minutes of play time remain.
++GS.260	Clothing
++GS.261	Rebirth Tower
++GS.262	Hello. Your monthly subscription is active until %d/%d/%d. Today is %d/%d/%d.
++GS.263	Hello. You are a points user with %d points remaining.
++GS.264	Your monthly subscription has ended. Your account is now a standard account with %d points remaining.
++GS.265	Your standard account has been converted to a monthly subscription.
++GS.266	You have %d points remaining.
++GS.267	Sewers
++GS.268	Eslonian Northwest
++GS.269	Eslonian Northeast
++GS.27	You need at least 40 in the required base stat to learn this skill.
++GS.270	Eslonian Southwest
++GS.271	Eslonian Dungeon
++GS.272	Drobbit Southwest
++GS.273	Drobbit Southeast
++GS.274	Temior Lake Southwest
++GS.275	Temior Lake Southeast
++GS.276	Rome Dungeon, Floor 2
++GS.277	Vatore Dungeon, Floor 2
++GS.278	Limbo Southeast
++GS.279	Limbo Northeast
++GS.28	Cleric skills
++GS.280	Limbo Northwest
++GS.281	Temior Lake Northeast
++GS.282	Rodin Mountain Southwest
++GS.283	Rodin Mountain Southeast
++GS.284	Eisen Dungeon, Floor 1
++GS.285	Eisen Dungeon, Floor 2
++GS.286	Adam Sanctuary East
++GS.287	Hainer Dungeon, Floor 1
++GS.288	Hainer Dungeon, Floor 2
++GS.289	Castro Northeast
++GS.29	Soldier skills
++GS.290	Gulgoba Tunnel
++GS.291	Drobbit Northeast
++GS.292	Drobbit Northwest
++GS.293	Rodin Mountain Northeast
++GS.294	Rodin Mountain Northwest
++GS.295	Larsen Dungeon, Floor 2
++GS.296	Rome Dungeon, Floor 2
++GS.297	Eslonian Southwest
++GS.298	Limbo Northeast
++GS.299	Castro Northeast
++GS.3	Vampire combat rewards are now enabled.
++GS.30	Knight skills
++GS.300	Eslonian Northwest
++GS.301	Eslonian Dungeon
++GS.302	Drobbit Southeast
++GS.303	Temior Lake Southeast
++GS.304	Rome Dungeon, Floor 2
++GS.305	Limbo Southeast
++GS.306	Limbo Northwest
++GS.307	Drobbit Southwest
++GS.308	Eisen Dungeon, Floor 1
++GS.309	Eisen Dungeon, Floor 2
++GS.31	You cannot take the relic right now.
++GS.310	Castro Northeast
++GS.311	Drobbit Northwest
++GS.312	Rodin Mountain Southwest
++GS.313	Temior Lake Southeast
++GS.314	Rome Dungeon, Floor 1
++GS.315	Yellow Zimott
++GS.316	Green Zimott
++GS.317	Blue Zimott
++GS.318	Red Zimott
++GS.319	Black Zimott
++GS.32	Relic %s has appeared at the relic shrine.
++GS.320	Yellow Zircon
++GS.321	Green Zircon
++GS.322	Blue Zircon
++GS.323	Red Zircon
++GS.324	Black Zircon
++GS.325	High-level Infected / Ocan
++GS.326	Cannibal / Unknown Monster / Golem
++GS.327	High-level Hell Wizard / Night Howler / Chaos Guardian
++GS.328	Chaos Lord / High-level Corpse Golem / Dark Mist
++GS.329	High-level Limon / Pursuer / Dark Beryze / Necromancer
++GS.33	A vampire!
++GS.34	Is that something to eat?
++GS.35	%s placed relic %s at the relic shrine.
++GS.36	The Slayers have won the war.
++GS.37	The Vampires have won the war.
++GS.372	Only the defending alliance may use this.
++GS.373	You agreed to leave the alliance.
++GS.374	You refused to leave the alliance.
++GS.375	You agreed to leave the alliance.
++GS.376	You refused to leave the alliance.
++GS.377	You were expelled from the alliance.
++GS.378	The guild joined the alliance.
++GS.379	The alliance has been disbanded.
++GS.38	The war is in progress.
++GS.39	The war has begun.
++GS.4	Combat rewards have ended.
++GS.40	The war has ended.
++GS.41	No war is in progress, or it cannot be ended.
++GS.42	Invalid command or variable name. Check the command and try again.
++GS.43	Loading safe-zone information.
++GS.44	Loading monster information (%s).
++GS.45	Loading all monster information.
++GS.46	Invalid monster: %s.
++GS.47	Loading monster AI information (DirectiveSet).
++GS.48	Loading zone information.
++GS.49	Loading zone.
++GS.5	Slayer combat rewards have ended.
++GS.50	Loading player information.
++GS.51	Loading item information for %s.
++GS.52	Loading option information.
++GS.53	Loading rank reward information.
++GS.54	Star spawn rate set to 1/%s.
++GS.55	The event has started.
++GS.56	The event has ended.
++GS.57	Event monster spawn rate set to 1/%s.
++GS.58	Experience rate set to %s%%.
++GS.59	Item drop rate set to %s%%.
++GS.6	Vampire combat rewards have ended.
++GS.60	Combat victory bonus duration set to %s minutes.
++GS.61	Slayer combat HP bonus set to %s%%.
++GS.62	Vampire combat HP bonus set to %s%%.
++GS.63	Slayer combat damage bonus set to %s%%.
++GS.64	Vampire combat damage bonus set to %s%%.
++GS.65	Premium user experience bonus set to %s%%.
++GS.66	Paid-area item drop rate set to %s%%.
++GS.67	Zone-group balance interval set to %s minutes.
++GS.68	Gamble item type rate set to %s%%.
++GS.69	Gamble item option rate set to %s%%.
++GS.7	%s (%s) has the Slayer relic in %s (%d, %d).
++GS.70	Motorcycle summon skill set to %s.
++GS.71	Monster target memory set to %s seconds.
++GS.72	Value setting changed to %s%%.
++GS.73	Unique item rate set to %s/10000.
++GS.74	Boss battle activation: %s.
++GS.75	Return to safe zone %s after death.
++GS.76	Harvest Festival rice-cake drop rate set to 1/%s.
++GS.77	Monster begins draining at %s%% HP.
++GS.78	Monster blood-drain rate set to %s%%.
++GS.79	Monster finishes draining at %s HP.
++GS.8	%s (%s) has the Vampire relic in %s (%d, %d).
++GS.80	Monster blood-drain rate after finishing set to %s%%.
++GS.81	Chief monster skill set to %s.
++GS.82	Chief monster rare-item rate set to %s%%.
++GS.83	Newbie guild transport skill set to %s.
++GS.84	Saving your data. Please wait.
++GS.85	Player %s is connecting to the %s server.
++GS.86	Player %s is not on the server.
++GS.87	Online players: %d
++GS.88	Invalid command. Check the command and try again.
++GS.89	Unable to create the item.
++GS.9	The relic %s has dropped in %s (%d, %d).
++GS.90	Zone group balance
++GS.91	Quest started.
++GS.92	This is not a boss quest area.
++GS.93	Invincibility mode: %s.
++GS.94	Ghost mode: %s.
++GS.95	Air movement is blocked.
++GS.96	Ground movement is blocked.
++GS.97	Items were removed from your equipment slots.
++GS.98	Too many players are waiting to join. Your request cannot be submitted.
++GS.99	You joined the party.
++SS.0	Your team registration request was approved.
++SS.1	Your team registration request was approved. You may now follow the team leader.
++SS.2	Your guild registration request was approved.
++SS.3	Your guild registration request was approved. You may now follow the guild leader.
++SS.4	Your team membership request was approved.
++SS.5	Your guild membership request was approved.
++SS.6	Your team has been disbanded.
++SS.7	Your guild has been disbanded.
++SS.8	Your team was disbanded and the registration fee was refunded.
++SS.9	Your guild was disbanded and the registration fee was refunded.
++SkillUtil.you_need_the_skill_card_to_use_this_skill	You need the skill card to use this skill.
++ZoneUtil.you_have_entered_a_paid_area_entry_costs_have_been_charged	You have entered a paid area. Entry costs have been charged.
++ZoneUtil.you_need_a_valid_entry_item_to_enter_this_area	You need a valid entry item to enter this area.
+diff --git a/localization/server/README.md b/localization/server/README.md
+index 5e7edbd..057b6d6 100644
+--- a/localization/server/README.md
++++ b/localization/server/README.md
+@@ -7,7 +7,11 @@ Distribute this directory independently. On a Linux server running the updated e
+     bash language.sh install-english "$SERVER_HOME/data/language"
+     bash language.sh restore-default "$SERVER_HOME/data/language"
+ 
+-Installation saves the affected file under Default/gdr-lair.txt before the first replacement. Reinstalling leaves that backup intact. Restore copies it back byte-for-byte. A switch works on the next announcement. If the resource is missing or malformed, the engine uses its original built-in strings. This package affects only the GDR messages and can be installed before or after a Studio content update.
++Installation saves the affected file under Default/gdr-lair.txt before the first replacement. Reinstalling leaves that backup intact. Restore copies it back byte-for-byte. A switch works on the next announcement. If the resource is missing or malformed, the engine uses its original built-in strings. The English folder also includes Hotfix 04. Its notices.tsv supplies the translated notices from the other 34 source files and the translations for 338 GSStringPool and 10 SSStringPool identities. Restart gameserver and sharedserver after switching for these messages. The GDR lair-close messages continue to switch on the next announcement.
++
++Both processes apply the string translations while loading the existing database rows. The installer never writes to MySQL. Default restores the original active files (including the absence of notices.tsv on a fresh installation) and uses the database text again. A database previously translated by the historical SQL installer will still supply that text under Default. The old World Admin installer and image rebuild are unnecessary on an engine containing this change. Existing Studio exports are independent.
++
++The English wording of several formatted notices was adjusted to match the order of arguments supplied by the engine. IDs 234, 236 and 237 retain the historical English placeholder for unavailable event details.
+ 
+ ## Optional persistent Docker mount
+ 
+diff --git a/localization/server/language.sh b/localization/server/language.sh
+index 4440d35..ca286b7 100755
+--- a/localization/server/language.sh
++++ b/localization/server/language.sh
+@@ -1,39 +1,56 @@
+ #!/usr/bin/env bash
+-# Usage: language.sh install-english|restore-default /path/to/active/language
++# Switch the GDR announcements and the server notice/string-pool overlay.
+ set -euo pipefail
+ [[ $# == 2 && ( $1 == install-english || $1 == restore-default ) ]] || {
+     echo "Usage: $0 install-english|restore-default /path/to/data/language" >&2; exit 2;
+ }
+-package=$(cd -- "$(dirname -- "$0")" && pwd)
++package=$(cd -- "$(dirname -- "$0")/English" && pwd)
+ cd -- "$2"
+-active=gdr-lair.txt
+-backup=Default/$active
+-english=$package/English/$active
+ die() { echo "$*" >&2; exit 1; }
+-[[ -f $active && ! -L $active && ! -L Default && ! -L $backup ]] || die "Expected a regular active language file and backup path."
+-# Serialize switches without a stale lock file after an interrupted process.
+ exec 9<.
+ flock -x 9
+-if [[ $1 == install-english ]]; then
+-    [[ -f $english ]] || die "Missing English language package."
+-    if [[ ! -e $backup ]]; then
+-        cmp -s "$english" "$active" && die "Already English without a Default backup. Supply the original before installing."
+-        mkdir -p Default
+-        temp=$(mktemp Default/.original.XXXXXX)
+-        trap 'rm -f -- "$temp"' EXIT
+-        cp -p -- "$active" "$temp"
+-        mv -T -- "$temp" "$backup"
++[[ ! -L Default && -f gdr-lair.txt ]] || die "Invalid Default folder or missing active GDR resource."
++files=(gdr-lair.txt notices.tsv)
++for file in "${files[@]}"; do
++    backup=Default/$file
++    [[ -f $package/$file && ! -L $file && ! -L $backup && ! -L $backup.absent ]] || die "Invalid language path: $file"
++    for path in "$file" "$backup" "$backup.absent"; do
++        [[ ! -e $path || -f $path ]] || die "Expected a regular file: $path"
++    done
++    if [[ -e $backup || -e $backup.absent ]]; then
++        [[ ! -e $backup || ! -e $backup.absent ]] || die "Conflicting Default records for $file"
++        if ! cmp -s "$file" "$package/$file" && ! cmp -s "$file" "$backup"; then
++            [[ ! -e $file && -e $backup.absent ]] || die "Active $file was edited independently; compare it with Default."
++        fi
++    elif [[ $1 == restore-default ]]; then
++        # An existing GDR-only installation has never touched notices.tsv.
++        [[ $file == notices.tsv && -f Default/gdr-lair.txt ]] || die "No Default backup for $file"
++    elif cmp -s "$file" "$package/$file"; then
++        die "Already English without a Default backup for $file"
+     fi
+-    source=$english
++done
++
++atomic_copy() {
++    temp=$(mktemp "$(dirname "$2")/.language.XXXXXX")
++    cp -p -- "$1" "$temp"
++    mv -T -- "$temp" "$2"
++}
++temp=
++trap '[[ -z $temp ]] || rm -f -- "$temp"' EXIT
++if [[ $1 == install-english ]]; then
++    mkdir -p Default
++    for file in "${files[@]}"; do
++        backup=Default/$file
++        if [[ ! -e $backup && ! -e $backup.absent ]]; then
++            if [[ -f $file ]]; then atomic_copy "$file" "$backup"; else touch "$backup.absent"; fi
++        fi
++        atomic_copy "$package/$file" "$file"
++    done
+ else
+-    [[ -f $backup ]] || die "No Default backup found."
+-    source=$backup
++    for file in "${files[@]}"; do
++        if [[ -e Default/$file ]]; then atomic_copy "Default/$file" "$file"
++        elif [[ -e Default/$file.absent ]]; then rm -f -- "$file"
++        fi
++    done
+ fi
+-if cmp -s "$active" "$source"; then echo "Already selected."; exit 0; fi
+-cmp -s "$active" "$english" || cmp -s "$active" "$backup" || die "Active text was edited independently; compare it with Default before switching."
+-temp=$(mktemp .language.XXXXXX)
+-trap 'rm -f -- "$temp"' EXIT
+-cp -- "$source" "$temp"
+-chmod --reference="$active" "$temp"
+-mv -T -- "$temp" "$active"
+-echo "Selected $1. Original retained at $PWD/$backup."
++echo "Selected $1. Restart gameserver and sharedserver to reload notices. Backups: $PWD/Default"
+diff --git a/src/Core/CGAcceptUnionHandler.cpp b/src/Core/CGAcceptUnionHandler.cpp
+index 1572eb3..3375034 100644
+--- a/src/Core/CGAcceptUnionHandler.cpp
++++ b/src/Core/CGAcceptUnionHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGAcceptUnion.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -51,7 +52,7 @@ void CGAcceptUnionHandler::execute(CGAcceptUnion* pPacket, Player* pPlayer)
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("아직 지원되지 않는 기능입니다.");
++    gcSM.setMessage(ServerLanguage::text("CGAcceptUnionHandler.this_feature_is_not_currently_supported", "아직 지원되지 않는 기능입니다."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGAppointSubmasterHandler.cpp b/src/Core/CGAppointSubmasterHandler.cpp
+index 16bc347..4b34eed 100644
+--- a/src/Core/CGAppointSubmasterHandler.cpp
++++ b/src/Core/CGAppointSubmasterHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGAppointSubmaster.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -40,7 +41,7 @@ void CGAppointSubmasterHandler::execute(CGAppointSubmaster* pPacket, Player* pPl
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("아직 지원되지 않는 기능입니다.");
++    gcSM.setMessage(ServerLanguage::text("CGAppointSubmasterHandler.this_feature_is_not_currently_supported", "아직 지원되지 않는 기능입니다."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGBuyStoreItemHandler.cpp b/src/Core/CGBuyStoreItemHandler.cpp
+index 1dbbf07..fa91f0b 100644
+--- a/src/Core/CGBuyStoreItemHandler.cpp
++++ b/src/Core/CGBuyStoreItemHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGBuyStoreItem.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -113,7 +114,7 @@ void CGBuyStoreItemHandler::execute(CGBuyStoreItem* pPacket, Player* pPlayer)
+         //		errorMsg.setMessage("ÆÇ¸ÅÀÚ°¡ ³Ê¹« ¸¹Àº µ·À» °¡Áö°í ÀÖ¾î¼­ ±¸ÀÔÇÒ ¼ö ¾ø½À´Ï´Ù.");
+         errorNotice.setCode(NOTICE_EVENT_TOO_MUCH_MONEY);
+         pGamePlayer->sendPacket(&errorNotice);
+-        errorMsg.setMessage("ÉíÉÏ½ð±ÒÌ«¶à,ÎÞ·¨½øÐÐ½»Ò×.");
++        errorMsg.setMessage(ServerLanguage::text("CGBuyStoreItemHandler.the_seller_has_too_much_gold_to_complete_this_trade", "ÉíÉÏ½ð±ÒÌ«¶à,ÎÞ·¨½øÐÐ½»Ò×."));
+         pStorePC->getPlayer()->sendPacket(&errorMsg);
+         pGamePlayer->sendPacket(&errorMsg);
+         return;
+@@ -133,7 +134,7 @@ void CGBuyStoreItemHandler::execute(CGBuyStoreItem* pPacket, Player* pPlayer)
+         filelog("Store.log", "[%s:%s] (%s:%u) (%p!=%p) ÆÇ¸ÅÀÚ°¡ ¾ÆÀÌÅÛÀ» ¾È°®°í ÀÖ°Å³ª ÀÌ»óÇÑ ¾ÆÀÌÅÛÀÔ´Ï´Ù.",
+                 pGamePlayer->getID().c_str(), pPC->getName().c_str(), pStorePC->getName().c_str(), pPacket->getIndex(),
+                 pStoreItem, pItem);
+-        errorMsg.setMessage("µÀ¾ßÀ¸ÄÚÃ»ÓÐ¿É³öÊÛµÄµÀ¾ß.");
++        errorMsg.setMessage(ServerLanguage::text("CGBuyStoreItemHandler.there_is_no_sellable_item_in_that_slot", "µÀ¾ßÀ¸ÄÚÃ»ÓÐ¿É³öÊÛµÄµÀ¾ß."));
+         pStorePC->getPlayer()->sendPacket(&errorMsg);
+         return;
+     }
+diff --git a/src/Core/CGDenyUnionHandler.cpp b/src/Core/CGDenyUnionHandler.cpp
+index 4ac24e2..4799787 100644
+--- a/src/Core/CGDenyUnionHandler.cpp
++++ b/src/Core/CGDenyUnionHandler.cpp
+@@ -5,6 +5,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGDenyUnion.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -45,7 +46,7 @@ void CGDenyUnionHandler::execute(CGDenyUnion* pPacket, Player* pPlayer)
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("아직 지원되지 않는 기능입니다.");
++    gcSM.setMessage(ServerLanguage::text("CGDenyUnionHandler.this_feature_is_not_currently_supported", "아직 지원되지 않는 기능입니다."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGExpelGuildHandler.cpp b/src/Core/CGExpelGuildHandler.cpp
+index cb9df3e..c6cf3c6 100644
+--- a/src/Core/CGExpelGuildHandler.cpp
++++ b/src/Core/CGExpelGuildHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGExpelGuild.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -47,7 +48,7 @@ void CGExpelGuildHandler::execute(CGExpelGuild* pPacket, Player* pPlayer)
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("아직 지원되지 않는 기능입니다.");
++    gcSM.setMessage(ServerLanguage::text("CGExpelGuildHandler.this_feature_is_not_currently_supported", "아직 지원되지 않는 기능입니다."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGModifyTaxRatioHandler.cpp b/src/Core/CGModifyTaxRatioHandler.cpp
+index 33396f1..f8b2013 100644
+--- a/src/Core/CGModifyTaxRatioHandler.cpp
++++ b/src/Core/CGModifyTaxRatioHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGModifyTaxRatio.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -36,7 +37,7 @@ void CGModifyTaxRatioHandler::execute(CGModifyTaxRatio* pPacket, Player* pPlayer
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("아직 지원되지 않는 기능입니다.");
++    gcSM.setMessage(ServerLanguage::text("CGModifyTaxRatioHandler.this_feature_is_not_currently_supported", "아직 지원되지 않는 기능입니다."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGQuitUnionAcceptHandler.cpp b/src/Core/CGQuitUnionAcceptHandler.cpp
+index 00ac330..fdac149 100644
+--- a/src/Core/CGQuitUnionAcceptHandler.cpp
++++ b/src/Core/CGQuitUnionAcceptHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGQuitUnionAccept.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -46,7 +47,7 @@ void CGQuitUnionAcceptHandler::execute(CGQuitUnionAccept* pPacket, Player* pPlay
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("뻘청唐역렴늪묘콘.");
++    gcSM.setMessage(ServerLanguage::text("CGQuitUnionAcceptHandler.leaving_the_alliance_is_not_currently_supported", "뻘청唐역렴늪묘콘."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGQuitUnionDenyHandler.cpp b/src/Core/CGQuitUnionDenyHandler.cpp
+index 5cb6dd2..4553fd3 100644
+--- a/src/Core/CGQuitUnionDenyHandler.cpp
++++ b/src/Core/CGQuitUnionDenyHandler.cpp
+@@ -5,6 +5,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGQuitUnionDeny.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -41,7 +42,7 @@ void CGQuitUnionDenyHandler::execute(CGQuitUnionDeny* pPacket, Player* pPlayer)
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("뻘청唐역렴늪묘콘.");
++    gcSM.setMessage(ServerLanguage::text("CGQuitUnionDenyHandler.leaving_the_alliance_is_not_currently_supported", "뻘청唐역렴늪묘콘."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGQuitUnionHandler.cpp b/src/Core/CGQuitUnionHandler.cpp
+index f345d5b..424f865 100644
+--- a/src/Core/CGQuitUnionHandler.cpp
++++ b/src/Core/CGQuitUnionHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGQuitUnion.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -45,7 +46,7 @@ void CGQuitUnionHandler::execute(CGQuitUnion* pPacket, Player* pPlayer)
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("뻘청唐역렴늪묘콘.");
++    gcSM.setMessage(ServerLanguage::text("CGQuitUnionHandler.leaving_the_alliance_is_not_currently_supported", "뻘청唐역렴늪묘콘."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGRequestGuildListHandler.cpp b/src/Core/CGRequestGuildListHandler.cpp
+index 3d9fd13..71f4375 100644
+--- a/src/Core/CGRequestGuildListHandler.cpp
++++ b/src/Core/CGRequestGuildListHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGRequestGuildList.h"
+ #include "Creature.h"
+ #include "GCActiveGuildList.h"
+@@ -46,7 +47,7 @@ void CGRequestGuildListHandler::execute(CGRequestGuildList* pPacket, Player* pPl
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("아직 지원되지 않는 기능입니다.");
++    gcSM.setMessage(ServerLanguage::text("CGRequestGuildListHandler.this_feature_is_not_currently_supported", "아직 지원되지 않는 기능입니다."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGRequestUnionHandler.cpp b/src/Core/CGRequestUnionHandler.cpp
+index e3d53c1..c466688 100644
+--- a/src/Core/CGRequestUnionHandler.cpp
++++ b/src/Core/CGRequestUnionHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGRequestUnion.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -43,7 +44,7 @@ void CGRequestUnionHandler::execute(CGRequestUnion* pPacket, Player* pPlayer)
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("아직 지원되지 않는 기능입니다.");
++    gcSM.setMessage(ServerLanguage::text("CGRequestUnionHandler.this_feature_is_not_currently_supported", "아직 지원되지 않는 기능입니다."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGRequestUnionInfoHandler.cpp b/src/Core/CGRequestUnionInfoHandler.cpp
+index 6be4067..0159a04 100644
+--- a/src/Core/CGRequestUnionInfoHandler.cpp
++++ b/src/Core/CGRequestUnionInfoHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGRequestUnionInfo.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -41,7 +42,7 @@ void CGRequestUnionInfoHandler::execute(CGRequestUnionInfo* pPacket, Player* pPl
+ 
+ #ifdef __OLD_GUILD_WAR__
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("아직 지원되지 않는 기능입니다.");
++    gcSM.setMessage(ServerLanguage::text("CGRequestUnionInfoHandler.this_feature_is_not_currently_supported", "아직 지원되지 않는 기능입니다."));
+     pGamePlayer->sendPacket(&gcSM);
+     return;
+ #endif
+diff --git a/src/Core/CGSayHandler.cpp b/src/Core/CGSayHandler.cpp
+index 1284f13..2ea69b6 100644
+--- a/src/Core/CGSayHandler.cpp
++++ b/src/Core/CGSayHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGSay.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -476,13 +477,13 @@ void CGSayHandler::opExecute(Creature* pCreature, GamePlayer* pGamePlayer, strin
+         ZoneInfo* pZoneInfo = g_pZoneInfoManager->getZoneInfo(1013);
+         pZoneInfo->setNoPortalZone(true);
+         GCSystemMessage gcSystemMessage;
+-        gcSystemMessage.setMessage("�շѵ�ͼ�Ѿ���");
++        gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.the_paid_zone_is_now_open", "�շѵ�ͼ�Ѿ���"));
+         pGamePlayer->sendPacket(&gcSystemMessage);
+     } else if (msg.substr(i + 1, 11) == "ClosePayMap" || msg.substr(i + 1, 12) == "�ر��շѵ�ͼ" && pCreature->isGOD()) {
+         ZoneInfo* pZoneInfo = g_pZoneInfoManager->getZoneInfo(1013);
+         pZoneInfo->setNoPortalZone(false);
+         GCSystemMessage gcSystemMessage1;
+-        gcSystemMessage1.setMessage("�շѵ�ͼ�Ѿ��ر�");
++        gcSystemMessage1.setMessage(ServerLanguage::text("CGSayHandler.the_paid_zone_is_now_closed", "�շѵ�ͼ�Ѿ��ر�"));
+         pGamePlayer->sendPacket(&gcSystemMessage1);
+     }
+ 
+@@ -2449,7 +2450,7 @@ void CGSayHandler::opfun(GamePlayer* pGamePlayer, string msg, int i) {
+         if (!pCreature->isSlayer())
+         {
+             GCSystemMessage gcSystemMessage;
+-            gcSystemMessage.setMessage("slayer �ƴϸ� �ȵȴ�~");
++            gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.this_command_is_only_available_to_slayers", "slayer �ƴϸ� �ȵȴ�~"));
+             pGamePlayer->sendPacket (&gcSystemMessage);
+             return;
+         }
+@@ -2488,11 +2489,11 @@ void CGSayHandler::opfun(GamePlayer* pGamePlayer, string msg, int i) {
+         }
+ 
+         GCSystemMessage gcSystemMessage;
+-        gcSystemMessage.setMessage("���õ���.");
++        gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.event_map_loaded", "���õ���."));
+         pGamePlayer->sendPacket(&gcSystemMessage);
+     } else {
+         GCSystemMessage gcSystemMessage;
+-        gcSystemMessage.setMessage("��������ʲô~!?���ܺú�����!");
++        gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.the_event_is_already_running", "��������ʲô~!?���ܺú�����!"));
+         pGamePlayer->sendPacket(&gcSystemMessage);
+     }
+ 
+@@ -2687,7 +2688,7 @@ void CGSayHandler::opcreate(GamePlayer* pGamePlayer, string msg, int i) {
+         if (!UniqueItemManager::isPossibleCreate( ItemClass, ItemType ))
+         {
+             GCSystemMessage gcSystemMessage;
+-            gcSystemMessage.setMessage("�� �̻� ���� �� ���� ����ũ �������Դϴ�.");
++            gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.the_mini_game_is_already_active", "�� �̻� ���� �� ���� ����ũ �������Դϴ�."));
+ 
+             pGamePlayer->sendPacket( &gcSystemMessage );
+ 
+@@ -3510,7 +3511,7 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+     /*
+     else if (command=="twiceMoney")
+     {
+-        gcSystemMessage.setMessage("���� �ι�� ����ϴ�.");
++        gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.the_activity_map_is_loading", "���� �ι�� ����ϴ�."));
+ 
+         Creature* pCreature = pGamePlayer->getCreature();
+         PlayerCreature* pPC = dynamic_cast<PlayerCreature*>(pCreature);
+@@ -4197,7 +4198,7 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+ 
+         if (pCreature != NULL) {
+             if (pCreature->isSlayer()) {
+-                gcSystemMessage.setMessage("���಻�ܳ�ʼ������.");
++                gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.the_event_cannot_be_initialized", "���಻�ܳ�ʼ������."));
+             } else if (pCreature->isVampire()) {
+                 Vampire* pVampire = dynamic_cast<Vampire*>(pCreature);
+                 if (pVampire != NULL)
+@@ -4289,32 +4290,32 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+         EventZoneInfo* pEventZoneInfo =
+             EventZoneInfoManager::Instance().getEventZoneInfo(pCreature->getZone()->getZoneID());
+         if (pEventZoneInfo == NULL) {
+-            gcSystemMessage.setMessage("���ǻ��ͼ.");
++            gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.this_is_an_event_map", "���ǻ��ͼ."));
+         } else if (value1 == "on") {
+             WORD EventID = pEventZoneInfo->getEventID();
+             ZoneEventInfo* pZoneEventInfo = EventZoneInfoManager::Instance().getZoneEventInfo(EventID);
+             EventZoneInfo* pCurrentEventZoneInfo = pZoneEventInfo->getCurrentEventZoneInfo();
+ 
+             if (pCurrentEventZoneInfo != NULL && pCurrentEventZoneInfo != pEventZoneInfo) {
+-                gcSystemMessage.setMessage("�Ѽ��������.");
++                gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.event_information_loaded", "�Ѽ��������."));
+             } else if (pCurrentEventZoneInfo == NULL) {
+                 pEventZoneInfo->turnOn();
+-                gcSystemMessage.setMessage("��ʼ�.");
++                gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.event_started", "��ʼ�."));
+             } else
+-                gcSystemMessage.setMessage("�Ѽ��������.");
++                gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.event_information_loaded", "�Ѽ��������."));
+         } else if (value1 == "off") {
+             if (pEventZoneInfo->isEventOn()) {
+                 pEventZoneInfo->turnOff();
+-                gcSystemMessage.setMessage("�رջ.");
++                gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.event_closed", "�رջ."));
+             } else
+-                gcSystemMessage.setMessage("���û������.");
++                gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.there_is_no_active_event", "���û������."));
+         }
+     } else if (command == "EventZonePCLimit") {
+         Creature* pCreature = pGamePlayer->getCreature();
+         EventZoneInfo* pEventZoneInfo =
+             EventZoneInfoManager::Instance().getEventZoneInfo(pCreature->getZone()->getZoneID());
+         if (pEventZoneInfo == NULL) {
+-            gcSystemMessage.setMessage("���ǻ��ͼ.");
++            gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.this_is_an_event_map", "���ǻ��ͼ."));
+         } else {
+             WORD lim = (WORD)atoi(value1.c_str());
+             pEventZoneInfo->setPCLimit(lim);
+@@ -4326,7 +4327,7 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+         Creature* pCreature = pGamePlayer->getCreature();
+         PCManager* pPCManager = (PCManager*)pCreature->getZone()->getPCManager();
+         pPCManager->transportAllCreatures(1303, 46, 49);
+-        gcSystemMessage.setMessage("����������ƶ���������.");
++        gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.players_were_moved_to_the_event_map", "����������ƶ���������."));
+     } else if (command == "StartTrap") {
+         Creature* pCreature = pGamePlayer->getCreature();
+         if (pCreature->getZoneID() == 1410) {
+@@ -4382,9 +4383,9 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+                 pZone->addEffect(pEffect);
+             }
+ 
+-            gcSystemMessage.setMessage("��������.");
++            gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.operation_completed", "��������."));
+         } else {
+-            gcSystemMessage.setMessage("�˵�ͼ�޷���������.");
++            gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.this_map_cannot_be_loaded", "�˵�ͼ�޷���������."));
+         }
+ 
+     } else if (command == "SMSTest") {
+@@ -4409,7 +4410,7 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+         __LEAVE_CRITICAL_SECTION((*g_pPCFinder))
+ 
+         if (pTargetCreature == NULL || pTargetCreature->getZone() != pCreature->getZone() || !pTargetCreature->isPC()) {
+-            gcSystemMessage.setMessage("��ͼ�ϣ��޷��ҵ��ý�ɫ.");
++            gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.the_character_could_not_be_found_on_this_map", "��ͼ�ϣ��޷��ҵ��ý�ɫ."));
+         } else {
+             PlayerCreature* pPC = dynamic_cast<PlayerCreature*>(pTargetCreature);
+             Statement* pStmt;
+@@ -4456,7 +4457,7 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+         __LEAVE_CRITICAL_SECTION((*g_pPCFinder))
+ 
+         if (pTargetCreature == NULL || pTargetCreature->getZone() != pCreature->getZone() || !pTargetCreature->isPC()) {
+-            gcSystemMessage.setMessage("��ͼ�ϣ��޷��ҵ��ý�ɫ.");
++            gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.the_character_could_not_be_found_on_this_map", "��ͼ�ϣ��޷��ҵ��ý�ɫ."));
+         } else {
+             PlayerCreature* pPC = dynamic_cast<PlayerCreature*>(pTargetCreature);
+ 
+@@ -4464,7 +4465,7 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+             NicknameInfo* pNick = pNickbook->getNicknameInfo(100);
+ 
+             if (pNick == NULL) {
+-                gcSystemMessage.setMessage("û�н���ɾ����ǿ��ģʽ.");
++                gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.no_forced_mode_is_active_to_remove", "û�н���ɾ����ǿ��ģʽ."));
+             } else {
+                 Statement* pStmt;
+ 
+@@ -4498,20 +4499,20 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+             GDRLairIdle* pState = dynamic_cast<GDRLairIdle*>(GDRLairManager::Instance().getCurrentState_Object());
+             if (pState != NULL) {
+                 pState->expire();
+-                gcSystemMessage.setMessage("��ʼ����lair.");
++                gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.gdr_lair_opened", "��ʼ����lair."));
+             }
+         } else if (GDRLairManager::Instance().getCurrentState() == GDR_LAIR_ENTRANCE) {
+             GDRLairEntrance* pState =
+                 dynamic_cast<GDRLairEntrance*>(GDRLairManager::Instance().getCurrentState_Object());
+             if (pState != NULL) {
+                 pState->expire();
+-                gcSystemMessage.setMessage("��������lair.");
++                gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.gdr_lair_closed", "��������lair."));
+             }
+         }
+     } else if (command == "ResetGDRLair") {
+         if (GDRLairManager::Instance().getCurrentState() != GDR_LAIR_IDLE) {
+             GDRLairManager::Instance().reset();
+-            gcSystemMessage.setMessage("��ʼ������lair.");
++            gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.gdr_lair_event_started", "��ʼ������lair."));
+         }
+     } else if (command == "GuildRecall" && pGamePlayer != NULL) {
+         Creature* pCreature = pGamePlayer->getCreature();
+@@ -4612,19 +4613,19 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+         Assert(pCreature != NULL);
+ 
+         addSimpleCreatureEffect(pCreature, Effect::EFFECT_CLASS_SIEGE_ATTACKER_1, 600);
+-        gcSystemMessage.setMessage("����ս 1�Ź���������һ����.");
++        gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.castle_siege_round_1_has_started", "����ս 1�Ź���������һ����."));
+     } else if (command == "IAmDefender") {
+         Creature* pCreature = pGamePlayer->getCreature();
+         Assert(pCreature != NULL);
+ 
+         addSimpleCreatureEffect(pCreature, Effect::EFFECT_CLASS_SIEGE_DEFENDER, 600);
+-        gcSystemMessage.setMessage("����ս ���ط�����һ����.");
++        gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.the_castle_defender_has_started_a_round", "����ս ���ط�����һ����."));
+     } else if (command == "IAmReinforce") {
+         Creature* pCreature = pGamePlayer->getCreature();
+         Assert(pCreature != NULL);
+ 
+         addSimpleCreatureEffect(pCreature, Effect::EFFECT_CLASS_SIEGE_REINFORCE, 600);
+-        gcSystemMessage.setMessage("����ս ���ط�Ԯ������һ����.");
++        gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.castle_defender_reinforcements_have_started_a_round", "����ս ���ط�Ԯ������һ����."));
+     } else if (command == "showpcstat") {
+         Creature* pCreature = pGamePlayer->getCreature();
+         Assert(pCreature != NULL);
+@@ -4668,7 +4669,7 @@ void CGSayHandler::opcommand(GamePlayer* pGamePlayer, string msg, int i) {
+         Creature* pCreature = pGamePlayer->getCreature();
+         Assert(pCreature != NULL);
+         pCreature->getZone()->getEffectManager()->setTimeOutAllEffect();
+-        gcSystemMessage.setMessage("�رյ�ͼ��������");
++        gcSystemMessage.setMessage(ServerLanguage::text("CGSayHandler.the_map_has_been_closed", "�رյ�ͼ��������"));
+     } else if (command == "printTile") {
+         Zone* pZone = pGamePlayer->getCreature()->getZone();
+ 
+diff --git a/src/Core/CGSelectBloodBibleHandler.cpp b/src/Core/CGSelectBloodBibleHandler.cpp
+index 2846776..eec603a 100644
+--- a/src/Core/CGSelectBloodBibleHandler.cpp
++++ b/src/Core/CGSelectBloodBibleHandler.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CGSelectBloodBible.h"
+ 
+ #ifdef __GAME_SERVER__
+@@ -46,7 +47,7 @@ void CGSelectBloodBibleHandler::execute(CGSelectBloodBible* pPacket, Player* pPl
+ 
+     if (pPC->getRace() != pBonus->getRace()) {
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("轟랬賈痰돨加蝎.");
++        gcSM.setMessage(ServerLanguage::text("CGSelectBloodBibleHandler.you_cannot_select_a_relic_belonging_to_another_race", "轟랬賈痰돨加蝎."));
+         pGamePlayer->sendPacket(&gcSM);
+         return;
+     }
+@@ -54,20 +55,20 @@ void CGSelectBloodBibleHandler::execute(CGSelectBloodBible* pPacket, Player* pPl
+     BloodBibleSignInfo* pInfo = pPC->getBloodBibleSign();
+     if (pInfo->getOpenNum() <= pInfo->getList().size()) {
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("청唐왕岱꾼.");
++        gcSM.setMessage(ServerLanguage::text("CGSelectBloodBibleHandler.no_more_relics_can_be_registered", "청唐왕岱꾼."));
+         pGamePlayer->sendPacket(&gcSM);
+         return;
+     }
+ 
+     if (find(pInfo->getList().begin(), pInfo->getList().end(), pPacket->getBloodBibleID()) != pInfo->getList().end()) {
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("綠陋구돨加蝎.");
++        gcSM.setMessage(ServerLanguage::text("CGSelectBloodBibleHandler.that_relic_is_already_registered", "綠陋구돨加蝎."));
+         pGamePlayer->sendPacket(&gcSM);
+         return;
+     }
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("綠陋구沂裂加蝎.");
++    gcSM.setMessage(ServerLanguage::text("CGSelectBloodBibleHandler.the_relic_could_not_be_registered", "綠陋구沂裂加蝎."));
+     pGamePlayer->sendPacket(&gcSM);
+ 
+     pInfo->getList().push_back(pPacket->getBloodBibleID());
+diff --git a/src/Core/ServerLanguage.h b/src/Core/ServerLanguage.h
+new file mode 100644
+index 0000000..4b08400
+--- /dev/null
++++ b/src/Core/ServerLanguage.h
+@@ -0,0 +1,63 @@
++#ifndef DARKEDEN_SERVER_LANGUAGE_H
++#define DARKEDEN_SERVER_LANGUAGE_H
++
++#include <fstream>
++#include <map>
++#include <mutex>
++#include <string>
++
++// Each process initializes its table while loading StringPool, before serving clients.
++namespace ServerLanguage {
++inline std::map<std::string, std::string>& notices() {
++    static std::map<std::string, std::string> values;
++    return values;
++}
++
++inline void load(const std::string& home) {
++    static std::once_flag initialized;
++    std::call_once(initialized, [&home] {
++        std::ifstream file((home + "/data/language/notices.tsv").c_str());
++        std::map<std::string, std::string> values;
++        std::string line;
++        while (std::getline(file, line)) {
++            if (!line.empty() && line.back() == '\r') line.pop_back();
++            const auto tab = line.find('\t');
++            if (tab == std::string::npos || !tab) continue;
++            values[line.substr(0, tab)] = line.substr(tab + 1);
++        }
++        notices().swap(values);
++    });
++}
++
++// Legacy callers use printf. Only the three conversions used by this pack are
++// supported. A translation can omit trailing arguments, but cannot reorder types.
++inline std::string conversions(const std::string& value, bool strict) {
++    std::string result;
++    for (size_t i = 0; i < value.size(); ++i) {
++        if (value[i] != '%') continue;
++        char c = value[i + 1];
++        if (c == '%') ++i;
++        else if (c == 'd' || c == 's' || c == 'u') { result += c; ++i; }
++        else if (strict) return "!";
++    }
++    return result;
++}
++
++inline const char* text(const std::string& key, const char* original) {
++    auto found = notices().find(key);
++    if (found == notices().end()) return original;
++    const auto& translated = found->second;
++    if (!original || translated.size() > 250) return original;
++    // The old SQL hotfix reordered the types for these four IDs. The actual
++    // callers still pass the native argument order, even on an upgraded DB.
++    std::string signature;
++    if (key == "GS.14") signature = "ds";
++    else if (key == "GS.18") signature = "sd";
++    else if (key == "GS.165") signature = "sssdds";
++    else if (key == "GS.166") signature = "sdds";
++    else signature = conversions(original, false);
++    if (signature.find(conversions(translated, true)) != 0) return original;
++    return translated.c_str();
++}
++}
++#endif
+diff --git a/src/server/ZoneUtil.cpp b/src/server/ZoneUtil.cpp
+index 2f9dff0..0108099 100644
+--- a/src/server/ZoneUtil.cpp
++++ b/src/server/ZoneUtil.cpp
+@@ -6,6 +6,7 @@
+ // 존 파일이 너무 커지는 경향이 있어서, 존 파일 외부로 꺼낸 함수들이다.
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "ZoneUtil.h"
+ 
+ #include "Assert.h"
+@@ -2040,7 +2041,7 @@ void transportCreature(Creature* pCreature, ZoneID_t TargetZoneID, ZoneCoord_t T
+             Item* pItem = pPC->getInventory()->findItem(Item::ITEM_CLASS_MONEY, fitItem);
+             GCSystemMessage gcSystemMessage1;
+             if (pItem == NULL) {
+-                gcSystemMessage1.setMessage("쏵흙맡뒈인극矜撻唐陵귑!");
++                gcSystemMessage1.setMessage(ServerLanguage::text("ZoneUtil.you_need_a_valid_entry_item_to_enter_this_area", "쏵흙맡뒈인극矜撻唐陵귑!"));
+                 pGamePlayer->sendPacket(&gcSystemMessage1);
+                 return;
+             }
+@@ -2056,7 +2057,7 @@ void transportCreature(Creature* pCreature, ZoneID_t TargetZoneID, ZoneCoord_t T
+             }
+         }
+         GCSystemMessage gcSystemMessage1;
+-        gcSystemMessage1.setMessage("뻑短윱돕'각薑쟁갰댔괜뒈인'，句寡댕소떼댔돕봤돨괜膠！");
++        gcSystemMessage1.setMessage(ServerLanguage::text("ZoneUtil.you_have_entered_a_paid_area_entry_costs_have_been_charged", "뻑短윱돕'각薑쟁갰댔괜뒈인'，句寡댕소떼댔돕봤돨괜膠！"));
+         pGamePlayer->sendPacket(&gcSystemMessage1);
+     }
+     // end by sonic
+diff --git a/src/server/gameserver/CreatureUtil.cpp b/src/server/gameserver/CreatureUtil.cpp
+index aa31db0..6ff262a 100644
+--- a/src/server/gameserver/CreatureUtil.cpp
++++ b/src/server/gameserver/CreatureUtil.cpp
+@@ -8,6 +8,7 @@
+ // 포함시키는 것이 좋을 것이다.
+ ////////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "CreatureUtil.h"
+ 
+ #include <cstdio>
+@@ -2118,7 +2119,7 @@ void giveGoldMedal(PlayerCreature* pPC) {
+         addSimpleCreatureEffect(pPC, Effect::EFFECT_CLASS_GOLD_MEDAL, 10, true);
+ 
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("삿돤錤듕쏜탬寧철.");
++        gcSM.setMessage(ServerLanguage::text("CreatureUtil.you_received_the_athens_gold_medal_visit_the_event_page_for_details", "삿돤錤듕쏜탬寧철."));
+         pGamePlayer->sendPacket(&gcSM);
+         /*		pStmt->executeQuery("UPDATE GoldMedalCount SET GoldMedalCount=GoldMedalCount+1 WHERE PlayerID='%s'",
+                         pGamePlayer->getID().c_str());
+@@ -2162,7 +2163,7 @@ void giveLotto(PlayerCreature* pPC, BYTE type, uint num) {
+                 addSimpleCreatureEffect(pPC, Effect::EFFECT_CLASS_GOLD_MEDAL, 10);
+ 
+                 GCSystemMessage gcSM;
+-                gcSM.setMessage( "아테네 금메달을 1개 획득했습니다. 넷마블 이벤트 페이지에서 상품을 확인하세요." );
++                gcSM.setMessage( ServerLanguage::text("CreatureUtil.you_received_one_athens_gold_medal_visit_the_event_page_to_claim_your_reward", "아테네 금메달을 1개 획득했습니다. 넷마블 이벤트 페이지에서 상품을 확인하세요.") );
+                 pGamePlayer->sendPacket( &gcSM );*/
+         pStmt->executeQuery("UPDATE EventLotto SET count=count+%u WHERE PlayerID='%s' AND Type=%u", num,
+                             pGamePlayer->getID().c_str(), type);
+@@ -2177,7 +2178,7 @@ void giveLotto(PlayerCreature* pPC, BYTE type, uint num) {
+ 
+         if (pResult->next()) {
+             char buffer[256];
+-            sprintf(buffer, "삶땡꽈튿鑒綠댐돕%d몸.圈玖코휭헝꽝옘바렘寮女.", pResult->getInt(1));
++            snprintf(buffer, sizeof(buffer), ServerLanguage::text("CreatureUtil.you_have_d_lottery_tickets_visit_the_website_for_details", "삶땡꽈튿鑒綠댐돕%d몸.圈玖코휭헝꽝옘바렘寮女."), pResult->getInt(1));
+             GCSystemMessage gcSM;
+             gcSM.setMessage(buffer);
+             pGamePlayer->sendPacket(&gcSM);
+diff --git a/src/server/gameserver/EffectEventQuestReset.cpp b/src/server/gameserver/EffectEventQuestReset.cpp
+index 8c1af6d..c14ff63 100644
+--- a/src/server/gameserver/EffectEventQuestReset.cpp
++++ b/src/server/gameserver/EffectEventQuestReset.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "EffectEventQuestReset.h"
+ 
+ #include <cstdio>
+@@ -59,7 +60,7 @@ void EffectEventQuestReset::affect(Creature* pCreature)
+     int lastMins = (lastSec % 3600) / 60;
+ 
+     char buffer[256];
+-    sprintf(buffer, "ÀëÈÎÎñ¹æ¶¨Ê±¼ä»¹Ê£ÏÂ%dÐ¡Ê±%d·Ö.", lastHours, lastMins);
++    snprintf(buffer, sizeof(buffer), ServerLanguage::text("EffectEventQuestReset.quest_reset_available_in_d_hours_and_d_minutes", "ÀëÈÎÎñ¹æ¶¨Ê±¼ä»¹Ê£ÏÂ%dÐ¡Ê±%d·Ö."), lastHours, lastMins);
+     GCSystemMessage gcSM;
+     gcSM.setMessage(buffer);
+     pPC->getPlayer()->sendPacket(&gcSM);
+@@ -104,7 +105,7 @@ void EffectEventQuestReset::unaffect(Creature* pCreature)
+     pPC->getGQuestManager()->refreshQuest();
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("ÒÑ¹ý12Ð¡Ê±µÄ¹æ¶¨Ê±¼ä.¿ÉÒÔÖØÐÂÉêÇëAµÈ¼¶ÈÎÎñ.");
++    gcSM.setMessage(ServerLanguage::text("EffectEventQuestReset.the_12_hour_waiting_period_has_ended_you_may_apply_for_the_a_rank_quest_again", "ÒÑ¹ý12Ð¡Ê±µÄ¹æ¶¨Ê±¼ä.¿ÉÒÔÖØÐÂÉêÇëAµÈ¼¶ÈÎÎñ."));
+     pPC->getPlayer()->sendPacket(&gcSM);
+ 
+     __END_CATCH
+diff --git a/src/server/gameserver/EffectKickOut.cpp b/src/server/gameserver/EffectKickOut.cpp
+index 98577a6..ba8cc1e 100644
+--- a/src/server/gameserver/EffectKickOut.cpp
++++ b/src/server/gameserver/EffectKickOut.cpp
+@@ -1,3 +1,4 @@
++#include "ServerLanguage.h"
+ #include "EffectKickOut.h"
+ 
+ #include <cstdio>
+@@ -12,7 +13,7 @@ void EffectKickOut::affect() {
+     m_MinutesCount--;
+ 
+     char msg[200];
+-    sprintf(msg, "잼방땍珂쇌뻘假苟%d롸.", m_MinutesCount);
++    snprintf(msg, sizeof(msg), ServerLanguage::text("EffectKickOut.this_area_will_close_in_d_minutes", "잼방땍珂쇌뻘假苟%d롸."), m_MinutesCount);
+     GCSystemMessage gcSM;
+     gcSM.setMessage(msg);
+     m_pZone->broadcastPacket(&gcSM);
+@@ -22,7 +23,7 @@ void EffectKickOut::unaffect() {
+     __BEGIN_TRY
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("綠법방땍珂쇌. 10취빈盧땡돕릿삶뒈듐.");
++    gcSM.setMessage(ServerLanguage::text("EffectKickOut.this_area_is_closing_you_will_be_returned_to_the_entrance_in_10_minutes", "綠법방땍珂쇌. 10취빈盧땡돕릿삶뒈듐."));
+     m_pZone->broadcastPacket(&gcSM);
+ 
+     if (m_pZone != NULL)
+diff --git a/src/server/gameserver/EventAuth.cpp b/src/server/gameserver/EventAuth.cpp
+index d688bca..548a489 100644
+--- a/src/server/gameserver/EventAuth.cpp
++++ b/src/server/gameserver/EventAuth.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "EventAuth.h"
+ 
+ #include "Creature.h"
+@@ -49,7 +50,7 @@ void EventAuth::activate()
+             filelog("CSAuth.log", "[%s] 인증 시간 제한을 초과했습니다.", m_pGamePlayer->getID().c_str());
+ 
+             GCSystemMessage gcSystemMessage;
+-            gcSystemMessage.setMessage("nProtect GameGuard 훰聯呵겨.獵契匡숭댄轎샀GameGuard匡숭愆뻐.");
++            gcSystemMessage.setMessage(ServerLanguage::text("EventAuth.nprotect_gameguard_verification_failed_check_the_gameguard_installation_and_try_again", "nProtect GameGuard 훰聯呵겨.獵契匡숭댄轎샀GameGuard匡숭愆뻐."));
+             m_pGamePlayer->sendPacket(&gcSystemMessage);
+ 
+             EventKick* pKick = new EventKick(m_pGamePlayer);
+diff --git a/src/server/gameserver/GDRLairAbstractStates.cpp b/src/server/gameserver/GDRLairAbstractStates.cpp
+index 662aee3..ea78570 100644
+--- a/src/server/gameserver/GDRLairAbstractStates.cpp
++++ b/src/server/gameserver/GDRLairAbstractStates.cpp
+@@ -1,3 +1,4 @@
++#include "ServerLanguage.h"
+ #include "GDRLairAbstractStates.h"
+ 
+ #include "CreatureUtil.h"
+@@ -70,7 +71,7 @@ Turn_t GDRScene::ActionSay::execute() {
+ 
+     GCGlobalChat gcGC;
+     gcGC.setColor(0x00ffffff);
+-    gcGC.setMessage("질드레 " + g_pStringPool->getString(m_strID));
++    gcGC.setMessage(ServerLanguage::text("GDRLairAbstractStates.gdr_lair", "질드레 ") + g_pStringPool->getString(m_strID));
+     gcGC.setRace(RACE_VAMPIRE);
+ 
+     getTarget()->getZone()->broadcastPacket(&gcGC);
+diff --git a/src/server/gameserver/GDRLairManager.cpp b/src/server/gameserver/GDRLairManager.cpp
+index 2fd3102..217eef1 100644
+--- a/src/server/gameserver/GDRLairManager.cpp
++++ b/src/server/gameserver/GDRLairManager.cpp
+@@ -1,3 +1,4 @@
++#include "ServerLanguage.h"
+ #include "GDRLairManager.h"
+ 
+ #include <cmath>
+@@ -170,7 +171,7 @@ void GDRLairEntrance::start() {
+     TimerState::start();
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("�ȴ����й��ѿ���.");
++    gcSM.setMessage(ServerLanguage::text("GDRLairManager.the_gdr_lair_is_already_open", "�ȴ����й��ѿ���."));
+     g_pZoneGroupManager->broadcast(&gcSM);
+ 
+     cout << "Starting GDR Lair Enter State" << endl;
+@@ -629,7 +630,7 @@ void GDRLairIcepole::start() {
+ 
+     // �Ϸ��������̿����� ���� �ѾƳ�������.
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("û��ͨ���þ�֮·.10����ƶ�������ص�.");
++    gcSM.setMessage(ServerLanguage::text("GDRLairManager.you_did_not_complete_the_path_of_illusion_you_will_be_returned_to_the_entrance_in_10_minutes", "û��ͨ���þ�֮·.10����ƶ�������ص�."));
+ 
+     pIllusionsWay1->getPCManager()->transportAllCreatures(0xffff);
+     pIllusionsWay1->deleteEffect_LOCKING(0);
+@@ -1461,7 +1462,7 @@ void GDRLairKillAll::start() {
+     cout << "���ְŽ�~@!" << endl;
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("���巹 ���� ������ �����߽��ϴ�. 10�� �Ŀ� ��Ȱ ��ġ�� �̵��˴ϴ�.");
++    gcSM.setMessage(ServerLanguage::text("GDRLairManager.the_gdr_lair_event_has_ended_you_will_be_moved_to_your_resurrection_point_in_10_minutes", "���巹 ���� ������ �����߽��ϴ�. 10�� �Ŀ� ��Ȱ ��ġ�� �̵��˴ϴ�."));
+ 
+     for (int i = GDRLairManager::ILLUSIONS_WAY_1; i < GDRLairManager::GDR_LAIR_MAX; ++i) {
+         Zone* pZone = GDRLairManager::Instance().getZone(i);
+diff --git a/src/server/gameserver/GQuestGiveDomainExpElement.cpp b/src/server/gameserver/GQuestGiveDomainExpElement.cpp
+index 24805ce..1e96df6 100644
+--- a/src/server/gameserver/GQuestGiveDomainExpElement.cpp
++++ b/src/server/gameserver/GQuestGiveDomainExpElement.cpp
+@@ -1,3 +1,4 @@
++#include "ServerLanguage.h"
+ #include "GQuestGiveDomainExpElement.h"
+ 
+ #include "GCModifyInformation.h"
+@@ -17,7 +18,7 @@ GQuestElement::ResultType GQuestGiveDomainExpElement::checkCondition(PlayerCreat
+     pSlayer->getPlayer()->sendPacket(&gcMI);
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("삿돤맡혐堵돨쒔駱令.");
++    gcSM.setMessage(ServerLanguage::text("GQuestGiveDomainExpElement.you_received_domain_quest_experience", "삿돤맡혐堵돨쒔駱令."));
+     pSlayer->getPlayer()->sendPacket(&gcSM);
+ 
+     return OK;
+diff --git a/src/server/gameserver/GQuestGiveItemElement.cpp b/src/server/gameserver/GQuestGiveItemElement.cpp
+index 11dcab8..8a8c25b 100644
+--- a/src/server/gameserver/GQuestGiveItemElement.cpp
++++ b/src/server/gameserver/GQuestGiveItemElement.cpp
+@@ -1,3 +1,4 @@
++#include "ServerLanguage.h"
+ #include "GQuestGiveItemElement.h"
+ 
+ #include "GCCreateItem.h"
+@@ -46,7 +47,7 @@ GQuestElement::ResultType GQuestGiveItemElement::checkCondition(PlayerCreature*
+     }
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("삿돤膠틔.");
++    gcSM.setMessage(ServerLanguage::text("GQuestGiveItemElement.you_received_a_ring", "삿돤膠틔."));
+     pPC->getPlayer()->sendPacket(&gcSM);
+ 
+     return OK;
+diff --git a/src/server/gameserver/GQuestGiveOustersExpElement.cpp b/src/server/gameserver/GQuestGiveOustersExpElement.cpp
+index f3dc073..e97858b 100644
+--- a/src/server/gameserver/GQuestGiveOustersExpElement.cpp
++++ b/src/server/gameserver/GQuestGiveOustersExpElement.cpp
+@@ -1,3 +1,4 @@
++#include "ServerLanguage.h"
+ #include "GQuestGiveOustersExpElement.h"
+ 
+ #include "GCModifyInformation.h"
+@@ -18,7 +19,7 @@ GQuestElement::ResultType GQuestGiveOustersExpElement::checkCondition(PlayerCrea
+     pOusters->getPlayer()->sendPacket(&gcMI);
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("삿돤쒔駱令.");
++    gcSM.setMessage(ServerLanguage::text("GQuestGiveOustersExpElement.you_received_quest_experience", "삿돤쒔駱令."));
+     pOusters->getPlayer()->sendPacket(&gcSM);
+ 
+     return OK;
+diff --git a/src/server/gameserver/GQuestGiveQuestItemElement.cpp b/src/server/gameserver/GQuestGiveQuestItemElement.cpp
+index bff3c87..5f20770 100644
+--- a/src/server/gameserver/GQuestGiveQuestItemElement.cpp
++++ b/src/server/gameserver/GQuestGiveQuestItemElement.cpp
+@@ -1,3 +1,4 @@
++#include "ServerLanguage.h"
+ #include "GQuestGiveQuestItemElement.h"
+ 
+ #include "DB.h"
+@@ -12,7 +13,7 @@ GQuestElement::ResultType GQuestGiveQuestItemElement::checkCondition(PlayerCreat
+     pPC->getPlayer()->sendPacket(inventory.getInventoryPacket());
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("삿돤훨蛟돛야.");
++    gcSM.setMessage(ServerLanguage::text("GQuestGiveQuestItemElement.you_received_the_quest_item", "삿돤훨蛟돛야."));
+     pPC->getPlayer()->sendPacket(&gcSM);
+ 
+     if (m_bSave) {
+diff --git a/src/server/gameserver/GQuestGiveVampireExpElement.cpp b/src/server/gameserver/GQuestGiveVampireExpElement.cpp
+index 9337de0..237cb40 100644
+--- a/src/server/gameserver/GQuestGiveVampireExpElement.cpp
++++ b/src/server/gameserver/GQuestGiveVampireExpElement.cpp
+@@ -1,3 +1,4 @@
++#include "ServerLanguage.h"
+ #include "GQuestGiveVampireExpElement.h"
+ 
+ #include "GCModifyInformation.h"
+@@ -17,7 +18,7 @@ GQuestElement::ResultType GQuestGiveVampireExpElement::checkCondition(PlayerCrea
+     pVampire->getPlayer()->sendPacket(&gcMI);
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("삿돤쒔駱令.");
++    gcSM.setMessage(ServerLanguage::text("GQuestGiveVampireExpElement.you_received_quest_experience", "삿돤쒔駱令."));
+     pPC->getPlayer()->sendPacket(&gcSM);
+ 
+     return OK;
+diff --git a/src/server/gameserver/GQuestLoseQuestItemElement.cpp b/src/server/gameserver/GQuestLoseQuestItemElement.cpp
+index 92c8235..9e4b764 100644
+--- a/src/server/gameserver/GQuestLoseQuestItemElement.cpp
++++ b/src/server/gameserver/GQuestLoseQuestItemElement.cpp
+@@ -1,3 +1,4 @@
++#include "ServerLanguage.h"
+ #include "GQuestLoseQuestItemElement.h"
+ 
+ #include "GCSystemMessage.h"
+@@ -16,7 +17,7 @@ GQuestElement::ResultType GQuestLoseQuestItemElement::checkCondition(PlayerCreat
+     pPC->getPlayer()->sendPacket(inventory.getInventoryPacket());
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("삿돤훨蛟돛야.");
++    gcSM.setMessage(ServerLanguage::text("GQuestLoseQuestItemElement.you_received_the_quest_item", "삿돤훨蛟돛야."));
+     pPC->getPlayer()->sendPacket(&gcSM);
+ 
+     return OK;
+diff --git a/src/server/gameserver/StringPool.cpp b/src/server/gameserver/StringPool.cpp
+index 442f864..033dac4 100644
+--- a/src/server/gameserver/StringPool.cpp
++++ b/src/server/gameserver/StringPool.cpp
+@@ -5,6 +5,8 @@
+ #include "StringPool.h"
+ 
+ #include "DB.h"
++#include "Properties.h"
++#include "ServerLanguage.h"
+ 
+ StringPool::StringPool()
+ 
+@@ -38,6 +40,7 @@ void StringPool::load()
+     __BEGIN_TRY
+ 
+     clear();
++    ServerLanguage::load(g_pConfig->getProperty("HomePath"));
+ 
+     Statement* pStmt = NULL;
+ 
+@@ -52,7 +55,8 @@ void StringPool::load()
+             uint strID = pResult->getInt(++i);
+             string str = pResult->getString(++i);
+ 
+-            addString(strID, str);
++            const char* display = ServerLanguage::text("GS." + std::to_string(strID), str.c_str());
++            addString(strID, display == str.c_str() ? str : std::string(display));
+         }
+     }
+     END_DB(pStmt)
+diff --git a/src/server/gameserver/ZoneUtil.cpp b/src/server/gameserver/ZoneUtil.cpp
+index 3a3dc4d..3a02d73 100644
+--- a/src/server/gameserver/ZoneUtil.cpp
++++ b/src/server/gameserver/ZoneUtil.cpp
+@@ -6,6 +6,7 @@
+ // 존 파일이 너무 커지는 경향이 있어서, 존 파일 외부로 꺼낸 함수들이다.
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "ZoneUtil.h"
+ 
+ #include "Assert.h"
+@@ -2068,7 +2069,7 @@ void transportCreature(Creature* pCreature, ZoneID_t TargetZoneID, ZoneCoord_t T
+             Item* pItem = pPC->getInventory()->findItem(Item::ITEM_CLASS_MOON_CARD, fitItem, InvenX, InvenY);
+             GCSystemMessage gcSystemMessage1;
+             if (pItem == NULL) {
+-                gcSystemMessage1.setMessage("쏵흙맡뒈인극矜撻唐陵귑!");
++                gcSystemMessage1.setMessage(ServerLanguage::text("ZoneUtil.you_need_a_valid_entry_item_to_enter_this_area", "쏵흙맡뒈인극矜撻唐陵귑!"));
+                 pGamePlayer->sendPacket(&gcSystemMessage1);
+                 return;
+             }
+diff --git a/src/server/gameserver/quest/ActionAskVariable.cpp b/src/server/gameserver/quest/ActionAskVariable.cpp
+index 412d919..d53a533 100644
+--- a/src/server/gameserver/quest/ActionAskVariable.cpp
++++ b/src/server/gameserver/quest/ActionAskVariable.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ ////////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "ActionAskVariable.h"
+ 
+ #include <stdio.h>
+@@ -602,7 +603,7 @@ void ActionAskVariable::execute(Creature* pCreature1, Creature* pCreature2)
+ 
+             if (level < 40) {
+                 GCSystemMessage gcSM;
+-                gcSM.setMessage("뎠품된섬轟랬쏵契녘膠훨蛟.");
++                gcSM.setMessage(ServerLanguage::text("ActionAskVariable.you_must_be_level_40_or_higher_to_trade_for_this_item", "뎠품된섬轟랬쏵契녘膠훨蛟."));
+                 pCreature2->getPlayer()->sendPacket(&gcSM);
+                 GCNPCResponse gcNPCR;
+                 gcNPCR.setCode(NPC_RESPONSE_QUIT_DIALOGUE);
+diff --git a/src/server/gameserver/quest/ActionEnterSiege.cpp b/src/server/gameserver/quest/ActionEnterSiege.cpp
+index af3c471..cf2a639 100644
+--- a/src/server/gameserver/quest/ActionEnterSiege.cpp
++++ b/src/server/gameserver/quest/ActionEnterSiege.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ ////////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "ActionEnterSiege.h"
+ 
+ #include <stdio.h>
+@@ -60,7 +61,7 @@ void ActionEnterSiege::execute(Creature* pNPC, Creature* pCreature)
+     GamePlayer* pGamePlayer = dynamic_cast<GamePlayer*>(pCreature->getPlayer());
+     if (!g_pWarSystem->hasCastleActiveWar(m_ZoneID)) {
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("Ö»ÄÜÔÚ½øÐÐ¹¥³ÇÕ½ÖÐ½øÈë.");
++        gcSM.setMessage(ServerLanguage::text("ActionEnterSiege.you_can_only_enter_during_an_active_castle_siege", "Ö»ÄÜÔÚ½øÐÐ¹¥³ÇÕ½ÖÐ½øÈë."));
+         pGamePlayer->sendPacket(&gcSM);
+         return;
+     }
+@@ -87,7 +88,7 @@ void ActionEnterSiege::execute(Creature* pNPC, Creature* pCreature)
+     SiegeWar* pSiegeWar = dynamic_cast<SiegeWar*>(g_pWarSystem->getActiveWar(m_ZoneID));
+     if (pSiegeWar == NULL) {
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("µÚ1¸ö·þÎñÆ÷·¢Éú¹ÊÕÏ£¬ÇëÓëÔËÓªÉÌÁªÏµ.");
++        gcSM.setMessage(ServerLanguage::text("ActionEnterSiege.the_first_game_server_is_unavailable_please_contact_the_server_operator", "µÚ1¸ö·þÎñÆ÷·¢Éú¹ÊÕÏ£¬ÇëÓëÔËÓªÉÌÁªÏµ."));
+         pGamePlayer->sendPacket(&gcSM);
+         return;
+     }
+@@ -95,14 +96,14 @@ void ActionEnterSiege::execute(Creature* pNPC, Creature* pCreature)
+     int side = pSiegeWar->getGuildSide(pPC->getGuildID());
+     if (side == 0) {
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("²»ÊÇÉêÇëÕ½¶·µÄÐÐ»á.");
++        gcSM.setMessage(ServerLanguage::text("ActionEnterSiege.your_guild_has_not_registered_for_this_siege", "²»ÊÇÉêÇëÕ½¶·µÄÐÐ»á."));
+         pGamePlayer->sendPacket(&gcSM);
+         return;
+     }
+ 
+     if (!g_pGuildManager->isGuildMaster(pPC->getGuildID(), pPC)) {
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("Ö»ÓÐÐÐ»á»á³¤,²Å¿ÉÒÔ½øÐÐÉêÇë.");
++        gcSM.setMessage(ServerLanguage::text("ActionEnterSiege.only_a_guild_leader_can_submit_this_application", "Ö»ÓÐÐÐ»á»á³¤,²Å¿ÉÒÔ½øÐÐÉêÇë."));
+         pGamePlayer->sendPacket(&gcSM);
+         return;
+     }
+diff --git a/src/server/gameserver/quest/ActionRecallSiege.cpp b/src/server/gameserver/quest/ActionRecallSiege.cpp
+index 909ac83..412b974 100644
+--- a/src/server/gameserver/quest/ActionRecallSiege.cpp
++++ b/src/server/gameserver/quest/ActionRecallSiege.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ ////////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "ActionRecallSiege.h"
+ 
+ #include <stdio.h>
+@@ -98,7 +99,7 @@ void ActionRecallSiege::execute(Creature* pNPC, Creature* pCreature)
+ 
+     if (!g_pGuildManager->isGuildMaster(pPC->getGuildID(), pPC)) {
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("Ö»ÓÐÐÐ»á»á³¤,²Å¿ÉÒÔ½øÐÐÉêÇë.");
++        gcSM.setMessage(ServerLanguage::text("ActionRecallSiege.only_a_guild_leader_can_submit_this_application", "Ö»ÓÐÐÐ»á»á³¤,²Å¿ÉÒÔ½øÐÐÉêÇë."));
+         pGamePlayer->sendPacket(&gcSM);
+         return;
+     }
+diff --git a/src/server/gameserver/quest/ActionTradeGQuestEventItem.cpp b/src/server/gameserver/quest/ActionTradeGQuestEventItem.cpp
+index c7dddbf..1b6c307 100644
+--- a/src/server/gameserver/quest/ActionTradeGQuestEventItem.cpp
++++ b/src/server/gameserver/quest/ActionTradeGQuestEventItem.cpp
+@@ -3,6 +3,7 @@
+ // Written By  : 장홍창
+ // Description :
+ ////////////////////////////////////////////////////////////////////////////////
++#include "ServerLanguage.h"
+ #include "ActionTradeGQuestEventItem.h"
+ 
+ #include <stdio.h>
+@@ -85,7 +86,7 @@ void ActionTradeGQuestEventItem::execute(Creature* pCreature1, Creature* pCreatu
+ 
+     if (count[0] < 5 || count[1] < 5 || count[2] < 5) {
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("矜狼15몸훨蛟돛야.");
++        gcSM.setMessage(ServerLanguage::text("ActionTradeGQuestEventItem.you_need_at_least_15_quest_items_five_of_each_type", "矜狼15몸훨蛟돛야."));
+         pPC->getPlayer()->sendPacket(&gcSM);
+         return;
+     }
+@@ -93,7 +94,7 @@ void ActionTradeGQuestEventItem::execute(Creature* pCreature1, Creature* pCreatu
+     _TPOINT tp;
+     if (!pPC->getInventory()->getEmptySlot(1, 1, tp)) {
+         GCSystemMessage gcSM;
+-        gcSM.setMessage("돛야으왕쇌꼇璃.");
++        gcSM.setMessage(ServerLanguage::text("ActionTradeGQuestEventItem.there_is_not_enough_room_in_your_inventory", "돛야으왕쇌꼇璃."));
+         pPC->getPlayer()->sendPacket(&gcSM);
+         return;
+     }
+@@ -177,7 +178,7 @@ void ActionTradeGQuestEventItem::execute(Creature* pCreature1, Creature* pCreatu
+     pPlayer->sendPacket(&response);
+ 
+     GCSystemMessage gcSM;
+-    gcSM.setMessage("쉽틔綠랙렴.");
++    gcSM.setMessage(ServerLanguage::text("ActionTradeGQuestEventItem.the_exchange_is_complete", "쉽틔綠랙렴."));
+     pPC->getPlayer()->sendPacket(&gcSM);
+ 
+     __END_CATCH
+diff --git a/src/server/gameserver/quest/ConditionCanEnterGDRLair.cpp b/src/server/gameserver/quest/ConditionCanEnterGDRLair.cpp
+index a281a38..a1ebd98 100644
+--- a/src/server/gameserver/quest/ConditionCanEnterGDRLair.cpp
++++ b/src/server/gameserver/quest/ConditionCanEnterGDRLair.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ ////////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "ConditionCanEnterGDRLair.h"
+ 
+ #include "Effect.h"
+@@ -25,21 +26,21 @@ bool ConditionCanEnterGDRLair::isSatisfied(Creature* pCreature1, Creature* pCrea
+     /*	if ( GDRLairManager::Instance().getTotalPCs() > 36 )
+         {
+             GCSystemMessage gcSystemMessage;
+-            gcSystemMessage.setMessage( "제한 인원이 초과되어 들어갈 수 없습니다." );
++            gcSystemMessage.setMessage( ServerLanguage::text("ConditionCanEnterGDRLair.the_area_is_full_you_cannot_enter_right_now", "제한 인원이 초과되어 들어갈 수 없습니다.") );
+             pCreature2->getPlayer()->sendPacket (&gcSystemMessage);
+             return false;
+         }*/
+ 
+     if (!GDRLairManager::Instance().canEnter()) {
+         GCSystemMessage gcSystemMessage;
+-        gcSystemMessage.setMessage("훑댐흩契묵뻘청역폘.");
++        gcSystemMessage.setMessage(ServerLanguage::text("ConditionCanEnterGDRLair.the_gdr_lair_is_currently_closed", "훑댐흩契묵뻘청역폘."));
+         pCreature2->getPlayer()->sendPacket(&gcSystemMessage);
+         return false;
+     }
+ 
+     if (!pCreature2->isFlag(Effect::EFFECT_CLASS_CAN_ENTER_GDR_LAIR)) {
+         GCSystemMessage gcSystemMessage;
+-        gcSystemMessage.setMessage("극伎돕呵쭝裂檢2꿔팎뻐謳찝薑채훙柯獗.");
++        gcSystemMessage.setMessage(ServerLanguage::text("ConditionCanEnterGDRLair.you_do_not_have_permission_to_enter_the_gdr_lair", "극伎돕呵쭝裂檢2꿔팎뻐謳찝薑채훙柯獗."));
+         pCreature2->getPlayer()->sendPacket(&gcSystemMessage);
+         return false;
+     }
+diff --git a/src/server/gameserver/skill/SkillUtil.cpp b/src/server/gameserver/skill/SkillUtil.cpp
+index 823563f..99704ae 100644
+--- a/src/server/gameserver/skill/SkillUtil.cpp
++++ b/src/server/gameserver/skill/SkillUtil.cpp
+@@ -4,6 +4,7 @@
+ // Description :
+ //////////////////////////////////////////////////////////////////////////////
+ 
++#include "ServerLanguage.h"
+ #include "SkillUtil.h"
+ 
+ #include "Monster.h"
+@@ -6804,7 +6805,7 @@ bool useSkillCrad(Creature* pCreature) {
+         Item* pItem = pPC->getInventory()->findItem(Item::ITEM_CLASS_MOON_CARD, fitItem, InvenX, InvenY);
+         if (pItem == NULL) {
+             GCSystemMessage gcSystemMessage1;
+-            gcSystemMessage1.setMessage("Ê¹ÓÃ¸Ã¼¼ÄÜÐèÒª¼¼ÄÜ¿¨!");
++            gcSystemMessage1.setMessage(ServerLanguage::text("SkillUtil.you_need_the_skill_card_to_use_this_skill", "Ê¹ÓÃ¸Ã¼¼ÄÜÐèÒª¼¼ÄÜ¿¨!"));
+             gcSystemMessage1.setType(SYSTEM_MESSAGE_OPERATOR);
+             pGamePlayer->sendPacket(&gcSystemMessage1);
+             return false;
+@@ -6822,7 +6823,7 @@ bool useSkillCrad(Creature* pCreature) {
+ 
+     } else {
+         GCSystemMessage gcSystemMessage1;
+-        gcSystemMessage1.setMessage("Ê¹ÓÃ¸Ã¼¼ÄÜÐèÒª¼¼ÄÜ¿¨!");
++        gcSystemMessage1.setMessage(ServerLanguage::text("SkillUtil.you_need_the_skill_card_to_use_this_skill", "Ê¹ÓÃ¸Ã¼¼ÄÜÐèÒª¼¼ÄÜ¿¨!"));
+         gcSystemMessage1.setType(SYSTEM_MESSAGE_OPERATOR);
+         pGamePlayer->sendPacket(&gcSystemMessage1);
+         return false;
+diff --git a/src/server/sharedserver/StringPool.cpp b/src/server/sharedserver/StringPool.cpp
+index c9fa758..9e17b3e 100644
+--- a/src/server/sharedserver/StringPool.cpp
++++ b/src/server/sharedserver/StringPool.cpp
+@@ -5,6 +5,8 @@
+ #include "StringPool.h"
+ 
+ #include "DB.h"
++#include "Properties.h"
++#include "ServerLanguage.h"
+ 
+ StringPool::StringPool() noexcept(false){__BEGIN_TRY __END_CATCH}
+ 
+@@ -28,6 +30,7 @@ void StringPool::load() noexcept(false) {
+     __BEGIN_TRY
+ 
+     clear();
++    ServerLanguage::load(g_pConfig->getProperty("HomePath"));
+ 
+     Statement* pStmt = NULL;
+ 
+@@ -42,7 +45,8 @@ void StringPool::load() noexcept(false) {
+             uint strID = pResult->getInt(++i);
+             string str = pResult->getString(++i);
+ 
+-            addString(strID, str);
++            const char* display = ServerLanguage::text("SS." + std::to_string(strID), str.c_str());
++            addString(strID, display == str.c_str() ? str : std::string(display));
+         }
+     }
+     END_DB(pStmt)
