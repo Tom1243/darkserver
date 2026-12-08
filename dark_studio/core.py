@@ -12,7 +12,7 @@ from content_tools.maps import (compile_map_sources, load_map_resource,
                                 verify_client_server_collision_pair)
 from content_tools.resources import _item_tables_from_records, load_authored_sql_records, load_resource_catalog
 from content_tools.sql_content import parse_literal_insert_rows
-from content_tools.client_dependencies import resolve_creature_visual_dependencies
+from content_tools.client_dependencies import (resolve_creature_visual_dependencies, authored_map_visual_graph)
 from content_tools.client_npc import npc_info_entries
 from content_tools.visual import decode_creature_frame_pack, decode_offset_index
 from content_tools.text_encoding import decode_legacy_text
@@ -422,6 +422,40 @@ def resolve_catalog_resource_path(resource_id: str, entity: dict[str, Any],
             break
         current = match
     return current if current.is_file() else candidate
+
+
+def map_graph_for_source(catalog, path, doc, projects, roots):
+    """Bind an editable MAP to the selected foundation without installing its project."""
+    path = path.resolve()
+    for project in projects:
+        directory = project.get("resolved_resources", {}).get("client_map")
+        if directory and path.is_relative_to(Path(directory).resolve()):
+            break
+    else:
+        client = roots.get("client-install")
+        if client and path.is_relative_to(client.resolve()):
+            exact = "file:client-install:" + path.relative_to(client.resolve()).as_posix()
+            if exact in catalog["entities"]:
+                return catalog, exact
+        return catalog, match_map_catalog_entity(catalog, doc["header"]["zone_id"], path.name)
+
+    owner = "project/" + project["project_id"]
+    relative = path.relative_to(roots[owner]).as_posix()
+    map_id = f"file:{owner}:{relative}"
+    layers = []
+    for artifact in project.get("artifacts", []):
+        if artifact.get("kind") != "client":
+            continue
+        if artifact.get("source"):
+            directory = (roots[owner] / artifact["source"]).resolve()
+            if directory.is_relative_to(roots[owner]):
+                layers.append((owner, directory, roots[owner]))
+        output = f"generated/{project['project_id']}/client"
+        if output in roots:
+            layers.append((output, roots[output], roots[output]))
+    graph = authored_map_visual_graph(catalog, doc, owner, relative, layers,
+                                      lambda rid, entity: resolve_catalog_resource_path(rid, entity, roots))
+    return graph, map_id
 
 
 def resolve_map_visual_resources(catalog: dict[str, Any], map_resource_id: str,

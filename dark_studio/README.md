@@ -1,5 +1,7 @@
 # Dark Eden Studio — interactive map editor development
 
+Use **Settings → Studio folders…** to change the vanilla server, vanilla client, or workspace folder. Opening a project MAP binds its authored sprite IDs to the selected foundation’s active FileDef resources. You can edit its artwork before compiling or installing the project.
+
 Studio reads the shared unified catalog, discovers project manifests, and opens readable MAP sources plus installed binary MAP resources through shared map codecs. With an installed-client catalog it renders active Tile and ImageObject resources. Tiles, pixel anchors, occupied cells, and collision bytes use separate coordinate/property views. Sprite hit-testing uses the sprite transparency mask; the canvas draws the selected sprite bounds and occupied-cell footprint separately. The map toolbar supports a tile grid, hover coordinates, object move/place/duplicate/delete, terrain painting, collision painting/erasing, undo/redo, readable-source saving, and isolated staging compilation. When a project has a same-named SMP source, collision strokes edit both grids as one undoable change and saving writes both readable sources.
 
 For setup, foundation selection, project compilation, and standalone installation, see [Studio projects and distributable updates](PROJECT_UPDATES.md).

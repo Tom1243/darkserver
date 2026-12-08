@@ -8,7 +8,7 @@ import struct
 from pathlib import Path
 from core import compile_map_project_to_staging
 
-from core import (discover_projects, match_map_catalog_entity,
+from core import (discover_projects, map_graph_for_source, match_map_catalog_entity,
                   resolve_catalog_asset_path, resolve_catalog_resource_path, resolve_map_visual_resources,
                   resource_root_for_id, project_resource_roots, map_server_overlay,
                   inspect_creature_animation_directions,
@@ -84,6 +84,42 @@ class StudioCoreTests(unittest.TestCase):
             visual = resolve_map_visual_resources(catalog, "file:client-install:Data/Map/demo.map", root)
             self.assertEqual({"tile_pack", "tile_index", "object_pack", "object_index"}, set(visual))
             self.assertTrue(all(path.is_file() for path in visual.values()))
+
+    def test_uncompiled_map_uses_project_graph_over_prepared_foundation(self):
+        from content_tools.studio_workspace import import_projects
+        from core import load_map
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            projects = discover_projects(import_projects(ROOT / "content/projects", root / "work"))
+            project = next(p for p in projects if p["project_id"] == "project-mang")
+            path = project["resolved_resources"]["client_map"] / "MangHollow.map.json"
+            doc = load_map(path)
+            client = root / "vanilla-client"
+            roots = {"client-install": client, **project_resource_roots(projects)}
+            info = "Data/Info/FileDef.inf"
+            tile = "Data/Image/custom.spk"
+            index = tile + "i"
+            catalog = {"entities": {}, "dependencies": []}
+            for rel in (info, tile, index):
+                file = client / rel
+                file.parent.mkdir(exist_ok=True, parents=True)
+                file.touch()
+                catalog["entities"]["file:client-install:" + rel] = {"source": rel}
+            (client / info).write_text(f"FILE_SPRITE_TILE : {tile}\nFILE_SPRITEINDEX_TILE : {index}\n")
+            graph, rid = map_graph_for_source(catalog, path, doc, projects, roots)
+            self.assertTrue(rid.startswith("file:project/project-mang:"))
+            self.assertNotIn(rid, catalog["entities"])
+            self.assertEqual({"tile_pack": client / tile, "tile_index": client / index},
+                             resolve_map_visual_resources(graph, rid, roots))
+            self.assertTrue(any(r["reference"] == "FILE_SPRITE_IMAGEOBJECT" for r in graph["unresolved_references"]))
+            # A project can provide one declared native asset while inheriting others.
+            override = project["project_root"] / "client/source" / tile
+            override.parent.mkdir(parents=True)
+            override.touch()
+            graph, rid = map_graph_for_source(catalog, path, doc, projects, roots)
+            self.assertEqual({"tile_pack": override, "tile_index": client / index},
+                             resolve_map_visual_resources(graph, rid, roots))
 
     def test_catalog_resource_ids_select_configured_logical_roots(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDockWidget, QFileDialog
 from core import (dialogue_branches, quest_item_names, categorized_entities, discover_projects, load_catalog, load_map,
                   resolve_catalog_asset_path,
                   resolve_catalog_resource_path,
-                  resource_neighbors, match_map_catalog_entity, resolve_map_visual_resources,
+                  resource_neighbors, map_graph_for_source, resolve_map_visual_resources,
                   project_resource_roots, map_server_overlay, catalog_entity_label,
                   resolve_creature_animation_directions, load_project_authored_resources,
                   save_project_authored_resource, _display_text_is_mojibake)
@@ -1846,6 +1846,7 @@ class MainWindow(QMainWindow):
         self.resource_workspace = Path(self.settings.get(
             "resource_workspace", Path.home() / "DarkEdenStudioWorkspace")).expanduser()
         self.configuration = options if getattr(options, "managed", False) else None
+        self.change_folders = False
         self.restart_configuration = False
         self.resume_configuration = None
         if self.configuration:
@@ -2121,6 +2122,8 @@ class MainWindow(QMainWindow):
             project_menu.addAction("Set clean client for compilation…", self.choose_compile_client)
         project_menu.addAction("Compile saved project…", self.compile_saved_project)
         project_menu.addAction("Export compiled update…", self.export_compiled_update)
+        if self.configuration:
+            self.menuBar().addMenu("Settings").addAction("Studio folders…", self.choose_studio_folders)
         edit_menu = self.menuBar().addMenu("Edit")
         edit_menu.addAction(self.undo_stack.createUndoAction(self, "Undo"))
         edit_menu.addAction(self.undo_stack.createRedoAction(self, "Redo"))
@@ -2171,8 +2174,9 @@ class MainWindow(QMainWindow):
                  "nonempty_tile_count": sum(int(t["sprite_id"]) != 0xFFFF for t in doc["tiles"]),
                  "occupied_cells": sum(len(o.get("positions", [])) for o in doc["objects"]),
                  "render_mode": "diagnostic IDs / geometry; authentic sprite packs require catalog-linked installed assets"}
-        map_resource_id = self._show_map_catalog_relationships(int(doc["header"]["zone_id"]), path)
-        visuals = resolve_map_visual_resources(self.catalog, map_resource_id, self.resource_roots) if map_resource_id else {}
+        graph, map_resource_id = map_graph_for_source(self.catalog, Path(path), doc, self.projects, self.resource_roots)
+        self._show_map_catalog_relationships(graph, map_resource_id, doc["header"]["zone_id"])
+        visuals = resolve_map_visual_resources(graph, map_resource_id, self.resource_roots) if map_resource_id else {}
         overlay = map_server_overlay(self.catalog, self.projects, int(doc["header"]["zone_id"]),
                                      self.resource_roots, self.maps.display_language)
         paired_doc, paired_error = None, None
@@ -2195,7 +2199,8 @@ class MainWindow(QMainWindow):
         if paired_error:
             facts["paired_server_collision_error"] = paired_error
         if visuals:
-            facts["render_mode"] = "active catalog-linked client sprites"
+            if self.maps.canvas.tile_sprite_items or self.maps.canvas.object_sprite_items:
+                facts["render_mode"] = "active catalog-linked client sprites"
             install_root = self.resource_roots.get("client-install")
             facts["resolved_visual_resources"] = {
                 name: (resource.relative_to(install_root).as_posix() if install_root and resource.is_relative_to(install_root)
@@ -2206,7 +2211,7 @@ class MainWindow(QMainWindow):
         if map_resource_id:
             facts["catalog_compatibility_warnings"] = [
                 {"field": item.get("field"), "reference": item.get("reference"), "reason": item.get("reason")}
-                for item in self.catalog.get("unresolved_references", [])
+                for item in graph.get("unresolved_references", [])
                 if item.get("source") == map_resource_id
             ]
         warning_lines = []
@@ -2248,10 +2253,8 @@ class MainWindow(QMainWindow):
         self._current_resource_kind = "npc"
         self.details_panel.set_edit_target(project_owned=False, duplicable=False)
 
-    def _show_map_catalog_relationships(self, zone_id: int, path: Path):
+    def _show_map_catalog_relationships(self, graph, preferred, zone_id):
         self.dependencies.clear()
-        matches = []
-        preferred = match_map_catalog_entity(self.catalog, zone_id, path.name)
         if not preferred:
             row = QTreeWidgetItem(["Catalog coverage", f"No client MAP asset for ZoneID {zone_id} in this catalog"])
             self.dependencies.addTopLevelItem(row)
@@ -2259,7 +2262,7 @@ class MainWindow(QMainWindow):
             self.dependencies.addTopLevelItem(row)
             return None
         self.current_resource_id = preferred
-        neighbors = resource_neighbors(self.catalog, preferred)
+        neighbors = resource_neighbors(graph, preferred)
         for group, key in (("Selected MAP dependencies", "dependencies"), ("Resources depending on MAP", "dependents")):
             parent = QTreeWidgetItem([group, preferred]); self.dependencies.addTopLevelItem(parent)
             for edge in neighbors[key]:
@@ -3439,6 +3442,17 @@ class MainWindow(QMainWindow):
     def about(self):
         QMessageBox.information(self, "Dark Eden Studio", "Initial development milestone\n\nLoads real map sources and the unified resource catalog through shared content_tools codecs. Map texture preview requires active client asset relationships in the selected catalog.")
 
+    def choose_studio_folders(self):
+        from startup import locations
+        worker = getattr(self, "resource_preparation_worker", None)
+        if worker and worker.isRunning():
+            self.statusBar().showMessage("Wait for resource preparation to finish before changing folders.")
+            return
+        paths = locations(self.settings.get("studio_locations"), [])
+        if paths and self.close():
+            self.change_folders = [str(path) for path in paths]
+            self.restart_configuration = True
+
     def reopen_configuration(self):
         worker = getattr(self, "resource_preparation_worker", None)
         if worker and worker.isRunning():
@@ -3508,6 +3522,7 @@ def main():
         app.exec()
         if not window.restart_configuration:
             break
+        options.selected_locations = window.change_folders
         resume = window.resume_configuration
         window.deleteLater()
 

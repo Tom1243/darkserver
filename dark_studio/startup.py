@@ -63,7 +63,8 @@ def working(title, function, *args):
 
 def configure(settings_file, templates, args, resume=None):
     settings = json.loads(settings_file.read_text()) if settings_file.exists() else {}
-    paths = settings.get("studio_locations")
+    paths = getattr(args, "selected_locations", None) or settings.get("studio_locations")
+    args.selected_locations = None
     if not paths or getattr(args, "configure", False):
         paths = locations(paths, [args.server_root, args.client_root, args.workspace or Path.home() / "DarkEdenStudioWorkspace"])
         if not paths:

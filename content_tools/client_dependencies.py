@@ -306,16 +306,6 @@ def add_installed_client_dependencies(
                 unresolved.append({"source": record_id, "reference": declared,
                                    "field": field, "reason": "Zone.inf resource path is absent from the installed Data tree"})
 
-    # A MAP's sprite IDs are resolved by the active FileDef paths, not by
-    # filenames guessed from the map basename. The client viewer uses the
-    # configured Tile pack for tile.sprite_id and the configured ImageObject
-    # pack for renderable non-creature/non-effect object.sprite_id values.
-    tile_pack = configured_asset("FILE_SPRITE_TILE")
-    tile_index = configured_asset("FILE_SPRITEINDEX_TILE")
-    object_pack = configured_asset("FILE_SPRITE_IMAGEOBJECT")
-    object_index = configured_asset("FILE_SPRITEINDEX_IMAGEOBJECT")
-    shadow_pack = configured_asset("FILE_SSPRITE_IMAGEOBJECT")
-    shadow_index = configured_asset("FILE_SSPRITEINDEX_IMAGEOBJECT")
     for map_id, map_entity in list(entities.items()):
         map_model = map_entity.get("map_model", {})
         if not map_id.startswith("file:client-install:") or map_model.get("format") != "darkeden-client-map":
@@ -328,144 +318,219 @@ def add_installed_client_dependencies(
             unresolved.append({"source": map_id, "reference": relative, "field": "client_map_sprite_dependencies",
                                "reason": f"cannot inspect MAP sprite references: {exc}"})
             continue
-        if tile_pack:
-            pack_id, pack_entity = tile_pack
-            used = sorted({int(tile["sprite_id"]) for tile in map_doc["tiles"] if int(tile["sprite_id"]) != 0xFFFF})
-            if used:
-                edge(map_id, pack_id, "renders_map_tiles_with_active_pack",
-                     evidence="MAP tile sprite_id indexes the active FileDef.inf FILE_SPRITE_TILE pack")
-                if tile_index:
-                    index_id, index_entity = tile_index
-                    edge(map_id, index_id, "indexes_map_tile_sprite_ids",
-                         evidence="FileDef.inf FILE_SPRITEINDEX_TILE is the active offset index for FILE_SPRITE_TILE")
-                    pack_count = int(pack_entity.get("visual_model", {}).get("sprite_count", 0))
-                    index_count = int(index_entity.get("visual_model", {}).get("offset_count", 0))
-                    if pack_count and index_count and pack_count != index_count:
-                        unresolved.append({"source": map_id, "reference": index_id, "field": "FILE_SPRITEINDEX_TILE",
-                                           "reason": f"active Tile pack has {pack_count} records but its index has {index_count} offsets"})
-                count = int(pack_entity.get("visual_model", {}).get("sprite_count", 0))
-                invalid = [sprite for sprite in used if sprite >= count]
-                if count and invalid:
-                    unresolved.append({"source": map_id, "reference": pack_id, "field": "tile.sprite_id",
-                                       "reason": f"{len(invalid)} referenced tile IDs exceed active Tile pack count {count}; examples {invalid[:8]}"})
-        def connect_object_sprites(object_types: set[int], configured_pack: tuple[str, dict[str, object]] | None,
-                                   configured_index: tuple[str, dict[str, object]] | None,
-                                   pack_relation: str, index_relation: str,
-                                   pack_property: str, index_property: str) -> None:
-            used = sorted({int(obj["sprite_id"]) for obj in map_doc["objects"]
-                           if int(obj["type"]) in object_types and int(obj["sprite_id"]) != 0xFFFF})
-            if not used:
-                return
-            if not configured_pack:
-                unresolved.append({"source": map_id, "reference": pack_property,
-                                   "field": "FileDef.inf active map sprite pack",
-                                   "reason": "MAP object types require this active pack, but its configured asset is absent"})
-                return
-            pack_id, pack_entity = configured_pack
-            edge(map_id, pack_id, pack_relation,
-                 evidence=f"MAP object types {sorted(object_types)} use the active FileDef.inf {pack_property} pack")
-            if configured_index:
-                index_id, index_entity = configured_index
-                edge(map_id, index_id, index_relation,
-                     evidence=f"FileDef.inf {index_property} is the active offset index for {pack_property}")
+        link_map_visuals(map_id, map_doc, relative, "client-install", configured_asset,
+                         lambda rid, entity: resolve_client_path(client_root, entity["source"]),
+                         entities, edge, unresolved)
+    return result(resolved_paths, records)
+
+
+def authored_map_visual_graph(catalog, doc, owner, relative, layers, disk):
+    """Build a session-local graph for the authored document against its selected client layers.
+
+    Each project layer supplies a native client tree and its logical root. The
+    prepared foundation catalog supplies inherited entities at native paths.
+    """
+    map_id = f"file:{owner}:{relative}"
+    entities = {map_id: {"logical_root": owner, "source": relative, "kind": "project_resource"}}
+    edges, issues = [], []
+    graph = {"entities": entities, "dependencies": edges, "unresolved_references": issues}
+    installed = {e["source"].casefold(): rid for rid, e in catalog["entities"].items()
+                 if rid.startswith("file:client-install:") and e.get("source")}
+
+    def asset(relative_path):
+        relative_path = relative_path.replace("\\", "/")
+        if not relative_path.lower().startswith("data/") or ".." in Path(relative_path).parts:
+            return None
+        for root_id, client_tree, logical_base in layers:
+            target = resolve_client_path(client_tree, relative_path).resolve()
+            if target.is_relative_to(client_tree) and target.is_file():
+                rel = target.relative_to(logical_base).as_posix()
+                rid = f"file:{root_id}:{rel}"
+                entities[rid] = {"source": rel, "logical_root": root_id,
+                                 "kind": "generated_artifact" if root_id.startswith("generated/") else "project_resource"}
+                return rid, entities[rid]
+        rid = installed.get(relative_path.casefold())
+        if rid:
+            entities[rid] = catalog["entities"][rid]
+            return rid, entities[rid]
+
+    def edge(source, target, relation, evidence):
+        edges.append({"from": source, "to": target, "relation": relation,
+                      "status": "verified", "evidence": evidence})
+
+    declaration = asset("Data/Info/FileDef.inf")
+    try:
+        if not declaration:
+            raise ValueError("Prepare the foundation catalog to resolve active client packs.")
+        properties = parse_file_def(disk(*declaration).read_bytes())
+        link_map_visuals(map_id, doc, relative, owner, lambda key: asset(properties.get(key, "")),
+                         disk, entities, edge, issues)
+    except (ValueError, OSError) as exc:
+        issues.append({"source": map_id, "reference": "FileDef.inf", "field": "map visual resources",
+                       "reason": str(exc)})
+    return graph
+
+
+def link_map_visuals(map_id, map_doc, relative, logical_root, configured_asset, asset_path,
+                     entities, edge, unresolved):
+    """Link a decoded installed or authored MAP against its effective FileDef assets."""
+    record_scope = relative if logical_root == "client-install" else map_id
+    # A MAP's sprite IDs are resolved by the active FileDef paths, not by
+    # filenames guessed from the map basename. The client viewer uses the
+    # configured Tile pack for tile.sprite_id and the configured ImageObject
+    # pack for renderable non-creature/non-effect object.sprite_id values.
+    tile_pack = configured_asset("FILE_SPRITE_TILE")
+    tile_index = configured_asset("FILE_SPRITEINDEX_TILE")
+    object_pack = configured_asset("FILE_SPRITE_IMAGEOBJECT")
+    object_index = configured_asset("FILE_SPRITEINDEX_IMAGEOBJECT")
+    shadow_pack = configured_asset("FILE_SSPRITE_IMAGEOBJECT")
+    shadow_index = configured_asset("FILE_SSPRITEINDEX_IMAGEOBJECT")
+    if not tile_pack and any(int(tile["sprite_id"]) != 0xFFFF for tile in map_doc["tiles"]):
+        unresolved.append({"source": map_id, "reference": "FILE_SPRITE_TILE", "field": "map terrain",
+                           "reason": "MAP uses terrain sprites but its configured tile pack is absent"})
+    if tile_pack:
+        pack_id, pack_entity = tile_pack
+        used = sorted({int(tile["sprite_id"]) for tile in map_doc["tiles"] if int(tile["sprite_id"]) != 0xFFFF})
+        if used:
+            edge(map_id, pack_id, "renders_map_tiles_with_active_pack",
+                 evidence="MAP tile sprite_id indexes the active FileDef.inf FILE_SPRITE_TILE pack")
+            if tile_index:
+                index_id, index_entity = tile_index
+                edge(map_id, index_id, "indexes_map_tile_sprite_ids",
+                     evidence="FileDef.inf FILE_SPRITEINDEX_TILE is the active offset index for FILE_SPRITE_TILE")
                 pack_count = int(pack_entity.get("visual_model", {}).get("sprite_count", 0))
                 index_count = int(index_entity.get("visual_model", {}).get("offset_count", 0))
                 if pack_count and index_count and pack_count != index_count:
-                    unresolved.append({"source": map_id, "reference": index_id, "field": index_property,
-                                       "reason": f"active pack has {pack_count} records but its index has {index_count} offsets"})
+                    unresolved.append({"source": map_id, "reference": index_id, "field": "FILE_SPRITEINDEX_TILE",
+                                       "reason": f"active Tile pack has {pack_count} records but its index has {index_count} offsets"})
+            else:
+                unresolved.append({"source": map_id, "reference": "FILE_SPRITEINDEX_TILE", "field": "map terrain",
+                                   "reason": "The configured tile index is absent"})
             count = int(pack_entity.get("visual_model", {}).get("sprite_count", 0))
             invalid = [sprite for sprite in used if sprite >= count]
             if count and invalid:
-                unresolved.append({"source": map_id, "reference": pack_id, "field": "object.sprite_id",
-                                   "reason": f"{len(invalid)} referenced sprite IDs exceed active pack count {count}; examples {invalid[:8]}"})
+                unresolved.append({"source": map_id, "reference": pack_id, "field": "tile.sprite_id",
+                                   "reason": f"{len(invalid)} referenced tile IDs exceed active Tile pack count {count}; examples {invalid[:8]}"})
+    def connect_object_sprites(object_types: set[int], configured_pack: tuple[str, dict[str, object]] | None,
+                               configured_index: tuple[str, dict[str, object]] | None,
+                               pack_relation: str, index_relation: str,
+                               pack_property: str, index_property: str) -> None:
+        used = sorted({int(obj["sprite_id"]) for obj in map_doc["objects"]
+                       if int(obj["type"]) in object_types and int(obj["sprite_id"]) != 0xFFFF})
+        if not used:
+            return
+        if not configured_pack:
+            unresolved.append({"source": map_id, "reference": pack_property,
+                               "field": "FileDef.inf active map sprite pack",
+                               "reason": "MAP object types require this active pack, but its configured asset is absent"})
+            return
+        pack_id, pack_entity = configured_pack
+        edge(map_id, pack_id, pack_relation,
+             evidence=f"MAP object types {sorted(object_types)} use the active FileDef.inf {pack_property} pack")
+        if configured_index:
+            index_id, index_entity = configured_index
+            edge(map_id, index_id, index_relation,
+                 evidence=f"FileDef.inf {index_property} is the active offset index for {pack_property}")
+            pack_count = int(pack_entity.get("visual_model", {}).get("sprite_count", 0))
+            index_count = int(index_entity.get("visual_model", {}).get("offset_count", 0))
+            if pack_count and index_count and pack_count != index_count:
+                unresolved.append({"source": map_id, "reference": index_id, "field": index_property,
+                                   "reason": f"active pack has {pack_count} records but its index has {index_count} offsets"})
+        else:
+            unresolved.append({"source": map_id, "reference": index_property, "field": "map object sprites",
+                               "reason": "The configured sprite index is absent"})
+        count = int(pack_entity.get("visual_model", {}).get("sprite_count", 0))
+        invalid = [sprite for sprite in used if sprite >= count]
+        if count and invalid:
+            unresolved.append({"source": map_id, "reference": pack_id, "field": "object.sprite_id",
+                               "reason": f"{len(invalid)} referenced sprite IDs exceed active pack count {count}; examples {invalid[:8]}"})
 
-        # MZone.cpp constructs the object subtype from the MAP type byte.
-        # MTopView uses ImageObject.spk for normal objects and ImageObject.sspk
-        # for static shadows; animations select sprites through their frame sets.
-        connect_object_sprites({3}, object_pack, object_index,
-                               "renders_map_objects_with_active_pack", "indexes_map_object_sprite_ids",
-                               "FILE_SPRITE_IMAGEOBJECT", "FILE_SPRITEINDEX_IMAGEOBJECT")
-        connect_object_sprites({4}, shadow_pack, shadow_index,
-                               "renders_map_shadows_with_active_pack", "indexes_map_shadow_sprite_ids",
-                               "FILE_SSPRITE_IMAGEOBJECT", "FILE_SSPRITEINDEX_IMAGEOBJECT")
+    # MZone.cpp constructs the object subtype from the MAP type byte.
+    # MTopView uses ImageObject.spk for normal objects and ImageObject.sspk
+    # for static shadows; animations select sprites through their frame sets.
+    connect_object_sprites({3}, object_pack, object_index,
+                           "renders_map_objects_with_active_pack", "indexes_map_object_sprite_ids",
+                           "FILE_SPRITE_IMAGEOBJECT", "FILE_SPRITEINDEX_IMAGEOBJECT")
+    connect_object_sprites({4}, shadow_pack, shadow_index,
+                           "renders_map_shadows_with_active_pack", "indexes_map_shadow_sprite_ids",
+                           "FILE_SSPRITE_IMAGEOBJECT", "FILE_SSPRITEINDEX_IMAGEOBJECT")
 
-        def connect_map_animation(object_types: set[int], frame_property: str, index_property: str,
-                                  sprite_family: tuple[str, tuple[str, dict[str, object]] | None],
-                                  pack_relation: str, index_relation: str,
-                                  set_relation: str, sprite_relation: str) -> None:
-            refs = [(number, obj, int(obj.get("extra", {}).get("frame_id", 0xFFFF)))
-                    for number, obj in enumerate(map_doc["objects"]) if int(obj["type"]) in object_types]
-            refs = [ref for ref in refs if ref[2] != 0xFFFF]
-            if not refs:
-                return
-            configured_frame = configured_asset(frame_property)
-            configured_frame_index = configured_asset(index_property)
-            if not configured_frame:
-                unresolved.append({"source": map_id, "reference": frame_property,
-                                   "field": "MAP object frame_id",
-                                   "reason": f"MAP object types {sorted(object_types)} reference animation sets but the active frame pack is absent"})
-                return
-            frame_id, frame_entity = configured_frame
-            edge(map_id, frame_id, pack_relation,
-                 evidence=f"MAP object types {sorted(object_types)} FrameID selects a set in FileDef.inf {frame_property}")
-            if configured_frame_index:
-                index_id, index_entity = configured_frame_index
-                edge(map_id, index_id, index_relation,
-                     evidence=f"FileDef.inf {index_property} indexes {frame_property}")
-                frame_count = int(frame_entity.get("visual_model", {}).get("animation_set_count", 0))
-                index_count = int(index_entity.get("visual_model", {}).get("offset_count", 0))
-                if frame_count and index_count and frame_count != index_count:
-                    unresolved.append({"source": map_id, "reference": index_id, "field": index_property,
-                                       "reason": f"active frame pack has {frame_count} sets but its index has {index_count} offsets"})
-            frame_path = resolve_client_path(client_root, str(frame_entity.get("source", "")))
-            try:
-                frame_doc = decode_animation_object_frame_pack(frame_path.read_bytes())
-            except (OSError, VisualFormatError) as exc:
-                unresolved.append({"source": map_id, "reference": frame_id, "field": frame_property,
-                                   "reason": f"active animation frame sets could not be decoded: {exc}"})
-                return
-            sprite_name, configured_sprite = sprite_family
-            if not configured_sprite:
-                unresolved.append({"source": map_id, "reference": sprite_name,
-                                   "field": "animation frame sprite IDs",
-                                   "reason": "the animation frame pack is present but its active sprite pack is absent"})
-                return
-            sprite_pack_id, sprite_entity = configured_sprite
-            sprite_count = int(sprite_entity.get("visual_model", {}).get("sprite_count", 0))
-            for object_number, obj, animation_set_id in refs:
-                if animation_set_id >= len(frame_doc["animation_sets"]):
-                    unresolved.append({"source": map_id, "reference": str(animation_set_id),
-                                       "field": "MAP object FrameID",
-                                       "reason": f"object #{object_number} FrameID is outside {frame_property} ({len(frame_doc['animation_sets'])} sets)"})
-                    continue
-                record_id = f"client-map-animation-set-record:{relative}:{frame_property}:{animation_set_id}"
-                entities.setdefault(record_id, {"kind": "client_definition_record", "source": relative,
-                                                  "logical_root": "client-install",
-                                                  "record_id": str(animation_set_id)})
-                edge(map_id, record_id, set_relation,
-                     evidence=f"MAP object #{object_number} FrameID selects this decoded animation set")
-                edge(record_id, frame_id, "record_in_client_resource",
-                     evidence="animation set decoded by the shared .afpk codec")
-                frame_sprites = sorted({int(frame["sprite_id"]) for frame in
-                                        frame_doc["animation_sets"][animation_set_id]["frames"]
-                                        if int(frame["sprite_id"]) != 0xFFFF})
-                edge(record_id, sprite_pack_id, sprite_relation,
-                     evidence=f"decoded {frame_property} frame sprite IDs index the active {sprite_name} pack")
-                invalid = [sprite for sprite in frame_sprites if sprite >= sprite_count]
-                if sprite_count and invalid:
-                    unresolved.append({"source": record_id, "reference": sprite_pack_id,
-                                       "field": "animation frame sprite_id",
-                                       "reason": f"{len(invalid)} frame sprite IDs exceed active pack count {sprite_count}; examples {invalid[:8]}"})
+    def connect_map_animation(object_types: set[int], frame_property: str, index_property: str,
+                              sprite_family: tuple[str, tuple[str, dict[str, object]] | None],
+                              pack_relation: str, index_relation: str,
+                              set_relation: str, sprite_relation: str) -> None:
+        refs = [(number, obj, int(obj.get("extra", {}).get("frame_id", 0xFFFF)))
+                for number, obj in enumerate(map_doc["objects"]) if int(obj["type"]) in object_types]
+        refs = [ref for ref in refs if ref[2] != 0xFFFF]
+        if not refs:
+            return
+        configured_frame = configured_asset(frame_property)
+        configured_frame_index = configured_asset(index_property)
+        if not configured_frame:
+            unresolved.append({"source": map_id, "reference": frame_property,
+                               "field": "MAP object frame_id",
+                               "reason": f"MAP object types {sorted(object_types)} reference animation sets but the active frame pack is absent"})
+            return
+        frame_id, frame_entity = configured_frame
+        edge(map_id, frame_id, pack_relation,
+             evidence=f"MAP object types {sorted(object_types)} FrameID selects a set in FileDef.inf {frame_property}")
+        if configured_frame_index:
+            index_id, index_entity = configured_frame_index
+            edge(map_id, index_id, index_relation,
+                 evidence=f"FileDef.inf {index_property} indexes {frame_property}")
+            frame_count = int(frame_entity.get("visual_model", {}).get("animation_set_count", 0))
+            index_count = int(index_entity.get("visual_model", {}).get("offset_count", 0))
+            if frame_count and index_count and frame_count != index_count:
+                unresolved.append({"source": map_id, "reference": index_id, "field": index_property,
+                                   "reason": f"active frame pack has {frame_count} sets but its index has {index_count} offsets"})
+        frame_path = asset_path(frame_id, frame_entity)
+        try:
+            frame_doc = decode_animation_object_frame_pack(frame_path.read_bytes())
+        except (OSError, VisualFormatError) as exc:
+            unresolved.append({"source": map_id, "reference": frame_id, "field": frame_property,
+                               "reason": f"active animation frame sets could not be decoded: {exc}"})
+            return
+        sprite_name, configured_sprite = sprite_family
+        if not configured_sprite:
+            unresolved.append({"source": map_id, "reference": sprite_name,
+                               "field": "animation frame sprite IDs",
+                               "reason": "the animation frame pack is present but its active sprite pack is absent"})
+            return
+        sprite_pack_id, sprite_entity = configured_sprite
+        sprite_count = int(sprite_entity.get("visual_model", {}).get("sprite_count", 0))
+        for object_number, obj, animation_set_id in refs:
+            if animation_set_id >= len(frame_doc["animation_sets"]):
+                unresolved.append({"source": map_id, "reference": str(animation_set_id),
+                                   "field": "MAP object FrameID",
+                                   "reason": f"object #{object_number} FrameID is outside {frame_property} ({len(frame_doc['animation_sets'])} sets)"})
+                continue
+            record_id = f"client-map-animation-set-record:{record_scope}:{frame_property}:{animation_set_id}"
+            entities.setdefault(record_id, {"kind": "client_definition_record", "source": relative,
+                                              "logical_root": logical_root,
+                                              "record_id": str(animation_set_id)})
+            edge(map_id, record_id, set_relation,
+                 evidence=f"MAP object #{object_number} FrameID selects this decoded animation set")
+            edge(record_id, frame_id, "record_in_client_resource",
+                 evidence="animation set decoded by the shared .afpk codec")
+            frame_sprites = sorted({int(frame["sprite_id"]) for frame in
+                                    frame_doc["animation_sets"][animation_set_id]["frames"]
+                                    if int(frame["sprite_id"]) != 0xFFFF})
+            edge(record_id, sprite_pack_id, sprite_relation,
+                 evidence=f"decoded {frame_property} frame sprite IDs index the active {sprite_name} pack")
+            invalid = [sprite for sprite in frame_sprites if sprite >= sprite_count]
+            if sprite_count and invalid:
+                unresolved.append({"source": record_id, "reference": sprite_pack_id,
+                                   "field": "animation frame sprite_id",
+                                   "reason": f"{len(invalid)} frame sprite IDs exceed active pack count {sprite_count}; examples {invalid[:8]}"})
 
-        connect_map_animation({5, 7}, "FILE_AFRAME_ANIMATIONOBJECT", "FILE_AFRAMEINDEX_ANIMATIONOBJECT",
-                              ("FILE_SPRITE_IMAGEOBJECT", object_pack),
-                              "uses_active_map_animation_frames", "indexes_active_map_animation_frames",
-                              "uses_map_animation_set", "renders_map_animation_with_active_sprite_pack")
-        connect_map_animation({6}, "FILE_AFRAME_ANIMATIONOBJECT_SHADOW", "FILE_AFRAMEINDEX_ANIMATIONOBJECT_SHADOW",
-                              ("FILE_SSPRITE_IMAGEOBJECT", shadow_pack),
-                              "uses_active_map_shadow_animation_frames", "indexes_active_map_shadow_animation_frames",
-                              "uses_map_shadow_animation_set", "renders_map_shadow_animation_with_active_sprite_pack")
-    return result(resolved_paths, records)
+    connect_map_animation({5, 7}, "FILE_AFRAME_ANIMATIONOBJECT", "FILE_AFRAMEINDEX_ANIMATIONOBJECT",
+                          ("FILE_SPRITE_IMAGEOBJECT", object_pack),
+                          "uses_active_map_animation_frames", "indexes_active_map_animation_frames",
+                          "uses_map_animation_set", "renders_map_animation_with_active_sprite_pack")
+    connect_map_animation({6}, "FILE_AFRAME_ANIMATIONOBJECT_SHADOW", "FILE_AFRAMEINDEX_ANIMATIONOBJECT_SHADOW",
+                          ("FILE_SSPRITE_IMAGEOBJECT", shadow_pack),
+                          "uses_active_map_shadow_animation_frames", "indexes_active_map_shadow_animation_frames",
+                          "uses_map_shadow_animation_set", "renders_map_shadow_animation_with_active_sprite_pack")
 
 
 def resolve_creature_visual_dependencies(
