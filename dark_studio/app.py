@@ -31,7 +31,7 @@ from core import (dialogue_branches, quest_item_names, categorized_entities, dis
                   resolve_catalog_resource_path,
                   resource_neighbors, map_graph_for_source, resolve_map_visual_resources,
                   project_resource_roots, map_server_overlay, catalog_entity_label,
-                  resolve_creature_animation_directions, load_project_authored_resources,
+                  resolve_creature_animation_directions, preview_creature_id, load_project_authored_resources,
                   save_project_authored_resource, _display_text_is_mojibake)
 from story_canvas import StoryCanvas
 from rendering import AnimationFrameSource, IndexedSpriteSource, sprite_rgba, provider_sprite_rgba
@@ -666,6 +666,7 @@ class MapCanvas(QGraphicsView):
                 continue
             x, y = int(position["x"]), int(position["y"])
             center = tile_to_scene(x, y) + QPointF(MAP_CELL_W / 2, MAP_CELL_H / 2)
+            sprite_bounds = None
             frames = npc.get("visual_frames", [])
             if frames:
                 for frame in frames:
@@ -680,18 +681,31 @@ class MapCanvas(QGraphicsView):
                         pixmap.setShapeMode(QGraphicsPixmapItem.ShapeMode.MaskShape)
                         pixmap.setZValue(16); pixmap.setData(0, {"kind": "npc", **npc})
                         self.npc_items.append(pixmap)
+                        bounds = pixmap.sceneBoundingRect()
+                        sprite_bounds = bounds if sprite_bounds is None else sprite_bounds.united(bounds)
                     except Exception as exc:
                         self.render_warnings.append(f"NPC {npc.get('name')} preview could not be rendered: {exc}")
-            if not frames:
-                marker = QGraphicsEllipseItem(center.x() - 8, center.y() - 18, 16, 18)
+            if sprite_bounds is None:
+                marker = QGraphicsEllipseItem(-8, -18, 16, 18)
+                marker.setPos(center)
+                reason = self.render_warnings[-1] if frames else npc.get("visual_status", "Missing NPC artwork")
+                marker.setToolTip(str(reason))
                 marker.setBrush(QBrush(QColor("#dc72bd"))); marker.setPen(QPen(QColor("#ffd5f1"), 1))
                 marker.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
                 marker.setZValue(15); marker.setData(0, {"kind": "npc", **npc})
                 scene.addItem(marker); self.npc_items.append(marker)
             label = QGraphicsSimpleTextItem(str(npc.get("display_name") or npc.get("name", "NPC")))
-            label.setBrush(QBrush(QColor("#ffd5f1"))); label.setPos(center.x() + 10, center.y() - 32)
+            label.setBrush(QBrush(QColor("#ffd5f1")))
+            if sprite_bounds is None:
+                label.setPos(center)
+            else:
+                label.setPos(sprite_bounds.center().x(), sprite_bounds.top())
+            # Keep the text and its gap in screen pixels, anchored to the artwork.
+            gap = 21 if sprite_bounds is None else 3
+            label.setTransform(label.transform().translate(
+                -label.boundingRect().width() / 2, -label.boundingRect().height() - gap))
             label.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
-            label.setZValue(15); label.setData(0, {"kind": "npc", **npc})
+            label.setZValue(17); label.setData(0, {"kind": "npc", **npc})
             scene.addItem(label); self.npc_items.append(label)
         if self.server_overlay.get("monsters"):
             region = QGraphicsRectItem(2, 2, max(0, width * MAP_CELL_W - 4), max(0, height * MAP_CELL_H - 4))
@@ -851,7 +865,7 @@ class MapCanvas(QGraphicsView):
         if self.mode == "place_object" and getattr(self, "place_template", None):
             self.place_object_at(x, y)
             return
-        scene_hits = self.scene().items(point)
+        scene_hits = self.items(event.position().toPoint())
         server_hit = next((item for item in scene_hits
                            if item.data(0) and (item.data(0).get("kind") == "npc" or
                               (item.data(0).get("kind") == "monster_spawn_region" and
@@ -2948,9 +2962,8 @@ class MainWindow(QMainWindow):
             fields = [("Source table", table or "Not specified"), ("Record identity", entity.get("key", rid))]
         if kind in {"npc", "monster"} and creature_id is not None:
             try:
-                appearance_id = entity.get("_studio_resource", {}).get("appearance_source_id")
-                if appearance_id is not None:
-                    creature_id = appearance_id
+                creature_id = preview_creature_id(
+                    self.projects, kind, int(creature_id), entity.get("_studio_resource", {}))
                 direction_model = resolve_creature_animation_directions(
                     self.catalog, self.resource_roots, int(creature_id))
                 fields.append(("Creature animation", f"{len(direction_model['actions'])} action(s) · eight directions checked"))

@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from content_tools.project_update import creature_templates
 from content_tools.story_links import catalog_reply_index, script_branches
 from content_tools.maps import (compile_map_sources, load_map_resource,
                                 verify_client_server_collision_pair)
@@ -490,6 +491,26 @@ def resolve_map_visual_resources(catalog: dict[str, Any], map_resource_id: str,
     return result
 
 
+def preview_creature_id(projects, kind, identity, metadata):
+    """Follow the project compiler's template before the new client row exists."""
+    source = metadata.get("appearance_source_id")
+    if source is not None and int(source) != identity:
+        return int(source)
+    if kind == "npc" and not metadata.get("resource_id"):
+        return identity
+    for project in projects:
+        if metadata.get("project_id") and project["project_id"] != metadata["project_id"]:
+            continue
+        if not project.get("update_recipe"):
+            continue
+        npcs, monsters = creature_templates(Path(project["project_root"]), project)
+        template = (npcs.get(metadata.get("resource_id")) if kind == "npc"
+                    else monsters.get(identity))
+        if template is not None:
+            return template
+    return identity
+
+
 def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], zone_id: int,
                        resource_roots: dict[str, Path] | None = None,
                        display_language: str = "English") -> dict[str, Any]:
@@ -631,8 +652,10 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
                  "definition": {key: value for key, value in npc.items() if not key.startswith("_studio_")}}
         if coords and resource_roots:
             try:
+                preview_id = preview_creature_id(projects, "npc", int(npc["NPCID"]), project_meta)
+                entry["visual_template_id"] = preview_id
                 entry["visual_frames"] = resolve_creature_preview_frames(
-                    catalog, resource_roots, int(appearance_id if appearance_id is not None else npc["NPCID"]),
+                    catalog, resource_roots, preview_id,
                     int(coords.get("direction", 0)),
                     (entry["main_color"], entry["sub_color"]))
                 entry["visual_status"] = "catalog-resolved Creature.inf → CreatureSprite.inf → Creature.cfpk → Creature.ispk"
@@ -643,10 +666,17 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
     for spawn in monsters:
         definition = next((item for item in rows["MonsterInfo"] if str(item.get("MType")) == str(spawn["mtype"])), {})
         if resource_roots:
-            for direction in (0, 1, 2, 3, 4, 5, 6, 7):
+            try:
+                preview_id = preview_creature_id(projects, "monster", spawn["mtype"], {})
+            except (OSError, ValueError, KeyError) as exc:
+                spawn["visual_frames"] = []
+                spawn["visual_status"] = f"placeholder: {exc}"
+                continue
+            spawn["visual_template_id"] = preview_id
+            for direction in range(8):
                 try:
                     spawn["visual_frames"] = resolve_creature_preview_frames(
-                        catalog, resource_roots, spawn["mtype"], direction,
+                        catalog, resource_roots, preview_id, direction,
                         (int(definition.get("MColor", 0) or 0), int(definition.get("SColor", 0) or 0)))
                     spawn["visual_direction"] = direction
                     spawn["visual_status"] = "catalog-resolved client creature animation preview"

@@ -212,6 +212,30 @@ class MapEditorCoordinateTests(unittest.TestCase):
         self.assertEqual((96, 48), (visual.rect().x() + visual.pos().x(),
                                     visual.rect().y() + visual.pos().y()))
 
+    def test_missing_npc_marker_stays_on_its_tile_under_zoom(self):
+        canvas = MapCanvas()
+        canvas.resize(600, 400)
+        canvas.map_doc = {"width": 64, "height": 64}
+        canvas.scene().setSceneRect(0, 0, 64 * MAP_CELL_W, 64 * MAP_CELL_H)
+        npc = {"name": "Guide", "position": {"x": 34, "y": 30},
+               "visual_status": "placeholder: missing frame"}
+        canvas.update_server_overlay({"npcs": [npc]})
+        canvas.show()
+        self.addCleanup(canvas.close)
+        marker, label = canvas.npc_items
+        center = tile_to_scene(34, 30) + QPointF(MAP_CELL_W / 2, MAP_CELL_H / 2)
+        for zoom in (0.35, 1, 2.5):
+            canvas.resetTransform()
+            canvas.scale(zoom, zoom)
+            canvas.centerOn(center)
+            self.app.processEvents()
+            view = canvas.viewportTransform()
+            body = marker.deviceTransform(view).mapRect(marker.rect())
+            text = label.deviceTransform(view).mapRect(label.boundingRect())
+            self.assertEqual(view.map(center), body.bottomLeft() + QPointF(8, 0))
+            self.assertLess(text.bottom(), body.top())
+            self.assertIn(marker, canvas.items(body.center().toPoint()))
+
     def test_project_npc_drag_updates_overlay_position_for_project_save(self):
         doc = {"format": "darkeden-client-map", "version": 1, "header": {"zone_id": 8002},
                "tile_file_position": 0, "object_file_position": 0, "width": 4, "height": 4,

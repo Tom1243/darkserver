@@ -31,6 +31,18 @@ def within(root, relative):
     return path
 
 
+def creature_templates(root, manifest):
+    """Return the foundation rows copied by this update, keyed by native binding."""
+    if not manifest.get("update_recipe"):
+        return {}, {}
+    recipe = document(within(root, manifest["update_recipe"]))
+    npcs = {binding["resource_id"]: int(binding["template_npc_id"])
+            for binding in recipe.get("npc_bindings", [])}
+    monsters = {int(row["id"]): int(row["template_id"])
+                for row in recipe.get("creature_additions", [])}
+    return npcs, monsters
+
+
 def position_sql(row, placement, document):
     """Replace only the four scalar fields of the NPC's existing SetPosition action."""
     x, y, zone, direction = (int(placement[k]) for k in ("x", "y", "zone_id", "direction"))

@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QApplication, QLabel, QMainWindow, QTextEdit, QTa
 from PySide6.QtCore import Qt
 
 from app import CatalogPage, MainWindow
+from core import discover_projects
 from content_tools.visual import encode_offset_index, encode_sprite_pack
 from resource_inspector import (ProjectResourceDialog, ResourceDetailsPanel,
                                 MissionQuestEditorDialog, DynamicDialogueEditorDialog)
@@ -111,8 +112,8 @@ class ResourceInspectorTests(unittest.TestCase):
         window.catalog = {"entities": {}, "dependencies": []}
         window.resource_roots = {}
         window.details_panel = ResourceDetailsPanel()
-        window.details_panel.set_projects([{"project_id": "project-mang", "name": "Project Mang",
-                                             "resolved_resources": {"studio_resources": Path("resources.json")}}])
+        window.projects = discover_projects(Path(__file__).resolve().parents[2] / "content/projects")
+        window.details_panel.set_projects(window.projects)
         window.inspector = QTextEdit()
         window.inspector_tabs = QTabWidget()
         window.inspector_tabs.addTab(window.details_panel, "Properties")
@@ -131,7 +132,9 @@ class ResourceInspectorTests(unittest.TestCase):
         window.authored_resource_by_id = {rid: entity}
         context = {"kind": "npc", "resource_id": rid, "npc_id": 8002, "name": "MangKeeper",
                    "position": {"zone_id": 8002, "x": 34, "y": 30, "direction": 1}}
-        window.show_map_selection(context)
+        with patch("app.resolve_creature_animation_directions", side_effect=ValueError("missing pack")) as lookup:
+            window.show_map_selection(context)
+            lookup.assert_called_once_with(window.catalog, window.resource_roots, 108)
         self.assertEqual(rid, window.current_resource_id)
         self.assertEqual("npc", window._current_resource_kind)
         self.assertEqual(entity["data"]["Name"], window.current_resource_entity["data"]["Name"])

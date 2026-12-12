@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 import tempfile
 import gzip
 import json
@@ -11,7 +12,7 @@ from core import compile_map_project_to_staging
 from core import (discover_projects, map_graph_for_source, match_map_catalog_entity,
                   resolve_catalog_asset_path, resolve_catalog_resource_path, resolve_map_visual_resources,
                   resource_root_for_id, project_resource_roots, map_server_overlay,
-                  inspect_creature_animation_directions,
+                  inspect_creature_animation_directions, preview_creature_id,
                   catalog_entity_label, categorized_entities,
                   load_project_authored_resources, save_project_authored_resource)
 from content_tools.text_encoding import decode_legacy_text
@@ -159,6 +160,23 @@ class StudioCoreTests(unittest.TestCase):
                          overlay["monsters"])
         self.assertEqual("project-resource:project-mang:npc:mangkeeper",
                          next(npc for npc in overlay["npcs"] if npc["name"] == "MangKeeper")["resource_id"])
+
+    def test_uninstalled_project_previews_follow_recipe_without_replacing_native_ids(self):
+        projects = discover_projects(ROOT / "content/projects")
+        with patch("core.resolve_creature_preview_frames", return_value=[{"sprite_id": 1}]) as frames:
+            overlay = map_server_overlay({"entities": {}}, projects, 8002,
+                                         {"client-install": ROOT}, "Original")
+        keeper, = overlay["npcs"]
+        spawn, = overlay["monsters"]
+        self.assertEqual((8002, 108), (keeper["npc_id"], keeper["visual_template_id"]))
+        self.assertEqual((13361, 104), (spawn["mtype"], spawn["visual_template_id"]))
+        self.assertEqual((108, 1, (1, 1)), frames.call_args_list[0].args[2:])
+        self.assertEqual(104, frames.call_args_list[1].args[2])
+        meta = keeper["project_resource"]
+        self.assertEqual(8002, meta["appearance_source_id"])
+        self.assertEqual(77, preview_creature_id(projects, "npc", 8002,
+                                                dict(meta, appearance_source_id=77)))
+        self.assertEqual(8002, preview_creature_id(projects, "npc", 8002, {}))
 
     def test_project_npc_edit_overrides_stock_row_by_identity_after_rename(self):
         with tempfile.TemporaryDirectory() as temp:
