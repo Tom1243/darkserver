@@ -426,6 +426,7 @@ class RpkExtractionWorker(QThread):
 
 
 class MapCanvas(QGraphicsView):
+    portal_requested = Signal(int, int)
     selection_changed = Signal(dict)
     hovered_tile = Signal(int, int)
 
@@ -800,6 +801,14 @@ class MapCanvas(QGraphicsView):
             return
 
     def drawForeground(self, painter: QPainter, rect: QRectF):
+        if self.mode == "portal" and self.paired_collision_doc:
+            painter.save()
+            painter.setPen(QPen(QColor("#77ffef"), 2))
+            for cell in self.paired_collision_doc["cells"]:
+                if "portal" in cell:
+                    painter.drawEllipse(QRectF(cell["x"] * MAP_CELL_W, cell["y"] * MAP_CELL_H,
+                                               MAP_CELL_W, MAP_CELL_H))
+            painter.restore()
         if not self.layers.get("grid", False) or not self.map_doc:
             return
         painter.save()
@@ -852,6 +861,9 @@ class MapCanvas(QGraphicsView):
         point = self.mapToScene(event.position().toPoint())
         x, y = scene_to_tile(point)
         if not (0 <= x < self.map_doc["width"] and 0 <= y < self.map_doc["height"]):
+            return
+        if self.mode == "portal":
+            self.portal_requested.emit(x, y)
             return
         if self.mode in {"terrain", "collision", "collision_erase"}:
             self._stroke_before = copy.deepcopy(self.map_doc)
@@ -1614,8 +1626,9 @@ class MapsPage(QWidget):
         for label, mode in (("Select / Move", "select"), ("Paint terrain", "terrain"),
                             ("Paint collision", "collision"), ("Erase collision", "collision_erase"),
                             ("Place object", "place_object"),
-                            ("Pan canvas", "pan")):
+                            ("Pan canvas", "pan"), ("Edit portal", "portal")):
             self.tool_select.addItem(label, mode)
+        self.tool_select.currentIndexChanged.connect(lambda: self.canvas.viewport().update())
         self.tool_select.currentIndexChanged.connect(lambda i: setattr(self.canvas, "mode", self.tool_select.itemData(i)))
         toolbar.addWidget(self.tool_select)
         toolbar.addWidget(QLabel("Drag objects to move · Wheel to zoom"))
@@ -1663,6 +1676,9 @@ class MapsPage(QWidget):
         browser_layout = QVBoxLayout(browser_panel)
         browser_layout.setContentsMargins(4, 4, 4, 4)
         browser_layout.addWidget(search)
+        self.zone_button = QPushButton("Zone settings…")
+        self.zone_button.setEnabled(False)
+        browser_layout.addWidget(self.zone_button)
         browser_layout.addWidget(self.browser, 2)
         browser_layout.addWidget(QLabel("Map asset IDs"))
         self.asset_category = QComboBox()
@@ -2042,6 +2058,8 @@ class MainWindow(QMainWindow):
         page.before_map_change = self._confirm_pending_project_changes
         page.canvas.selection_changed.connect(self.show_map_selection)
         page.map_selected.connect(self.show_map)
+        page.zone_button.clicked.connect(self.edit_zone_settings)
+        page.canvas.portal_requested.connect(self.edit_portal)
         page.display_language_changed.connect(self._set_catalog_display_language)
         return page
 
@@ -2164,22 +2182,82 @@ class MainWindow(QMainWindow):
         self.menuBar().addMenu("Help").addAction("About Dark Eden Studio", self.about)
 
     def _select_default_map(self):
-        mang_hollow = []
-        for i, path in enumerate(self.maps.sources):
-            name = path.name.casefold()
-            map_name = name.removesuffix(".map.json").removesuffix(".map")
-            if map_name == "manghollow":
-                mang_hollow.append((0 if name.endswith(".map.json") else 1, i))
-        if mang_hollow:
-            self.maps.browser.setCurrentRow(min(mang_hollow)[1])
+        # The browser places the active project's sources before installed maps.
         if self.maps.sources and self.maps.browser.currentRow() < 0:
             self.maps.browser.setCurrentRow(0)
+
+    def edit_portal(self, x, y):
+        from zone_editor import portal_target
+        from content_tools.zone_authoring import set_portal
+        canvas = self.maps.canvas
+        if not canvas.paired_collision_doc:
+            self.statusBar().showMessage("Open a paired project map to edit portals.")
+            return
+        tile = canvas.paired_collision_doc["cells"][y * canvas.map_doc["width"] + x]
+        if tile.get("portal", {}).get("type", 0) != 0:
+            QMessageBox.information(self, "Special portal", "This portal has special rules and is preserved.")
+            return
+        zones = {int(e["data"]["ZoneID"]): e["data"]["SmpFileName"]
+                 for e in self.catalog.get("entities", {}).values()
+                 if e.get("table") == "ZoneInfo" and e.get("data", {}).get("SmpFileName")}
+        zones[canvas.map_doc["header"]["zone_id"]] = self.current_map_path.name
+        target = portal_target(self, zones, tile)
+        if target is False:
+            return
+        client, server = copy.deepcopy(canvas.map_doc), copy.deepcopy(canvas.paired_collision_doc)
+        try:
+            set_portal(client, server, x, y, target)
+            canvas._push_change(canvas.map_doc, client, "Edit portal", canvas.paired_collision_doc, server)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Portal", str(exc))
+
+    def edit_zone_settings(self):
+        from zone_editor import ZoneEditor
+        from content_tools.zone_authoring import edit_zone
+        from content_tools.project_update import document, within
+        from core import load_project
+        if not self._confirm_pending_project_changes("editing zone settings"):
+            return
+        if not self.undo_stack.isClean():
+            if QMessageBox.question(self, "Save map", "Save your map edits before changing zone settings?") != QMessageBox.Yes:
+                return
+            self.save_map_source()
+            if not self.undo_stack.isClean():
+                return
+        project = self.zone_project
+        root = project["project_root"]
+        try:
+            recipe = document(within(root, project["update_recipe"]))
+            row, = document(project["resolved_resources"]["server_sql"] / "ZoneInfo.json")["rows"]
+            editor = ZoneEditor(self.configuration.view, self.maps.canvas.map_doc, row["FullName"],
+                                point=recipe.get("test_position"), parent=self, projects=root.parent, current=root)
+            if editor.exec():
+                edit_zone(root, self.configuration.view, **editor.settings())
+                project.update(load_project(project["manifest_path"]))
+                self._reload_project_authored_resources()
+                self.maps._select_row(self.maps.sources.index(self.current_map_path))
+                self.statusBar().showMessage("Zone saved to project. Compile to include it in an update.")
+        except (OSError, ValueError, KeyError) as exc:
+            QMessageBox.warning(self, "Zone settings", str(exc))
 
     def show_map(self, path: Path, doc: dict[str, Any]):
         if (self._requires_map_change_confirmation(path) and
                 not self._confirm_pending_project_changes()):
             return
         self.current_map_path = Path(path)
+        zid = doc["header"]["zone_id"]
+        self.zone_project = next((p for p in self.projects if self.configuration and
+                                  "client_zone_registration" in p["resolved_resources"] and
+                                  path.resolve().is_relative_to(p["resolved_resources"]["client_map"])), None)
+        conflict = self.zone_project and any(c["namespace"] == "zone" and str(c["id"]) == str(zid)
+                                             for c in self.zone_project["overrides"])
+        button = self.maps.zone_button
+        button.setEnabled(bool(self.zone_project))
+        button.setText(f"Zone {zid}" + (" · Replacement" if conflict else "") +
+                       (" · Settings…" if self.zone_project else " · Fixed ID"))
+        button.setStyleSheet("color: #ff7777" if conflict else "")
+        button.setToolTip("Edit name, ID and local test point" if self.zone_project else
+                          "Use Create new zone from template to assign a different ID.")
         self.undo_stack.clear()
         self.undo_stack.setClean()
         facts = {"source": str(path.relative_to(ROOT) if ROOT in path.parents else path),

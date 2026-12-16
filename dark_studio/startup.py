@@ -101,19 +101,36 @@ def configure(settings_file, templates, args, resume=None):
                 if base == key or (key == "vanilla" and base == "selfbuilt-v220-pre-mang"):
                     compatible[manifest["project_id"]] = manifest["name"] + " · " + manifest["project_id"]
         new = "Create project from a map…"
+        fresh = "Create new zone from template…"
         browse = "Browse compiled configuration"
-        label, ok = QInputDialog.getItem(None, "Studio workspace", "Open workspace", [browse, *compatible.values(), new], 0, False)
+        label, ok = QInputDialog.getItem(None, "Studio workspace", "Open workspace", [browse, *compatible.values(), new, fresh], 0, False)
         if not ok:
             return
         active = next((k for k, v in compatible.items() if v == label), None)
-        if label == new:
+        if label in (new, fresh):
             name, ok = QInputDialog.getText(None, "New map project", "Project name")
             if not ok:
                 return
-            path, _ = QFileDialog.getOpenFileName(None, "Select foundation map", str(view / "Client/Data/Map"), "Map (*.map *.MAP)")
-            if not path:
-                return
-            active = new_map_project(projects, name, view, key, store, Path(path))
+            while True:
+                path, _ = QFileDialog.getOpenFileName(None, "Select foundation map", str(view / "Client/Data/Map"), "Map (*.map *.MAP)")
+                if not path:
+                    return
+                try:
+                    zone = None
+                    if label == fresh:
+                        from zone_editor import ZoneEditor
+                        from content_tools.maps import load_map_resource
+                        editor = ZoneEditor(view, load_map_resource(Path(path)), name, creating=True, projects=projects)
+                        if not editor.exec():
+                            return
+                        zone = editor.settings()
+                    active = new_map_project(projects, name, view, key, store, Path(path), zone=zone)
+                    break
+                except (OSError, ValueError) as exc:
+                    QMessageBox.warning(None, "Cannot create map project", str(exc))
+                    name, ok = QInputDialog.getText(None, "Try another template", "Project name", text=name)
+                    if not ok:
+                        return
     if active:
         project, = [p.parent for p in projects.glob("*/studio-project.json")
                     if json.loads(p.read_text())["project_id"] == active]

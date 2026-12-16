@@ -43,7 +43,12 @@ SOURCE_ONLY_TABLES: set[str] = set()
 
 
 def _split_sql_values(text: str) -> Iterator[list[Any]]:
-    """Read MySQL VALUES tuples, handling quoted commas and multiline text."""
+    for _, _, row in _sql_tuples(text):
+        yield row
+
+
+def _sql_tuples(text: str):
+    """Read MySQL VALUES tuples with exact spans, including multiline text."""
     i, n = 0, len(text)
     while i < n:
         while i < n and (text[i].isspace() or text[i] == ','):
@@ -52,6 +57,7 @@ def _split_sql_values(text: str) -> Iterator[list[Any]]:
             return
         if text[i] != '(':
             raise SqlContentError(f"expected VALUES tuple at offset {i}")
+        start = i
         i += 1
         row: list[Any] = []
         token: list[str] = []
@@ -83,7 +89,7 @@ def _split_sql_values(text: str) -> Iterator[list[Any]]:
             elif ch == ')':
                 row.append(_literal("".join(token), was_quoted))
                 i += 1
-                yield row
+                yield start, i, row
                 while i < n and text[i].isspace():
                     i += 1
                 if i < n and text[i] == ',':
@@ -547,6 +553,8 @@ def compile_sources(source: Path, registry_path: Path, output: Path,
         if additions and requested_deletes:
             raise SqlContentError(f"{table}: project additions require a deployable table and cannot delete rows")
         collisions = source_by_key.keys() & baseline_by_key.keys()
+        if additions and table == "ZoneInfo":
+            collisions -= {(int(z),) for z in doc.get("override_zone_ids", [])}
         if additions and collisions:
             raise SqlContentError(f"{table}: project additions claim existing seed identities {sorted(collisions, key=repr)!r}")
         removed = [] if additions else sorted(set(baseline_by_key) - set(source_by_key), key=repr)

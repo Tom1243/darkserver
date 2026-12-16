@@ -137,7 +137,9 @@ def compile_checkpoint(root, client_root, store, seed=DEFAULT_SEED, *, vanilla_i
         obj = store / "objects"
         obj.mkdir(exist_ok=True)
         from .compiled_seed import compose_seed
-        effective_seed, preflight = compose_seed(seed, payload / "Server/sql", tmp / "effective.sql")
+        effective_seed, preflight = compose_seed(
+            seed, payload / "Server/sql", tmp / "effective.sql",
+            zone_overrides={int(z) for ns, z in overrides & claims if ns == "zone"})
         seed_hash = digest(effective_seed)
         if not (obj / seed_hash).exists():
             shutil.copyfile(effective_seed, obj / seed_hash)

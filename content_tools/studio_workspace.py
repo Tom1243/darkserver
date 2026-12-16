@@ -127,7 +127,7 @@ def import_projects(templates, workspace):
     return projects
 
 
-def new_map_project(projects, name, view, key, store, map_path):
+def new_map_project(projects, name, view, key, store, map_path, *, zone=None):
     """Start a project from the selected compiled map and its server pair."""
     import re
     from .maps import export_map_source, verify_client_server_collision_pair
@@ -160,6 +160,9 @@ def new_map_project(projects, name, view, key, store, map_path):
             directory = stage / manifest["resources"][field]["source"]
             directory.mkdir(parents=True)
             export_map_source(path, directory / (path.name + ".json"))
+        if zone is not None:
+            from .zone_authoring import create_zone
+            create_zone(stage, view, manifest, recipe, **zone)
         for filename, value in (("studio-project.json", manifest), ("update.json", recipe)):
             (stage / filename).write_text(json.dumps(value, indent=2))
         stage.rename(projects / slug)

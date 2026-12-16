@@ -14,6 +14,19 @@ Studio fingerprints both resource trees and makes workspace-owned snapshots. The
 
 Startup offers intact checkpoint chains for the selected vanilla fingerprints. The longest chain is first, with the newest checkpoint breaking ties. Selecting an earlier entry loads only that prefix. Browsing a compiled configuration excludes workspace drafts. The exported update.json identifies the incremental package and required predecessors.
 
+## Create a zone or revise a map
+
+Choose **Project → Open foundation or project** and select the configuration to build on.
+
+- **Create project from a map** edits the selected map and its paired collision file in place in the update. The existing registration stays fixed. If multiple zones use that file they will all see the edit.
+- **Create new zone from template** creates an independent project with a new MAP, SMP, SSI, client Zone.inf registration and server ZoneInfo definition. Choose an ordinary registered map with a matching top-level SMP and identical collision bytes. Copying the layout also needs its server SSI. **Blank terrain** uses one clear template tile and a blocked perimeter. Set the width and height between 64 and 256. Both modes inherit template settings including music, zone group, resurrection destinations and minimap reference. The template minimap may be visually wrong. Check the inherited rules before release. Neither mode copies NPCs, scripted events, monster lists or exits.
+
+In Maps, use **Zone … · Settings** above the map list for a registered single-zone project, including Mang Hollow. Choose a printable ASCII name and ID. **Find unused ID** skips known client and server registrations and workspace project claims. A red warning names the existing owner. Saving a foundation conflict authorizes replacing that zone's registration when compiling and exporting. A warning about a separate draft alone does not apply its content. Returning to an unused ID restores the shadowed foundation entry in the next build. This does not undo an already installed update.
+
+Each zone has its own tile coordinates. Set local X and Y and copy the GM warp command to test after installation. This bookmark does not move player starts. Changing the project zone ID keeps bound NPC identities and updates their placement. Review external links, saved player positions and existing NPCs before replacing a zone. Studio does not migrate them.
+
+Choose **Edit portal** on a paired project map and click a tile. Turquoise rings mark portal tiles. Pick a destination and its local arrival coordinates. These are ordinary one-way portals. Special portals are preserved. Verify the destination is walkable and in bounds on the target map. A new zone needs a separate incoming route from an existing map for ordinary player access. A subsequent project on the compiled foundation can add it. Save map edits, compile and export as above.
+
 ## Install outside Studio
 
 Apply packages in publication order. For a manual client install copy the contents of **Client** into the recipient's client folder, preserving Data/ and accepting file replacements. For the launcher copy the exported ZIP to **Updates**. The launcher applies language after stock updates. Its manifest checks payload hashes and publication sequence. Distribute prerequisite information with the package.

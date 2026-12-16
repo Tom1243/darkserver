@@ -105,6 +105,12 @@ def compile_payload(root, client_root, output, seed=DEFAULT_SEED):
         (data / "content-treasure-files.json").unlink()
     if "server_sql" in resources:
         compile_sources(resources["server_sql"], DEFAULT_SCHEMA, sql / "01-definitions.sql", seed)
+    authored = document(resources["studio_resources"])["resources"] if "studio_resources" in resources else []
+    records = {item["resource_id"]: item for item in authored}
+    if len(records) != len(authored):
+        raise ValueError("duplicate authored resource identity")
+    if set(records) != {item["resource_id"] for item in recipe.get("npc_bindings", [])}:
+        raise ValueError("one or more Studio resources lack a compiler binding")
     definitions, migration = [], []
     for relative in recipe.get("server_definitions", []):
         source = within(root, relative).read_text(encoding="utf-8")
@@ -114,17 +120,17 @@ def compile_payload(root, client_root, output, seed=DEFAULT_SEED):
         definitions.extend(rows)
         # Only serialize the decoded content definitions. Never ship raw project SQL.
         for row in rows:
+            if row["table"] == "NPC":
+                for binding in recipe.get("npc_bindings", []):
+                    npc = records[binding["resource_id"]]["data"]
+                    if (binding.get("source_zone_id") == int(row["ZoneID"]) and
+                            int(npc["NPCID"]) == int(row["NPCID"])):
+                        row["ZoneID"] = npc["ZoneID"]
             columns = [name for name in row if name != "table"]
             if any(not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name) for name in columns):
                 raise ValueError(f"Invalid definition column in {relative}")
             values = ", ".join(_sql_value(row[name]) for name in columns)
             migration.append(f"INSERT INTO {row['table']} ({', '.join(columns)}) VALUES ({values});")
-    authored = document(resources["studio_resources"])["resources"] if "studio_resources" in resources else []
-    records = {item["resource_id"]: item for item in authored}
-    if len(records) != len(authored):
-        raise ValueError("duplicate authored resource identity")
-    if set(records) != {item["resource_id"] for item in recipe.get("npc_bindings", [])}:
-        raise ValueError("one or more Studio resources lack a compiler binding")
     creatures, portraits = inputs.get("Creature.inf"), inputs.get("NPC.inf")
     for binding in recipe.get("npc_bindings", []):
         record = records[binding["resource_id"]]

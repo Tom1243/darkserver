@@ -552,11 +552,13 @@ def map_server_overlay(catalog: dict[str, Any], projects: list[dict[str, Any]], 
                             for artifact in project.get("artifacts", [])
                             if artifact.get("kind") == "server" and isinstance(artifact.get("source"), str)), None)
         if source_root and source_root.is_dir():
+            bound = {str(e["data"]["NPCID"]) for _, e in load_project_authored_resources([project])
+                     if e.get("kind") == "npc" and e["_studio_resource"].get("placement")}
             for sql_path in sorted(source_root.glob("sql/*.sql")):
                 try:
                     parsed = parse_literal_insert_rows(sql_path.read_text(encoding="utf-8"))
                     for item in parsed:
-                        if item["table"] == "NPC" and str(item.get("ZoneID")) == str(zone_id):
+                        if item["table"] == "NPC" and str(item.get("ZoneID")) == str(zone_id) and str(item.get("NPCID")) not in bound:
                             rows["NPC"].append(item)
                         elif item["table"] == "Triggers":
                             rows["Triggers"].append(item)
